@@ -1,9 +1,5 @@
 # KavachAI
 
-Multimodal content moderation and guardrail API.
-
-## Quick start
-
-Copy `.env.example` to `.env`, set a strong API key, then run `docker compose up --build`. API docs: http://localhost:8000/docs.
-
-This foundation does not contain trained models. Moderation requests return REVIEW until inference is configured. Do not use as a production safety gateway yet.
+KavachAI is a CPU-first moderation API that routes uncalibrated inputs to review.
+See the [service guide](p0/README.md) for startup, API examples, and deployment
+and the [architecture notes](docs/architecture.md) for release criteria.
