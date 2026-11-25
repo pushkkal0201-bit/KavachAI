@@ -22,3 +22,13 @@ classifier = TextClassifier()
 @app.post("/v1/classify")
 def classify(body: Request):
     return classifier.classify(body.text)
+
+import os
+from advanced import load_local_classifier
+
+@app.on_event("startup")
+def configure_classifier():
+    global classifier
+    path=os.getenv("KAVACH_MODEL_PATH")
+    if path:
+        classifier=TextClassifier(load_local_classifier(path))
