@@ -15,3 +15,10 @@ class Request(BaseModel):
 @app.post("/v1/moderate")
 def moderate(body: Request):
     return {"decision":"REVIEW","reason":"No validated classifier configured"}
+
+from core import TextClassifier
+classifier = TextClassifier()
+
+@app.post("/v1/classify")
+def classify(body: Request):
+    return classifier.classify(body.text)
