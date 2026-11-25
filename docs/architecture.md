@@ -22,3 +22,9 @@ Synthetic benign inputs and review routing. Run only in an isolated local test e
 - Document measured latency, limitations, and hardware requirements; label simulations separately.
 - README architecture, quick start, security boundaries and API examples.
 - Never commit credentials or fabricate benchmark results.
+
+## Implemented runtime
+
+The [service guide](../p0/README.md) documents the CPU runtime, API example, observability stack, and deployment.
+
+Text-classification remains advisory. No validated calibration or multimodal models are supplied. The optional CPU Transformers adapter requires a locally prepared safetensors model and operator-installed Transformers and PyTorch.
