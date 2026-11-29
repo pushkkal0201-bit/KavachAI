@@ -79,3 +79,13 @@ def test_registry_provenance_and_immutability(tmp_path):
     source.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="digest"):
         register_dataset(database, source, manifest)
+
+def test_missing_global_coverage_does_not_break_language_comparison():
+    baseline = run_report()
+    candidate = copy.deepcopy(baseline)
+    candidate["categories"]["risk"]["test_missing"] = 1
+    result = compare_reports(baseline, candidate)
+    assert result["status"] == "inconclusive"
+    assert "risk:coverage" in result["incomplete"]
+    assert any(row["group"] == "hi:ranking" for row in result["changes"])
+    assert result["production_approved"] is False

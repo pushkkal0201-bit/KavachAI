@@ -230,3 +230,8 @@ validation for the actual deployment.
 - Added dedicated pinned pretrained CPU verification workflow. It downloads only named files from recorded model revisions, verifies recorded weight hashes and the speech manifest, then executes text/ONNX parity, image scoring and synthetic audio smoke. Reports retain actual versions and timing, not raw transcripts. Workflow execution is pending; historical evidence is not reused as new-runtime verification.
 
 - Initial evaluation increment CI caught a mypy assignment mismatch for language thresholds; corrected the type flow, added API comparison coverage and language-stratified regression comparisons. Awaiting rerun.
+
+### Upstream integration audit
+
+- Reviewed all 15 proposed upstream repositories, source documentation and selected manifests. See [upstream plan](docs/UPSTREAM_INTEGRATION_PLAN.md). No root license found in KavachAI's audited tree; owner licensing decision remains pending. Faster-whisper and KEDA are existing integrations, not new work.
+- Fixed the comparison helper scope error identified by CI at eda640b and added an incomplete-global-coverage regression test. Fresh CI verification required.

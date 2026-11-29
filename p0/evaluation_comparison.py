@@ -24,6 +24,21 @@ def compare_reports(baseline: dict, candidate: dict, tolerance: float = 0.02) ->
         raise ValueError("Reports must use the same categories")
     changes = []
     incomplete = []
+    def compare_group(label, name, a, b, measures):
+        for metric, direction in measures.items():
+            previous = (a or {}).get(metric)
+            current = (b or {}).get(metric)
+            if not valid_metric(previous) or not valid_metric(current):
+                incomplete.append(f"{label}:{name}:{metric}")
+                continue
+            delta = current - previous
+            changes.append({
+                "category": label, "group": name, "metric": metric,
+                "baseline": previous, "candidate": current, "delta": delta,
+                "regression": direction * delta < -tolerance,
+            })
+
+
     for label in sorted(left):
         first, second = left[label], right[label]
         if (first.get("test_missing") != 0 or second.get("test_missing") != 0
@@ -34,23 +49,10 @@ def compare_reports(baseline: dict, candidate: dict, tolerance: float = 0.02) ->
             incomplete.append(label + ":coverage")
             continue
 
-        def compare_group(name, a, b, measures):
-            for metric, direction in measures.items():
-                previous = (a or {}).get(metric)
-                current = (b or {}).get(metric)
-                if not valid_metric(previous) or not valid_metric(current):
-                    incomplete.append(f"{label}:{name}:{metric}")
-                    continue
-                delta = current - previous
-                changes.append({
-                    "category": label, "group": name, "metric": metric,
-                    "baseline": previous, "candidate": current, "delta": delta,
-                    "regression": direction * delta < -tolerance,
-                })
 
-        compare_group("ranking", first.get("held_out_ranking"), second.get("held_out_ranking"), RANKING)
+        compare_group(label, "ranking", first.get("held_out_ranking"), second.get("held_out_ranking"), RANKING)
         for decision in ("review", "block"):
-            compare_group(decision, (first.get("held_out_metrics") or {}).get(decision),
+            compare_group(label, decision, (first.get("held_out_metrics") or {}).get(decision),
                           (second.get("held_out_metrics") or {}).get(decision), CLASSIFICATION)
     # Annotated language groups use the same global validation thresholds.
     left_groups = baseline.get("language_groups", {})
@@ -66,9 +68,9 @@ def compare_reports(baseline: dict, candidate: dict, tolerance: float = 0.02) ->
                     or first.get("test_rows") != second.get("test_rows") or not first.get("test_rows")):
                 incomplete.append(f"{language}:{label}:coverage")
                 continue
-            compare_group(f"{language}:ranking", first.get("held_out_ranking"), second.get("held_out_ranking"), RANKING)
+            compare_group(label, f"{language}:ranking", first.get("held_out_ranking"), second.get("held_out_ranking"), RANKING)
             for decision in ("review", "block"):
-                compare_group(f"{language}:{decision}", (first.get("held_out_metrics") or {}).get(decision),
+                compare_group(label, f"{language}:{decision}", (first.get("held_out_metrics") or {}).get(decision),
                               (second.get("held_out_metrics") or {}).get(decision), CLASSIFICATION)
     regressions = sum(change["regression"] for change in changes)
     return {
