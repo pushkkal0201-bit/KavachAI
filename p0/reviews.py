@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select, update
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 from storage import reviews
 
@@ -43,9 +43,13 @@ Database = Annotated[Engine, Depends(get_engine)]
 
 @router.post("", response_model=ReviewRecord, status_code=201)
 def submit(body: ReviewSubmission, engine: Database) -> ReviewRecord:
-    record = ReviewRecord(id=uuid4().hex, status="open", created_at=time(), **body.model_dump())
     with engine.begin() as conn:
-        conn.execute(reviews.insert().values(**record.model_dump(mode="json")))
+        return create_review(body, conn)
+
+
+def create_review(body: ReviewSubmission, conn: Connection) -> ReviewRecord:
+    record = ReviewRecord(id=uuid4().hex, status="open", created_at=time(), **body.model_dump())
+    conn.execute(reviews.insert().values(**record.model_dump(mode="json")))
     return record
 
 

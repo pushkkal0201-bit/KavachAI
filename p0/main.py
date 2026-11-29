@@ -40,6 +40,7 @@ from runtime import configure_runtime
 from storage import Storage
 from structured_output import OutputSchema, SchemaOutcome
 from text_routing import ContextMessage, LinguaDetector, TextRouter
+from unified import router as unified_router
 from video import router as video_router
 from video import run_video_worker
 
@@ -193,6 +194,7 @@ app.include_router(review_router)
 app.include_router(media_router)
 app.include_router(audio_router)
 app.include_router(video_router)
+app.include_router(unified_router)
 app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(artifacts_router)

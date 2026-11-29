@@ -65,6 +65,9 @@ class VideoAssessment(BaseModel):
     subtitles: list[Finding]
     scores: dict[str, float]
     signals: list[str]
+    image_model_sha256: str | None = None
+    subtitle_model_version: str | None = None
+    subtitle_model_sha256: str | None = None
 
 
 class VideoJob(Submission):
@@ -258,7 +261,9 @@ async def run_video_worker(
                             transcript = await transcribe(speech_command(settings), pcm, queue, claim, stop)
                             if transcript is None:
                                 raise InactiveClaim
-                            audio = await moderate_transcript(transcript, duration, queue, claim, stop, inference, routes)
+                            audio = await moderate_transcript(
+                                transcript, duration, queue, claim, stop, inference, routes, settings,
+                            )
                             if audio is None:
                                 raise InactiveClaim
                             coverage["audio"] = "no_speech" if audio.coverage == "no_speech" else "analyzed"
@@ -294,10 +299,14 @@ async def run_video_worker(
                         findings.extend(("speech", cue.moderation["scores"], cue.moderation["signals"])
                                         for cue in audio.findings)
                     scores_by_source, signals = aggregate(findings)
+                    subtitle_scored = any(cue.moderation["scores"] for cue in subtitles)
                     return VideoAssessment(
                         duration_seconds=media.duration, frame_interval_seconds=interval, coverage=coverage,
                         frames=frames, audio_tracks=media.audio_count, subtitle_tracks=media.subtitle_count,
                         audio=audio, subtitles=subtitles, scores=scores_by_source, signals=signals,
+                        image_model_sha256=settings.image_model_sha256 if frames else None,
+                        subtitle_model_version=settings.model_version if subtitle_scored else None,
+                        subtitle_model_sha256=settings.model_sha256 if subtitle_scored else None,
                     ).model_dump(mode="json")
         except InactiveClaim:
             return None

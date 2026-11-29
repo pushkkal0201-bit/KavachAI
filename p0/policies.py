@@ -77,13 +77,20 @@ class RiskAssessment(BaseModel):
 @router.post("/risk/assess")
 def assess_risk(body: AssessmentRequest, engine: Database) -> RiskAssessment:
     with engine.connect() as conn:
-        policy_id = body.policy_id or conn.scalar(
-            select(service_metadata.c.value).where(service_metadata.c.key == ACTIVE)
-        )
-        policy = read_version(conn, policy_id) if policy_id else None
+        return evaluate_risk(body.signals, select_policy(conn, body.policy_id))
+
+
+def select_policy(conn: Connection, requested: str | None) -> PolicyVersion | None:
+    policy_id = requested or conn.scalar(
+        select(service_metadata.c.value).where(service_metadata.c.key == ACTIVE)
+    )
+    return read_version(conn, policy_id) if policy_id else None
+
+
+def evaluate_risk(signals: list[Signal], policy: PolicyVersion | None) -> RiskAssessment:
     contributions = {
         signal: policy.weights.get(signal, 0) if policy else 0
-        for signal in sorted(set(body.signals))
+        for signal in sorted(set(signals))
     }
     score = sum(contributions.values())
     return RiskAssessment(

@@ -8,7 +8,7 @@ from core import privacy_signals
 
 Stage = Literal["input", "output"]
 Signal = Literal["instruction_override", "role_marker", "possible_email", "possible_phone"]
-SIGNALS = frozenset({"instruction_override", "role_marker", "possible_email", "possible_phone"})
+SIGNALS: frozenset[Signal] = frozenset({"instruction_override", "role_marker", "possible_email", "possible_phone"})
 OVERRIDE = re.compile(r"\b(?:ignore|disregard|override)\s+(?:(?:all|the)\s+)?(?:previous|prior|system)\s+instructions\b")
 ROLE_MARKER = re.compile(r"(?:<\|(?:system|assistant|developer)\|>|^\s*(?:system|developer)\s*:)", re.MULTILINE)
 

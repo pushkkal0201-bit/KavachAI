@@ -138,3 +138,7 @@ validation for the actual deployment.
   runtime tests. PostgreSQL 17 Alpine passed upgrade, downgrade and re-upgrade
   on a disposable instance. Live readiness, review persistence and completed
   job persistence passed across application restarts.
+- The audio, video and passport increments passed 62 combined pytest cases
+  across the service, SDK, optional runtimes, live Redis 7.4 and headless
+  Chromium, plus Ruff and mypy. PostgreSQL 17 passed the job-kind migration
+  upgrade, downgrade and re-upgrade on a disposable database.

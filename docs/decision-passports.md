@@ -1,0 +1,39 @@
+# Multimodal decision passports
+
+After migrating the database, submit one or more sources to
+`POST /v1/decisions`.
+
+| Field | Input |
+| --- | --- |
+| `text` | Text to run through the local classifier and contact heuristics |
+| `image` | Object with the base64 `data` field used by the image route |
+| `audio_job_id` | Identifier for a durable audio job |
+| `video_job_id` | Identifier for a durable video job |
+| `guardrail` | Object with `text` and `stage` |
+| `privacy_text` | Text to inspect with contact heuristics |
+| `policy_id` | Optional immutable review-priority policy version. Defaults to the active version |
+| `aggregation` | Optional positive weights by source and a disagreement gap |
+
+The passport reports the coverage and known artifact versions for each requested
+source. Sources with missing, expired or unfinished jobs are marked unavailable.
+It maps recognized labels to shared categories and computes a weighted mean
+over sources that supply each category. Unmapped labels contribute no category
+score. Source gaps at or above the configured threshold are flagged. These
+diagnostics are model scores with unknown calibration. The review-priority
+policy evaluates known heuristic signals separately. The service creates a
+REVIEW decision and links it to a human review in one transaction.
+
+Fetch recent passports with `GET /v1/decisions` or an individual record
+with `GET /v1/decisions/{id}`. `POST /v1/decisions/{id}/replay` recomputes
+the assessment from the stored evidence and immutable policy snapshot. Replay
+works after a policy change or media-job expiry. Passports retain versioned
+scores, opaque references and signal categories. Raw input, transcripts and
+recognized contact values remain outside the passport.
+
+A Linux CPU smoke test ran the pinned FalconSai image classifier, Whisper Tiny
+and Toxic-BERT through the video endpoint and decision API. The five-second
+synthetic video completed in 5.621 seconds and returned five image samples,
+six transcript text scores and six subtitle text scores. An ensuing decision
+returned seven normalized categories with linked review and exact assessment
+replay. This verifies integration on synthetic input. Model calibration,
+enforcement approval, passport signing and tenant isolation remain pending.

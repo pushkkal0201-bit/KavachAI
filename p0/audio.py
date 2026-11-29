@@ -36,6 +36,8 @@ class AudioAssessment(Transcript):
     coverage: Literal["speech", "no_speech"]
     duration_seconds: float
     findings: list[Finding]
+    text_model_version: str | None = None
+    text_model_sha256: str | None = None
 
 
 class Submission(BaseModel):
@@ -137,7 +139,7 @@ def speech_command(settings: Settings) -> list[str]:
 
 async def moderate_transcript(
     transcript: Transcript, duration: float, queue: JobQueue, claim: Claim,
-    stop: asyncio.Event, inference: Inference, routes: dict[str, TextClassifier],
+    stop: asyncio.Event, inference: Inference, routes: dict[str, TextClassifier], settings: Settings,
 ) -> AudioAssessment | None:
     findings = []
     classifier = routes.get(transcript.language or "") or TextClassifier()
@@ -149,9 +151,12 @@ async def moderate_transcript(
         findings.append(await moderate_window(
             segment.text, segment.start, segment.end, inference, classifier,
         ))
+    primary_scored = classifier is inference.classifier and any(finding.moderation["scores"] for finding in findings)
     return AudioAssessment(
         **transcript.model_dump(), findings=findings,
         duration_seconds=duration, coverage="speech" if findings else "no_speech",
+        text_model_version=settings.model_version if primary_scored else None,
+        text_model_sha256=settings.model_sha256 if primary_scored else None,
     )
 
 
@@ -181,7 +186,9 @@ async def run_audio_worker(
             transcript = await transcribe(command, data, queue, claim, stop)
             if transcript is None:
                 return None
-            assessment = await moderate_transcript(transcript, duration, queue, claim, stop, inference, routes)
+            assessment = await moderate_transcript(
+                transcript, duration, queue, claim, stop, inference, routes, settings,
+            )
             return assessment.model_dump(mode="json") if assessment else None
 
     await process_queue(queue, stop, "audio", process)

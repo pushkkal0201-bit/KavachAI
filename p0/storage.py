@@ -39,6 +39,7 @@ class Storage:
         try:
             with self.engine.connect() as connection:
                 connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(decisions.c.id).limit(0))
                 connection.execute(select(artifact_audit.c.id).limit(0))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
@@ -105,4 +106,13 @@ artifact_audit = Table(
     Column("sha256", String(64), nullable=False, index=True),
     Column("event", JSON, nullable=False),
     Column("signature", String(64), nullable=False),
+)
+
+
+decisions = Table(
+    "moderation_decisions", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("created_at", Float, nullable=False),
+    Column("record", JSON, nullable=False),
+    Index("ix_decisions_created", "created_at", "id"),
 )
