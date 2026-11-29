@@ -17,7 +17,7 @@ Redis caching is opt-in. Configure `KAVACH_REDIS_URL`, a strong random
 artifact revision, including model and tokenizer. Change the version when the
 artifact or inference configuration changes. The policy is included in the key
 automatically. `KAVACH_CACHE_TTL` defaults to 300 seconds. Cache entries contain
-moderation results and keyed digests. Inputs flagged by built-in privacy checks,
+authenticated moderation results and keyed digests. Inputs flagged by built-in privacy checks,
 background jobs, and failed inference bypass cache writes. Redis failure falls
 back to local inference and is reported in readiness diagnostics.
 

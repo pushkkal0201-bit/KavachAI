@@ -23,13 +23,19 @@ class Storage:
             "connect_timeout": 2, "options": "-c statement_timeout=2000 -c lock_timeout=1500",
         }
         self.engine = create_engine(url, pool_pre_ping=True, connect_args=timeout, hide_parameters=True)
-        self.redis = (
-            Redis.from_url(settings.redis_url.get_secret_value(), socket_connect_timeout=0.25, socket_timeout=0.25, retry=Retry(NoBackoff(), 0))
-            if settings.redis_url else None
-        )
+        self.redis_configured = settings.redis_url is not None
+        self.redis: Redis | None = None
+        if settings.redis_url:
+            try:
+                self.redis = Redis.from_url(
+                    settings.redis_url.get_secret_value(),
+                    socket_connect_timeout=0.25, socket_timeout=0.25, retry=Retry(NoBackoff(), 0),
+                )
+            except (RedisError, ValueError):
+                pass
 
     def checks(self) -> dict[str, str]:
-        checks = {"database": "ok", "redis": "disabled"}
+        checks = {"database": "ok", "redis": "unavailable" if self.redis_configured else "disabled"}
         try:
             with self.engine.connect() as connection:
                 connection.execute(text("SELECT 1 FROM model_artifact_audit WHERE 1=0"))

@@ -48,7 +48,9 @@ def test_live_cache_expiry_version_privacy_and_recovery(redis_client):
     cache.classify(privacy, classifier)
     assert not redis_client.exists(cache.key(privacy, classifier))
 
-    redis_client.set(key, "invalid JSON", ex=1)
+    redis_client.set(
+        key, '{"decision":"ALLOW","signals":[],"scores":{},"matched_labels":[],"reason":"fixture"}', ex=1,
+    )
     assert cache.classify(content, classifier)["scores"] == {"risk": 0.1}
     assert redis_client.pttl(key) > 0
     # A short Redis-side pause forces an actual socket timeout and later recovery.

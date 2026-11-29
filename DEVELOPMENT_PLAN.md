@@ -98,9 +98,9 @@ validation for the actual deployment.
   with a read-only root, served the dashboard and passed the SDK smoke test.
 - PostgreSQL 17 upgraded and downgraded the schema on a disposable instance.
   Live PostgreSQL and Redis readiness, persisted reviews and successful
-  processing of a queued job were verified. Redis expiration, fallback,
+  processing of a queued job were verified. Redis expiration, authenticated entries, fallback,
   recovery and API cache hits passed against Redis 7.4.
-- The local service and SDK suites passed 46 tests on Python 3.12, including
+- The local service and SDK suites passed 47 tests on Python 3.12, including
   the real optional ONNX and language dependencies. Ruff, mypy and dashboard
   JavaScript syntax checks passed. The CI workflow covers Linux and Windows.
   Grafana browser verification and a live Kubernetes rollout remain open.

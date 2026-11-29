@@ -25,9 +25,12 @@ class ModerationCache:
             [self.artifact_version, classifier.policy, classifier.advisory, content],
             sort_keys=True, separators=(",", ":"), ensure_ascii=False,
         )
-        return "kavach:moderation:v1:" + hmac.digest(
+        return "kavach:moderation:v2:" + hmac.digest(
             self.secret, material.encode(), "sha256"
         ).hex()
+
+    def signature(self, key: str, payload: bytes) -> bytes:
+        return hmac.digest(self.secret, key.encode("ascii") + payload, "sha256")
 
     def classify(self, content: str, classifier: TextClassifier) -> ModerationResult:
         if classifier.pipeline is None or privacy_signals(content):
@@ -36,10 +39,14 @@ class ModerationCache:
         try:
             value = self.redis.get(key)
             if isinstance(value, bytes):
-                cached = RESULT.validate_json(value)
-                CACHE_EVENTS.labels("hit").inc()
-                return cached
-            CACHE_EVENTS.labels("miss").inc()
+                signature, payload = value[:32], value[32:]
+                if hmac.compare_digest(signature, self.signature(key, payload)):
+                    cached = RESULT.validate_json(payload)
+                    CACHE_EVENTS.labels("hit").inc()
+                    return cached
+                CACHE_EVENTS.labels("invalid_entry").inc()
+            else:
+                CACHE_EVENTS.labels("miss").inc()
         except RedisError:
             CACHE_EVENTS.labels("read_error").inc()
         except ValidationError:
@@ -47,7 +54,8 @@ class ModerationCache:
         result = classifier.classify(content)
         if result["scores"] and not result["signals"]:
             try:
-                self.redis.set(key, RESULT.dump_json(result), ex=self.ttl)
+                payload = RESULT.dump_json(result)
+                self.redis.set(key, self.signature(key, payload) + payload, ex=self.ttl)
             except RedisError:
                 CACHE_EVENTS.labels("write_error").inc()
         return result

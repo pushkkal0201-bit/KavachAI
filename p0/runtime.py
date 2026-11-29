@@ -5,7 +5,7 @@ import os
 import time
 
 from prometheus_client import Histogram
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -31,6 +31,7 @@ class RuntimeMiddleware:
         async def measure(response):
             nonlocal status
             if response["type"] == "http.response.start":
+                MutableHeaders(scope=response)["cache-control"] = "no-store"
                 status = response["status"]
                 observe(status)
             await send(response)

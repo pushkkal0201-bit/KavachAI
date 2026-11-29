@@ -56,3 +56,16 @@ def test_timeout_does_not_release_running_worker():
             inference.close()
 
     asyncio.run(exercise())
+
+
+def test_bad_optional_redis_configuration_does_not_stop_moderation(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'optional.db'}")
+    monkeypatch.setenv("KAVACH_REDIS_URL", "redis://localhost:not-a-port/0")
+    command.upgrade(Config("alembic.ini"), "head")
+    with TestClient(app) as client:
+        ready = client.get("/ready")
+        assert ready.status_code == 200
+        assert ready.json()["checks"]["redis"] == "unavailable"
+        response = client.post("/v1/moderate", json={"text": "Benign fallback example"})
+        assert response.json()["decision"] == "REVIEW"
+        assert response.headers["cache-control"] == "no-store"
