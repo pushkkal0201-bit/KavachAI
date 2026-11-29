@@ -90,8 +90,10 @@ Place `config.json`, `preprocessor_config.json` and `model.safetensors` from
 that revision in the configured directory. Set `KAVACH_IMAGE_MODEL_SHA256` to
 `97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830` and run
 `python image_smoke.py` from `p0`. This checks the real checkpoint on an
-in-code landscape fixture. Accuracy, calibration, OCR and audio inference
-remain open.
+in-code landscape fixture. Accuracy, calibration and OCR remain open.
+
+For durable speech transcription and timestamped moderation, see the
+[local audio guide](../docs/audio-moderation.md).
 
 `POST /v1/privacy/redact` accepts `text` and returns text with matching
 email and phone patterns replaced, along with replacement counts. This route

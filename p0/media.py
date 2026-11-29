@@ -121,7 +121,10 @@ async def moderate_image(body: MediaRequest, request: Request) -> ImageModeratio
 
 @router.post("/audio", response_model=MediaAssessment)
 def inspect_audio(body: MediaRequest) -> MediaAssessment:
-    data = body.decoded()
+    return MediaAssessment(metadata=inspect_pcm(body.decoded()))
+
+
+def inspect_pcm(data: bytes) -> dict[str, str | int | float]:
     try:
         with wave.open(io.BytesIO(data), "rb") as audio:
             frames, rate, channels = audio.getnframes(), audio.getframerate(), audio.getnchannels()
@@ -132,10 +135,10 @@ def inspect_audio(body: MediaRequest) -> MediaAssessment:
                 raise HTTPException(413, "Audio duration limit exceeded")
             if len(audio.readframes(frames)) != frames * width * channels:
                 raise HTTPException(422, "Truncated PCM audio data")
-            return MediaAssessment(metadata={
+            return {
                 "format": "wav", "duration_seconds": frames / rate, "channels": channels,
                 "sample_rate_hz": rate,
-            })
+            }
     except (wave.Error, EOFError, ValueError):
         raise HTTPException(422, "Unsupported or malformed PCM WAV") from None
 

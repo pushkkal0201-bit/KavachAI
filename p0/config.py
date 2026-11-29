@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     onnx_graph: str | None = None
     onnx_activation: Literal["sigmoid", "softmax"] = "sigmoid"
     model_path: str | None = None
+    audio_model_path: str | None = None
+    audio_model_manifest: str | None = None
+    audio_job_capacity: int = Field(default=8, ge=1, le=32)
+    audio_timeout: float = Field(default=60, ge=1, le=180)
+    audio_cpu_threads: int = Field(default=2, ge=1, le=4)
     image_model_path: str | None = None
     image_model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
@@ -50,6 +55,8 @@ class Settings(BaseSettings):
             raise ValueError("Model digest requires a configured model path")
         if self.image_model_sha256 and not self.image_model_path:
             raise ValueError("Image digest requires a configured image model path")
+        if bool(self.audio_model_path) != bool(self.audio_model_manifest):
+            raise ValueError("Audio model requires a local path and pinned manifest")
         return self
 
 

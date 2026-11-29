@@ -81,6 +81,13 @@ validation for the actual deployment.
   and explicit coverage. The pinned Falconsai model returned both configured
   labels through the API on a synthetic landscape. OCR, batching and
   representative image model validation are pending.
+- P4 audio jobs now verify a pinned CTranslate2 checkpoint, transcribe bounded
+  PCM in a cancellable CPU process and moderate timestamped segments through the
+  text pipeline. The actual Whisper Tiny checkpoint completed the 4.28-second
+  synthetic SQLite API job in 2.757 seconds (322,464 KiB peak speech-process
+  RSS). Text coverage in that run was heuristic. Real ASR integration is
+  verified on Linux CPU. Representative model validation and release approval
+  remain pending. [Setup and CPU evidence](docs/audio-moderation.md)
 - P6 and P7 persist immutable review-priority versions, support activation and
   rollback, and reproduce advisory assessments with per-signal contributions.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation

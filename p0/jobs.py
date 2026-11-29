@@ -1,9 +1,10 @@
 """Bounded durable moderation jobs with lease fencing and limited retention."""
 import asyncio
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Literal, TypeVar
 from uuid import uuid4
 
 from prometheus_client import Counter
@@ -16,6 +17,9 @@ from core import ModerationResult
 from inference import Inference
 from storage import jobs, service_metadata
 
+
+JobKind = Literal["text", "audio"]
+Result = TypeVar("Result")
 
 JOB_EVENTS = Counter("kavach_job_events_total", "Moderation queue events", ["outcome"])
 
@@ -43,6 +47,8 @@ class JobQueue:
         self.max_attempts = settings.job_attempts
         self.retention = settings.job_retention
         self.lease = settings.inference_timeout + 15
+        self.audio_capacity = settings.audio_job_capacity
+        self.audio_lease = settings.audio_timeout + 15
 
     @contextmanager
     def write(self) -> Iterator[Connection]:
@@ -63,39 +69,44 @@ class JobQueue:
             jobs.c.status == "running", jobs.c.lease_until <= now,
         ).values(status="queued", available_at=now, lease_token=None, lease_until=None))
 
-    def check_capacity(self, conn: Connection) -> None:
+    def check_capacity(self, conn: Connection, kind: JobKind, *, retry: bool = False) -> None:
         count = conn.scalar(select(func.count()).select_from(jobs).where(
             jobs.c.status.in_(("queued", "running"))
         ))
-        if count is not None and count >= self.capacity:
+        audio_count = 0
+        if kind == "audio" and not retry:
+            audio_count = conn.scalar(select(func.count()).select_from(jobs).where(
+                jobs.c.kind == "audio", jobs.c.status.in_(("queued", "running", "failed")),
+            )) or 0
+        if (count is not None and count >= self.capacity) or audio_count >= self.audio_capacity:
             JOB_EVENTS.labels("full").inc()
             raise QueueFull
 
-    def submit(self, content: str) -> str:
+    def submit(self, content: str, kind: JobKind = "text") -> str:
         ident = uuid4().hex
         with self.write() as conn:
             now = time.time()
             self.maintain(conn, now)
-            self.check_capacity(conn)
+            self.check_capacity(conn, kind)
             conn.execute(jobs.insert().values(
-                id=ident, status="queued", payload=content, attempts=0,
+                id=ident, kind=kind, status="queued", payload=content, attempts=0,
                 available_at=now, expires_at=now + self.retention,
             ))
         JOB_EVENTS.labels("submitted").inc()
         return ident
 
-    def status(self, ident: str) -> dict[str, object] | None:
+    def status(self, ident: str, kind: JobKind = "text") -> dict[str, object] | None:
         with self.engine.connect() as conn:
             row = conn.execute(select(
                 jobs.c.id, jobs.c.status, jobs.c.result, jobs.c.attempts,
-            ).where(jobs.c.id == ident, jobs.c.expires_at > time.time())).mappings().first()
+            ).where(jobs.c.id == ident, jobs.c.kind == kind, jobs.c.expires_at > time.time())).mappings().first()
         return dict(row) if row else None
 
-    def change(self, ident: str, action: str) -> bool:
+    def change(self, ident: str, action: str, kind: JobKind = "text") -> bool:
         with self.write() as conn:
             now = time.time()
             self.maintain(conn, now)
-            status = conn.scalar(select(jobs.c.status).where(jobs.c.id == ident))
+            status = conn.scalar(select(jobs.c.status).where(jobs.c.id == ident, jobs.c.kind == kind))
             if status is None:
                 return False
             values: dict[str, object]
@@ -108,28 +119,36 @@ class JobQueue:
             else:
                 if status != "failed":
                     raise JobConflict
-                self.check_capacity(conn)
+                self.check_capacity(conn, kind, retry=True)
                 values = {"status": "queued", "attempts": 0, "available_at": now}
             conn.execute(update(jobs).where(jobs.c.id == ident).values(**values))
         return True
 
-    def claim(self) -> Claim | None:
+    def claim(self, kind: JobKind = "text") -> Claim | None:
         with self.write() as conn:
             now = time.time()
             self.maintain(conn, now)
             row = conn.execute(select(jobs.c.id, jobs.c.payload, jobs.c.attempts).where(
-                jobs.c.status == "queued", jobs.c.available_at <= now,
+                jobs.c.kind == kind, jobs.c.status == "queued", jobs.c.available_at <= now,
             ).order_by(jobs.c.available_at, jobs.c.id).limit(1)).first()
             if row is None:
                 return None
             claim = Claim(row.id, uuid4().hex, row.payload, row.attempts + 1)
             conn.execute(update(jobs).where(jobs.c.id == claim.id).values(
                 status="running", attempts=claim.attempts, lease_token=claim.token,
-                lease_until=now + self.lease,
+                lease_until=now + (self.lease if kind == "text" else self.audio_lease),
             ))
             return claim
 
-    def finish(self, claim: Claim, result: ModerationResult | None) -> None:
+    def active(self, claim: Claim) -> bool:
+        now = time.time()
+        with self.engine.connect() as conn:
+            return conn.scalar(select(jobs.c.id).where(
+                jobs.c.id == claim.id, jobs.c.lease_token == claim.token,
+                jobs.c.lease_until > now, jobs.c.expires_at > now,
+            )) is not None
+
+    def finish(self, claim: Claim, result: object | None) -> None:
         with self.write() as conn:
             now = time.time()
             if result is not None:
@@ -145,24 +164,31 @@ class JobQueue:
 
 
 async def run_worker(queue: JobQueue, inference: Inference, stop: asyncio.Event) -> None:
+    async def classify(claim: Claim) -> ModerationResult | None:
+        result = await inference.classify(claim.text, use_cache=False)
+        if result["reason"] in {
+            "Inference capacity unavailable", "Inference timed out", "Inference or policy unavailable",
+        }:
+            return None
+        return result
+
+    await process_queue(queue, stop, "text", classify)
+
+
+async def process_queue(
+    queue: JobQueue, stop: asyncio.Event, kind: JobKind, process: Callable[[Claim], Awaitable[Result | None]],
+) -> None:
     while not stop.is_set():
         try:
-            claim = await asyncio.to_thread(queue.claim)
+            claim = await asyncio.to_thread(queue.claim, kind)
             if claim:
-                result: ModerationResult | None
                 try:
-                    result = await inference.classify(claim.text, use_cache=False)
-                    if result["reason"] in {
-                        "Inference capacity unavailable", "Inference timed out",
-                        "Inference or policy unavailable",
-                    }:
-                        result = None
+                    result = await process(claim)
                 except Exception:
                     result = None
                 await asyncio.to_thread(queue.finish, claim, result)
                 continue
         except SQLAlchemyError:
-            # A temporary database failure leaves any active claim recoverable by lease.
             JOB_EVENTS.labels("database_error").inc()
         try:
             await asyncio.wait_for(stop.wait(), timeout=0.25)

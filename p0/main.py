@@ -3,6 +3,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -19,6 +20,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from artifacts import router as artifacts_router
 from artifacts import verify_file
+from audio import router as audio_router
+from audio import run_audio_worker
+from audio_model import AudioModelManifest
 from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
@@ -127,6 +131,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             image_scorer = load_image_scorer(Path(settings.image_model_path), settings.image_model_sha256)
         except Exception:
             log_event(logger, logging.WARNING, "image_classifier_unavailable")
+    audio_available = False
+    if settings.audio_model_path and settings.audio_model_manifest:
+        try:
+            manifest = AudioModelManifest.load(Path(settings.audio_model_manifest))
+            manifest.verify(Path(settings.audio_model_path))
+            audio_available = find_spec("faster_whisper") is not None
+        except (OSError, ValueError):
+            log_event(logger, logging.WARNING, "audio_model_unavailable")
+    app.state.audio_available = audio_available
+    audio_worker = None
+    if audio_available and settings.job_worker:
+        speech_routes = router.routes or language_routes(settings, inference.classifier)
+        audio_worker = asyncio.create_task(run_audio_worker(queue, inference, stop, settings, speech_routes))
     app.state.image_scorer = image_scorer
     app.state.output_schema = output_schema
     app.state.router = router
@@ -141,6 +158,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         stop.set()
         if worker is not None:
             await worker
+        if audio_worker is not None:
+            await audio_worker
+        app.state.audio_available = False
         app.state.inference = None
         app.state.router = None
         app.state.output_schema = None
@@ -156,6 +176,7 @@ app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
 app.include_router(review_router)
 app.include_router(media_router)
+app.include_router(audio_router)
 app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(artifacts_router)

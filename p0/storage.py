@@ -1,7 +1,7 @@
 from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
-from sqlalchemy import JSON, Column, DateTime, Float, Index, Integer, MetaData, String, Table, Text, create_engine, text
+from sqlalchemy import JSON, Column, DateTime, Float, Index, Integer, MetaData, String, Table, Text, create_engine, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from redis.exceptions import RedisError
 
@@ -38,7 +38,8 @@ class Storage:
         checks = {"database": "ok", "redis": "unavailable" if self.redis_configured else "disabled"}
         try:
             with self.engine.connect() as connection:
-                connection.execute(text("SELECT 1 FROM model_artifact_audit WHERE 1=0"))
+                connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(artifact_audit.c.id).limit(0))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
         if self.redis is not None:
@@ -59,6 +60,7 @@ jobs = Table(
     Column("id", String(32), primary_key=True),
     Column("status", String(16), nullable=False),
     Column("payload", Text),
+    Column("kind", String(16), nullable=False, server_default="text"),
     Column("result", JSON),
     Column("attempts", Integer, nullable=False),
     Column("available_at", Float, nullable=False),
@@ -66,6 +68,7 @@ jobs = Table(
     Column("lease_token", String(32)),
     Column("lease_until", Float),
     Index("ix_jobs_available", "status", "available_at"),
+    Index("ix_jobs_kind_available", "kind", "status", "available_at"),
     Index("ix_jobs_expiry", "expires_at"),
 )
 
