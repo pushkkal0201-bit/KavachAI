@@ -11,3 +11,5 @@ benchmark.py
 !dashboard/*.html
 !dashboard/*.css
 !dashboard/*.js
+!models/
+!models/*.json

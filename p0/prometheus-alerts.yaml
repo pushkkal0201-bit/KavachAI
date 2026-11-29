@@ -1,0 +1,27 @@
+groups:
+  - name: kavachai
+    rules:
+      - alert: KavachHighApiErrorRate
+        expr: >-
+          (sum(rate(api_request_duration_seconds_count{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(api_request_duration_seconds_count[5m])), 0.001)) > 0.01
+          and sum(increase(api_request_duration_seconds_count[5m])) >= 50
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 1% of recent API requests returned server errors
+      - alert: KavachQueueBacklog
+        expr: sum(max by (modality, state) (kavach_queue_jobs{state="queued"})) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 80 moderation jobs have remained queued
+      - alert: KavachApiScrapeMissing
+        expr: up{job="api"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus cannot scrape the KavachAI API

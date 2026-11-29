@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from prometheus_client import Counter, Histogram, make_asgi_app
+from prometheus_client import REGISTRY, Counter, Histogram, make_asgi_app
 from pydantic import BaseModel, Field, TypeAdapter, field_validator
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -39,6 +39,8 @@ from image_inference import load_image_scorer
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
 from media import router as media_router
+from operations import OperationCollector
+from operations import router as operations_router
 from policies import router as policy_router
 from privacy import router as privacy_router
 from privacy_detection import load_recognizer
@@ -239,6 +241,8 @@ app.include_router(video_router)
 app.include_router(unified_router)
 app.include_router(guardrail_pipeline_router)
 app.include_router(evaluation_router)
+app.include_router(operations_router)
+REGISTRY.register(OperationCollector(app.state))
 app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(privacy_engine_router)

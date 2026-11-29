@@ -155,6 +155,7 @@ def test_connected_moderation_and_provenance(api):
 
         page.get_by_role("link", name="Monitoring").click()
         playwright.expect(page.locator("#metric-values")).to_contain_text("Versioned HTTP responses")
+        playwright.expect(page.locator("#metric-values")).to_contain_text("Queued jobs")
         before = page.locator("html").get_attribute("data-theme")
         page.locator("#theme").click()
         assert page.locator("html").get_attribute("data-theme") != before

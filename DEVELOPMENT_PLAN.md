@@ -114,7 +114,10 @@ validation for the actual deployment.
   rollback, and reproduce advisory assessments with per-signal contributions.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation
   and recovery coverage, and finite-label cache, queue and executor metrics.
-  Deployment load testing and live alert delivery remain pending.
+  Live database counts now feed Prometheus and the monitoring view.
+  Grafana provisions p50, p95 and p99 views with queue, review backlog and
+  pipeline availability. Promtool validated three alert rules. Long-duration
+  load testing, Grafana rendering and alert delivery remain pending.
 - P8 synthetic API evaluations use the versioned local model and persist
   timing, dataset provenance and held-out diagnostics. The offline evaluator
   also reports F1, AUROC, average precision, Brier score and calibration bins.
@@ -185,3 +188,19 @@ validation for the actual deployment.
   downgrade to 0006 and re-upgrade. The signing, SDK and delivery increments
   passed 79 combined Python cases, Ruff, mypy and TypeScript checks. The
   signed decision and SDK commit passed all seven Actions jobs.
+
+
+### Release and cluster readiness
+
+- The baseline dependency scan reported advisories in Starlette, Pillow and
+  pytest. The updated base requirements returned zero known vulnerabilities
+  in the repeat PyPI audit. Optional runtime dependencies require separate
+  scanning. The container workflow produces Trivy JSON and CycloneDX SBOM
+  artifacts from the built image for release review.
+- Linux CPU, headless Chromium, Redis and optional integration tests passed
+  80 combined cases. PostgreSQL 17 restored a synthetic passport into a fresh
+  database from a custom-format backup.
+- Kustomize rendered the PostgreSQL API and worker profile, and the optional
+  KEDA trigger uses a read-only backlog query. The local environment has no
+  Kubernetes context. Rollout, scaling and production release approval remain
+  pending. [Deployment profile](deploy/postgres/README.md)

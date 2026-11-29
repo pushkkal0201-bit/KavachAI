@@ -1,0 +1,31 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: kavachai-jobs-postgres
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: kavachai-queue-scaler
+      key: postgres-url
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: kavachai-worker
+spec:
+  scaleTargetRef:
+    name: kavachai-worker
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  pollingInterval: 15
+  cooldownPeriod: 120
+  triggers:
+    - type: postgresql
+      metadata:
+        query: >-
+          SELECT COUNT(*) FROM moderation_jobs
+          WHERE status IN ('queued', 'running')
+          AND expires_at > EXTRACT(EPOCH FROM CURRENT_TIMESTAMP)
+        targetQueryValue: "20"
+      authenticationRef:
+        name: kavachai-jobs-postgres

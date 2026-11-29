@@ -298,6 +298,8 @@ const monitored = {
   kavach_job_events_total: "Queue events",
   kavach_inference_limits_total: "Inference limits reached",
   api_request_duration_seconds_count: "Versioned HTTP responses",
+  kavach_open_reviews: "Open reviews",
+  kavach_decision_webhook_deliveries_total: "Webhook deliveries",
 };
 async function loadMetrics() {
   const output = element("metric-values");
@@ -322,7 +324,19 @@ async function loadMetrics() {
       group.append(title, value);
       output.append(group);
     }
-    element("monitoring-status").textContent = counts.size ? "Cumulative counters since service start." : "No samples published yet.";
+    const snapshot = await request("/v1/operations");
+    const queued = snapshot.queue.filter((job) => ["queued", "running"].includes(job.state));
+    for (const [title, total] of [["Queued jobs", queued.filter((job) => job.state === "queued")],
+                                  ["Running jobs", queued.filter((job) => job.state === "running")]]) {
+      const group = document.createElement("div");
+      const term = document.createElement("dt");
+      term.textContent = title;
+      const value = document.createElement("dd");
+      value.textContent = total.reduce((sum, job) => sum + job.count, 0).toLocaleString();
+      group.append(term, value);
+      output.append(group);
+    }
+    element("monitoring-status").textContent = "Current backlog and cumulative service counters.";
   } catch (error) {
     element("monitoring-status").textContent = error.message;
   }

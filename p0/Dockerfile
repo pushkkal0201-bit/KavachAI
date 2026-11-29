@@ -1,12 +1,23 @@
 # syntax=docker/dockerfile:1
 FROM python:3.11-slim
 WORKDIR /app
-COPY requirements.txt requirements-model.txt ./
+COPY requirements.txt requirements-model.txt requirements-audio.txt requirements-signing.txt ./
 ARG INSTALL_MODEL=false
+ARG INSTALL_MEDIA=false
+ARG INSTALL_SIGNING=false
+RUN if [ "$INSTALL_MEDIA" = "true" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng && \
+        rm -rf /var/lib/apt/lists/*; \
+    fi
 RUN --mount=type=secret,id=pip_ca \
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi; \
     pip install --no-cache-dir -r requirements.txt && \
-    if [ "$INSTALL_MODEL" = "true" ]; then pip install --no-cache-dir -r requirements-model.txt; fi && \
+    if [ "$INSTALL_MODEL" = "true" ]; then \
+        pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' && \
+        pip install --no-cache-dir -r requirements-model.txt; \
+    fi && \
+    if [ "$INSTALL_MEDIA" = "true" ]; then pip install --no-cache-dir -r requirements-audio.txt; fi && \
+    if [ "$INSTALL_SIGNING" = "true" ]; then pip install --no-cache-dir -r requirements-signing.txt; fi && \
     useradd --uid 10001 --create-home appuser && install -d -o 10001 /data
 COPY --chmod=u=rwX,go=rX . .
 ENV PYTHONDONTWRITEBYTECODE=1 KAVACH_DATABASE_URL=sqlite:////data/kavach.db
