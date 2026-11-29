@@ -50,3 +50,5 @@ Run the matching benchmark in its own environment. CI exercises real local
 MLflow readback and Evidently same/shifted distributions on Linux and Windows,
 publishes actual timings and separately audits the dependency profiles.
 Results remain pending until CI is inspected. No representative data used.
+
+The benchmark orchestrator runs its measured work in a child process so SQLite handles close before the parent removes the temporary directory, including on Windows. Initial Windows tests passed but benchmark cleanup failed; corrected benchmark requires CI rerun.
