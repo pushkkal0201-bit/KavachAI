@@ -149,3 +149,5 @@ First implementation: optional [Fairlearn adapter](fairlearn-integration.md) usi
 Observed Fairlearn Linux and Windows integration tests, all nine dependency audits and measured numeric benchmarks are documented in [Fairlearn integration evidence](fairlearn-integration.md#observed-verification-at-6301d69). Other new upstream adapters are pending.
 
 U2/U3 increment: [MLflow and Evidently offline adapters](upstream-mlops.md) implemented with separate optional dependencies and cross-platform CI. Native serving and approval unchanged; real-library verification pending. Live lifecycle and monitoring still pending.
+
+U4: [IndicLID first-stage candidate adapter](indiclid-integration.md) implemented; real upstream artifacts and redistribution review remain pending. Existing Lingua is default. No unsafe BERT checkpoint loader or remote download. Linux synthetic runtime CI and dependency audit pending.

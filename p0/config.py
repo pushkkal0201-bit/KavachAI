@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     job_retention: int = Field(default=3600, ge=60, le=86400)
     job_worker: bool = True
     language_models_path: str | None = None
+    indiclid_manifest: str | None = None
     guardrail_policy_path: str | None = None
     guardrail_input_schema_path: str | None = None
     guardrail_output_schema_path: str | None = None

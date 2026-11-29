@@ -137,10 +137,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     queue = JobQueue(storage.engine, settings)
     stop = asyncio.Event()
     worker = asyncio.create_task(run_worker(queue, inference, stop)) if settings.job_worker else None
-    try:
-        detector = LinguaDetector()
-    except (ImportError, RuntimeError):
-        detector = None
+    from text_routing import LanguageDetector
+    detector: LanguageDetector | None = None
+    if settings.indiclid_manifest:
+        try:
+            from indiclid_adapter import IndicLIDDetector
+            detector = IndicLIDDetector.load(Path(settings.indiclid_manifest))
+        except Exception:
+            log_event(logger, logging.WARNING, "indiclid_configuration_unavailable")
+    else:
+        try:
+            detector = LinguaDetector()
+        except (ImportError, RuntimeError):
+            detector = None
     router = TextRouter(detector, language_routes(settings, inference.classifier) if detector else {})
     output_schema = None
     if settings.guardrail_output_schema_path:

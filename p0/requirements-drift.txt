@@ -1,2 +1,5 @@
 # Optional offline numeric drift (Apache-2.0).
 evidently==0.7.23
+
+# Evidently 0.7.23 imports a pandas API removed in pandas 3.
+pandas>=2.2,<3

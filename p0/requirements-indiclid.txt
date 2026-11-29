@@ -1,0 +1,2 @@
+# Optional official fastText runtime (MIT); source build may require C++ compiler.
+fasttext==0.9.3
