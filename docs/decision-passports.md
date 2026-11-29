@@ -76,3 +76,13 @@ to review status and policy approval details. Review status reflects the
 linked review when queried. A policy approval appears only if its timestamp
 predates the decision. Deployment versions and reviewer attribution require
 additional persisted provenance before the graph can display them.
+
+New review resolutions persist a linked outcome with a timestamp, optional
+`reason_code`, the original decision and policy version where available,
+and the authorization profile. Named tenant credentials also record the
+reviewer's principal, role and tenant. Reviewers and auditors with review
+read permission can inspect `GET /v1/reviews/{id}/events` and view the linked
+outcome and reviewer in the Safety Graph. Legacy or local credentials
+cannot establish a named reviewer. Existing resolutions remain readable
+without adding inferred attribution. The outcome is a separate persisted
+event and leaves the passport signature unchanged.

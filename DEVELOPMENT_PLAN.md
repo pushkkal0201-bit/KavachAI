@@ -374,3 +374,13 @@ validation for the actual deployment.
 - Full local regression passed 131 Python tests with two optional PyTorch
   skips, including Chromium desktop and mobile coverage. The final
   availability check passed 18 focused tests.
+- All eight Foundation jobs passed for Guardian commit 2bf0b26. The
+  image scan still recorded 56 release blockers including 54 HIGH.
+  [Guardian Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46302125585)
+- Added durable review attribution and linked it to the Decision Passport
+  Safety Graph. Existing resolutions keep their existing outcome without
+  inferred identity. New events record minimal structured reason codes
+  and authorization provenance. Migration 0018 passed upgrade, downgrade
+  and re-upgrade on SQLite and PostgreSQL 17. Seven targeted tests covered
+  history, signature compatibility and tenant-scoped reads, and Chromium
+  verified that the linked outcome appears in the graph.

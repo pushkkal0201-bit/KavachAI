@@ -272,3 +272,11 @@ deployment_events = Table(
     Column("event", JSON, nullable=False),
     Column("signature", String(64), nullable=False),
 )
+
+
+review_resolution_events = Table(
+    "review_resolution_events", metadata,
+    Column("review_id", String(32), ForeignKey("human_reviews.id"), primary_key=True),
+    Column("tenant", String(64)),
+    Column("event", JSON, nullable=False),
+)

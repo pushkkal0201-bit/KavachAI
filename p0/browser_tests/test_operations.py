@@ -149,6 +149,8 @@ def test_connected_moderation_and_provenance(api):
         page.get_by_role("button", name="Create decision").click()
         playwright.expect(page.locator("#decision-status")).to_have_text("Decision saved and routed to review.")
         record = api.get("/v1/decisions").raise_for_status().json()[0]
+        api.post(f"/v1/reviews/{record['review_id']}/resolve",
+                 json={"status": "approved", "reason_code": "policy_does_not_apply"}).raise_for_status()
         page.get_by_role("link", name=record["id"]).click()
         playwright.expect(page.get_by_role("heading", name="Decision provenance")).to_be_visible()
         playwright.expect(page.locator("#passport-result")).to_contain_text(record["review_id"])
@@ -156,6 +158,8 @@ def test_connected_moderation_and_provenance(api):
         graph = page.locator("#safety-graph-nodes")
         graph.get_by_text("Text evidence", exact=True).click()
         playwright.expect(graph.get_by_text("informed", exact=False).first).to_be_visible()
+        graph.get_by_text("Review outcome", exact=True).click()
+        playwright.expect(graph.get_by_text("policy_does_not_apply", exact=True)).to_be_visible()
         page.get_by_role("button", name="Replay assessment").click()
         playwright.expect(page.locator("#passport-status")).to_have_text("Assessment replayed.")
 

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from authorization import Principal, permitted
-from reviews import Database
+from reviews import Database, resolution_event
 from storage import policy_approvals, reviews
 from unified import DecisionId, Passport, read_raw_decision, verify_record
 
@@ -18,7 +18,7 @@ MetadataValue = str | float | bool | None
 
 class GraphNode(BaseModel):
     id: str
-    kind: Literal["decision", "evidence", "model_reference", "category", "policy", "review", "actor", "approval"]
+    kind: Literal["decision", "evidence", "model_reference", "category", "policy", "review", "actor", "approval", "reviewer", "review_outcome"]
     label: str
     origin: Literal["passport", "linked_record"] = "passport"
     attributes: dict[str, MetadataValue] = Field(default_factory=dict)
@@ -117,6 +117,19 @@ def read_graph(ident: DecisionId, request: Request, engine: Database) -> Decisio
         review_details: dict[str, MetadataValue] = {"id": passport.review_id}
         if review is not None:
             review_details.update(status=review["status"], resolved_at=review["resolved_at"])
+            outcome = resolution_event(conn, passport.review_id, principal)
+            if outcome is not None and outcome.decision_id == ident:
+                nodes.append(GraphNode(id="review-outcome", kind="review_outcome", label="Review outcome",
+                                       origin="linked_record", attributes={
+                    "outcome": outcome.outcome, "reason_code": outcome.reason_code,
+                    "occurred_at": outcome.occurred_at, "policy_id": outcome.policy_id,
+                    "authorization": outcome.authorization,
+                }))
+                edges.append(GraphEdge(source="review", target="review-outcome", relation="resolved_as"))
+                if outcome.actor is not None:
+                    nodes.append(GraphNode(id="reviewer", kind="reviewer", label="Reviewer",
+                                           origin="linked_record", attributes=outcome.actor.model_dump()))
+                    edges.append(GraphEdge(source="reviewer", target="review-outcome", relation="recorded"))
         nodes.append(GraphNode(id="review", kind="review", label="Human review",
                                origin="linked_record" if review else "passport", attributes=review_details))
         edges.append(GraphEdge(source="decision", target="review", relation="routed_to"))

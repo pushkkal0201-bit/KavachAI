@@ -43,7 +43,17 @@ def test_role_surface_and_actor_provenance(tmp_path, monkeypatch):
         assert client.get("/v1/auth/whoami", headers=tokens["developer"]).json() == passport["actor"]
         review_path = f"/v1/reviews/{passport['review_id']}/resolve"
         assert client.post(review_path, json={"status": "approved"}, headers=tokens["developer"]).status_code == 403
-        assert client.post(review_path, json={"status": "approved"}, headers=tokens["reviewer"]).status_code == 200
+        assert client.post(review_path, json={"status": "approved", "reason_code": "policy_applies"},
+                           headers=tokens["reviewer"]).status_code == 200
+        assert client.post(review_path, json={"status": "approved", "reason_code": "other"},
+                           headers=tokens["reviewer"]).status_code == 200
+        history_path = f"/v1/reviews/{passport['review_id']}/events"
+        history = client.get(history_path, headers=tokens["auditor"]).raise_for_status().json()
+        assert len(history) == 1 and history[0]["reason_code"] == "policy_applies"
+        assert history[0]["decision_id"] == passport["id"]
+        assert history[0]["authorization"] == "tenant_role"
+        assert history[0]["actor"] == {"role": "reviewer", "principal": "reviewer-fixture", "tenant": "tenant-a"}
+        assert client.get(history_path, headers=tokens["developer"]).status_code == 403
         assert client.get("/v1/evaluations", headers=tokens["ml_engineer"]).status_code == 200
         assert client.post("/v1/policies", json={
             "weights": {"possible_email": 3}, "escalation_threshold": 3,
@@ -55,6 +65,8 @@ def test_role_surface_and_actor_provenance(tmp_path, monkeypatch):
         graph = client.get(graph_path, headers=tokens["auditor"]).raise_for_status().json()
         nodes = {node["id"]: node for node in graph["nodes"]}
         assert nodes["review"]["attributes"]["status"] == "approved"
+        assert nodes["reviewer"]["attributes"] == history[0]["actor"]
+        assert nodes["review-outcome"]["attributes"]["reason_code"] == "policy_applies"
         assert nodes["actor"]["attributes"]["principal"] == "developer-fixture"
         assert any(edge["relation"] == "informed" for edge in graph["edges"])
         assert all(edge["source"] in nodes and edge["target"] in nodes for edge in graph["edges"])
@@ -62,6 +74,7 @@ def test_role_surface_and_actor_provenance(tmp_path, monkeypatch):
         limited_graph = client.get(graph_path, headers=tokens["developer"]).raise_for_status().json()
         limited_review = next(node for node in limited_graph["nodes"] if node["id"] == "review")
         assert limited_review["attributes"] == {"id": passport["review_id"]}
+        assert not any(node["kind"] in {"reviewer", "review_outcome"} for node in limited_graph["nodes"])
         assert client.get("/v1/privacy/reports/" + "a" * 32, headers=tokens["auditor"]).status_code == 403
 
 
@@ -90,6 +103,8 @@ def test_separate_tenant_databases_and_binding(tmp_path, monkeypatch):
         assert client.get(first_path, headers=tokens_a["reviewer"]).status_code == 401
         assert client.get(first_path, headers=tokens_b["reviewer"]).status_code == 404
         assert client.get("/v1/decisions", headers=tokens_b["auditor"]).json() == []
+        assert client.get(f"{first_path}/graph", headers=tokens_b["reviewer"]).status_code == 404
+        assert client.get(f"/v1/reviews/{first['review_id']}/events", headers=tokens_b["reviewer"]).status_code == 404
 
 
 def test_policy_approval_gate_and_version_comparison(tmp_path, monkeypatch):
@@ -129,3 +144,34 @@ def test_policy_approval_gate_and_version_comparison(tmp_path, monkeypatch):
         assert approval_node["origin"] == "linked_record"
         developer_graph = client.get(graph_path, headers=tokens["developer"]).raise_for_status().json()
         assert not any(node["id"] == "approval" for node in developer_graph["nodes"])
+
+
+def test_review_migration_preserves_historical_resolution_without_attribution(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine
+
+    from storage import reviews
+
+    url = f"sqlite:///{tmp_path / 'historical.db'}"
+    monkeypatch.setenv("KAVACH_DATABASE_URL", url)
+    role_file, tokens, _ = keyfile(tmp_path, "historical")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(role_file))
+    config = Config("alembic.ini")
+    command.upgrade(config, "0017_deployment_guardian")
+    ident = "1" * 32
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(reviews.insert().values(
+            id=ident, content_ref="00000000-0000-0000-0000-000000000002", category="moderation",
+            status="approved", created_at=1.0, resolved_at=2.0,
+        ))
+    engine.dispose()
+    command.upgrade(config, "head")
+    command.downgrade(config, "0017_deployment_guardian")
+    command.upgrade(config, "head")
+    with TestClient(app) as client:
+        path = f"/v1/reviews/{ident}"
+        assert client.get(path, headers=tokens["auditor"]).raise_for_status().json()["status"] == "approved"
+        assert client.get(f"{path}/events", headers=tokens["auditor"]).raise_for_status().json() == []
+        assert client.post(f"{path}/resolve", headers=tokens["reviewer"],
+                           json={"status": "approved"}).status_code == 200
+        assert client.get(f"{path}/events", headers=tokens["auditor"]).json() == []
