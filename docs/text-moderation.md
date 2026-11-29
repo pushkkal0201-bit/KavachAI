@@ -100,3 +100,30 @@ The harassment candidate [KoalaAI/Text-Moderation](https://huggingface.co/KoalaA
 publishes safetensors and ONNX variants and uses an OpenRAIL license.
 It is a candidate for license-condition and label-mapping review. This project
 has no validated results for its harassment signals and does not ship it.
+
+## Reproduce CPU checkpoint parity
+
+Download `config.json`, `vocab.txt`, `tokenizer_config.json`,
+`special_tokens_map.json` and `model.safetensors` from the pinned
+`unitary/toxic-bert` revision above into a dedicated local directory.
+For the weights, append `?download=true` to the revision-specific download URL
+if the download returns a partial file. The parity command verifies the full
+weights SHA-256 before loading and exports to a new ONNX file. Allow disk space
+for both the checkpoint and export, roughly 0.9 GB combined.
+
+From `p0`, in a dedicated environment, install the base and ONNX requirements
+plus CPU PyTorch and the ONNX exporter dependency.
+
+```sh
+python -m pip install -r requirements.txt -r requirements-onnx.txt onnx==1.23.2 onnxruntime==1.32.0
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+python checkpoint_parity.py /path/to/local/snapshot /path/to/new/model.onnx > parity.json
+```
+
+The command compares the existing CPU Transformers and ONNX adapters with
+five benign inputs and checks every expected label against an absolute
+tolerance of 0.00001. It exits unsuccessfully on missing labels, invalid
+scores, a digest mismatch or a tolerance failure. The measured maximum
+difference was about 1.28e-9. The evidence covers numerical parity on the
+included inputs. Representative accuracy, Hindi support and deployment
+approval remain open. [Measured JSON report](evidence/toxic-bert-cpu-parity.json)

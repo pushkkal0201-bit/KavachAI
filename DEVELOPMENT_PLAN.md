@@ -36,7 +36,7 @@ validation for the actual deployment.
 | P9 MLOps | In development | Integration verified | Pending | Pending | Integrity, approval and lifecycle evidence |
 | P10 Inference | In development | Integration verified | Pending | Pending | Queue, worker and controlled saturation tests |
 | P11 Reliability | In development | Integration verified | Pending | Pending | Live dashboards, alerts and recovery |
-| P12 Dashboard | In development | Blocked | — | Pending | Backend-connected pages and browser tests |
+| P12 Dashboard | In development | Integration verified | — | Pending | Backend-connected pages and browser tests |
 | P13 Governance | In development | Integration verified | Pending | Pending | Tenant, identity and signed audit verification |
 | P14 Integrations | In development | Integration verified | — | Pending | SDK contracts, delivery and demo |
 | P15 Release | In development | Integration verified | — | Pending | Release criteria and deployment evidence |
@@ -58,7 +58,10 @@ validation for the actual deployment.
   language and ONNX adapters, and versioned offline evaluation. Tests exercised
   the actual local language detector and ONNX runtime with benign fixtures and
   verified held-out calculation without using the test split to set thresholds.
-  Real ONNX checkpoint parity and representative calibration remain outstanding.
+  The pinned English checkpoint passed CPU Transformers/ONNX score parity on
+  five benign fixtures. The largest absolute difference across all six labels
+  was 1.28e-9 against a 1e-5 tolerance. Representative calibration remains open.
+  [Measured parity report](docs/evidence/toxic-bert-cpu-parity.json)
 - P2 provides a stage-aware local guardrail provider and a verified HTTP endpoint.
   Heuristic signals and provider failure route to REVIEW. Validation and
   broader guardrail coverage are pending.
@@ -75,10 +78,10 @@ validation for the actual deployment.
   signature is rejected. Identity federation, tenants and release promotion
   remain pending.
 - P12 serves an operations dashboard connected to readiness, reviews and
-  job status. HTTP asset checks and JavaScript parsing passed. Browser
-  verification is blocked by the managed Sites relay timing out on port 4173.
-  A working preview relay is required to exercise review actions and job
-  lookup in the browser.
+  job status. Local headless Chromium passed the API-key error and recovery,
+  persisted review approval and completed-job lookup flows against a migrated
+  SQLite service. The `dashboard-browser` Actions job runs the same browser
+  test over loopback. The enterprise page set is still pending.
 - P14 and P15 provide a buildable Python wheel, an HTTP client and a synthetic
   release smoke command. The command passed against the read-only CPU
   container with migrated SQLite and a running worker. An external release
@@ -87,10 +90,9 @@ validation for the actual deployment.
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact
   artifacts. Unvalidated configurations remain advisory.
-- The master P2–P15 specification is absent from this checkout and its visible
-  history. The phase descriptions in the task and existing repository are
-  sufficient for scoped independent work. Full specification coverage requires
-  the original document or its location.
+- The [master specification](docs/MASTER_SPECIFICATION.md) is preserved in the
+  repository. The [49391ae implementation audit](docs/implementation-audit.md)
+  lists the existing behavior and open requirements for all 16 phases.
 
 ### Deployment verification
 

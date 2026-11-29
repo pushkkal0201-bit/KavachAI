@@ -1,0 +1,58 @@
+{
+  "checkpoint": "unitary/toxic-bert",
+  "revision": "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94",
+  "weights_sha256": "2c272885d24138df70bff1b3cd944a999bd6b41dad33209730aa8ba074f6ad09",
+  "onnx_sha256": "951fc4a6801844c066bcaec54b286f5ec3e6711d20f921be105dd4035e34738b",
+  "runtime_versions": {
+    "torch": "2.8.0+cpu",
+    "transformers": "4.57.6",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0"
+  },
+  "fixture_kind": "synthetic_benign",
+  "absolute_tolerance": 1e-05,
+  "max_absolute_error": 1.280568540096283e-09,
+  "absolute_error_by_fixture_and_label": {
+    "short": {
+      "identity_hate": 2.473825588822365e-10,
+      "insult": 2.473825588822365e-10,
+      "obscene": 5.966285243630409e-10,
+      "severe_toxic": 9.458744898438454e-11,
+      "threat": 9.458744898438454e-11,
+      "toxic": 1.1641532182693481e-10
+    },
+    "sentence": {
+      "identity_hate": 2.9103830456733704e-11,
+      "insult": 4.3655745685100555e-11,
+      "obscene": 2.1827872842550278e-10,
+      "severe_toxic": 8.731149137020111e-11,
+      "threat": 4.220055416226387e-10,
+      "toxic": 1.280568540096283e-09
+    },
+    "multiple_sentences": {
+      "identity_hate": 1.0186340659856796e-10,
+      "insult": 4.3655745685100555e-10,
+      "obscene": 4.511093720793724e-10,
+      "severe_toxic": 3.055902197957039e-10,
+      "threat": 5.820766091346741e-10,
+      "toxic": 1.1641532182693481e-10
+    },
+    "unicode": {
+      "identity_hate": 5.238689482212067e-10,
+      "insult": 4.0745362639427185e-10,
+      "obscene": 8.731149137020111e-11,
+      "severe_toxic": 1.8917489796876907e-10,
+      "threat": 1.0186340659856796e-10,
+      "toxic": 9.313225746154785e-10
+    },
+    "longer": {
+      "identity_hate": 1.0186340659856796e-10,
+      "insult": 3.7834979593753815e-10,
+      "obscene": 3.7834979593753815e-10,
+      "severe_toxic": 3.4924596548080444e-10,
+      "threat": 5.820766091346741e-11,
+      "toxic": 6.402842700481415e-10
+    }
+  },
+  "passed": true
+}
