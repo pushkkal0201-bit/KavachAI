@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     decision_webhook_secret: SecretStr | None = None
     cache_ttl: int = Field(default=300, ge=1, le=3600)
     model_artifact_directory: str | None = None
+    shadow_candidate_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    shadow_tokenizer_directory: str | None = None
+    shadow_sampling_key: SecretStr | None = None
+    shadow_sample_percent: int = Field(default=1, ge=1, le=100)
+    shadow_timeout: float = Field(default=2, gt=0, le=10)
+    shadow_disagreement_gap: float = Field(default=0.25, gt=0, le=1)
     model_version: str | None = None
     job_capacity: int = Field(default=100, ge=1, le=10000)
     job_attempts: int = Field(default=3, ge=1, le=10)

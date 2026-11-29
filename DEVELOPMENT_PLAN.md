@@ -329,3 +329,12 @@ validation for the actual deployment.
   local suite passed 115 tests with two optional PyTorch skips. Ruff and
   mypy passed. The test evidence uses synthetic artifacts and classifier
   scores, with real HTTP authorization and database transitions.
+- Foundation CI passed all eight jobs for the native lifecycle commit
+  1add911. The CPU ONNX shadow increment verifies actual candidate and primary
+  execution, observed disagreement, a controlled deadline, preserved primary
+  output and persisted aggregate-only metrics. The mobile dashboard submits
+  a model card and reads verified history through the authenticated API.
+  Production canary and representative approval remain pending.
+- Shadow migration 0016 passed PostgreSQL 17 upgrade, downgrade and
+  re-upgrade. The local regression passed 117 tests with two optional
+  PyTorch skips. Ruff, mypy and dashboard JavaScript syntax checks passed.

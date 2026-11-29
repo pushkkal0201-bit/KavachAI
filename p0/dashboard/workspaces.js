@@ -275,9 +275,36 @@ submit("model-form", "model-status", async (event) => {
     show("model-result", await request(`/v1/models/${encodeURIComponent(digest)}/audit`, { headers }));
     return "Lifecycle events loaded.";
   }
+  if (event.submitter === element("models-versions")) {
+    const results = await request("/v1/model-lifecycle/versions", { headers });
+    show("model-result", results.length ? results : "No model cards submitted.");
+    return "";
+  }
+  if (event.submitter === element("models-version-events")) {
+    if (!digest) throw new Error("Enter an artifact digest.");
+    const path = `/v1/model-lifecycle/versions/${encodeURIComponent(digest)}/events`;
+    show("model-result", await request(path, { headers }));
+    return "Model review history loaded.";
+  }
+  if (event.submitter === element("models-shadow")) {
+    const results = await request("/v1/model-lifecycle/shadow", { headers });
+    show("model-result", results.length ? results : "No shadow windows recorded.");
+    return "";
+  }
   const results = await request("/v1/models", { headers });
   show("model-result", results.length ? results : "No registered artifacts.");
   return "";
+});
+
+submit("model-card-form", "model-status", async () => {
+  reset("model-result");
+  if (value("operator-key")) operatorKey = value("operator-key");
+  element("operator-key").value = "";
+  const result = await post("/v1/model-lifecycle/versions", JSON.parse(value("model-card")),
+    { "X-Operator-Key": operatorKey });
+  element("model-digest").value = result.card.sha256;
+  show("model-result", result);
+  return "Model candidate submitted.";
 });
 
 submit("evaluation-form", "evaluation-status", async (event) => {

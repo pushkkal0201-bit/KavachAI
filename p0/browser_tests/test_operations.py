@@ -18,13 +18,21 @@ API_KEY = "local-browser-test-key"
 
 
 @pytest.fixture
-def api(tmp_path):
+def api(tmp_path, request):
     env = {key: value for key, value in os.environ.items() if not key.startswith("KAVACH_")}
     env.update(
         KAVACH_DATABASE_URL=f"sqlite:///{(tmp_path / 'dashboard.db').as_posix()}",
         API_KEY=API_KEY,
         KAVACH_JOB_WORKER="true",
     )
+    credentials = {"X-API-Key": API_KEY}
+    if getattr(request, "param", None) == "lifecycle":
+        from test_authorization import keyfile
+
+        role_file, tokens, _ = keyfile(tmp_path, "browser-lifecycle")
+        env.update(KAVACH_ROLE_KEYFILE=str(role_file), KAVACH_MODEL_ARTIFACT_DIRECTORY=str(tmp_path),
+                   KAVACH_OPERATOR_KEY="browser-test-operator", KAVACH_AUDIT_KEY="browser-test-audit")
+        credentials = {**tokens["ml_engineer"], "X-Operator-Key": "browser-test-operator"}
     if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
         env.update(
             KAVACH_AUDIO_MODEL_PATH=snapshot,
@@ -39,7 +47,7 @@ def api(tmp_path):
         env=env,
     )
     try:
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", headers={"X-API-Key": API_KEY}) as client:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", headers=credentials) as client:
             for _ in range(100):
                 if server.poll() is not None:
                     pytest.fail(f"Uvicorn exited with status {server.returncode}")
@@ -261,5 +269,58 @@ def test_benchmark_comparison_from_persisted_reports(api, tmp_path):
         playwright.expect(page.get_by_label("Candidate", exact=True)).to_have_attribute("value", "0")
         assert page.evaluate("document.documentElement.scrollWidth") == 390
         if screenshot := os.environ.get("KAVACH_BROWSER_BENCHMARK_SCREENSHOT"):
+            page.screenshot(path=screenshot, full_page=True)
+        browser.close()
+
+
+
+@pytest.mark.parametrize("api", ["lifecycle"], indirect=True)
+def test_model_card_submission_and_verified_history(api, tmp_path):
+    import hashlib
+    import json
+
+    from sqlalchemy import create_engine
+
+    from evaluation_api import EvaluationRun, save_evaluation
+    from test_evaluation_comparison import run_report
+
+    content = b"synthetic model identity"
+    digest = hashlib.sha256(content).hexdigest()
+    (tmp_path / f"{digest}.safetensors").write_bytes(content)
+    response = api.post("/v1/models", json={
+        "sha256": digest, "source": "https://example.invalid/fixture", "revision": "test-model",
+        "license": "CC0-1.0", "format": "safetensors",
+    })
+    response.raise_for_status()
+    engine = create_engine(f"sqlite:///{(tmp_path / 'dashboard.db').as_posix()}")
+    evaluation_id = uuid4().hex
+    try:
+        save_evaluation(engine, EvaluationRun(
+            id=evaluation_id, created_at=time.time(), elapsed_seconds=1, sample_count=6,
+            model_sha256=digest, report=run_report("test-model"),
+        ))
+    finally:
+        engine.dispose()
+
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark")
+        page.goto(str(api.base_url.join("/dashboard/#models")))
+        page.get_by_label("API key").fill(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Operator key").fill(api.headers["X-Operator-Key"])
+        page.get_by_label("Model card (JSON)").fill(json.dumps({
+            "family": "fixture", "sha256": digest, "summary": "Browser fixture",
+            "limitations": "Synthetic only", "runtime": "transformers", "minimum_ram_mib": 64,
+            "labels": {"risk": "risk"}, "evaluation_id": evaluation_id,
+        }))
+        page.get_by_role("button", name="Submit model candidate").click()
+        playwright.expect(page.locator("#model-status")).to_have_text("Model candidate submitted.")
+        page.get_by_role("button", name="View model reviews").click()
+        playwright.expect(page.locator("#model-result")).to_contain_text('"verified": true')
+        page.get_by_role("button", name="View shadow metrics").click()
+        playwright.expect(page.locator("#model-result")).to_have_text("No shadow windows recorded.")
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
+        if screenshot := os.environ.get("KAVACH_BROWSER_LIFECYCLE_SCREENSHOT"):
             page.screenshot(path=screenshot, full_page=True)
         browser.close()

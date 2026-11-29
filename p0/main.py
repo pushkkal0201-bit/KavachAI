@@ -35,6 +35,8 @@ from decision_signing import load_decision_signer
 from drift_monitoring import router as drift_router
 from evaluation_api import router as evaluation_router
 from model_lifecycle import router as model_lifecycle_router
+from shadow import prepare_shadow
+from shadow import router as shadow_router
 from guardrail_pipeline import EnterprisePolicy
 from guardrail_pipeline import router as guardrail_pipeline_router
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
@@ -217,6 +219,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.settings = settings
     app.state.storage = storage
     app.state.inference = inference
+    shadow = await asyncio.to_thread(prepare_shadow, storage.engine, settings)
+    app.state.shadow = shadow
     log_event(logger, logging.INFO, "service_started")
     try:
         yield
@@ -246,6 +250,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.queue = None
         app.state.storage = None
         app.state.settings = None
+        app.state.shadow = None
+        if shadow is not None:
+            await shadow.close()
         inference.close()
         storage.close()
 
@@ -269,6 +276,7 @@ app.include_router(privacy_router)
 app.include_router(privacy_engine_router)
 app.include_router(artifacts_router)
 app.include_router(model_lifecycle_router)
+app.include_router(shadow_router)
 app.mount("/metrics", make_asgi_app())
 app.mount("/dashboard", StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True), name="dashboard")
 
@@ -338,19 +346,22 @@ class ModerationResponse(BaseModel):
 
 @app.post("/v1/moderate", response_model=ModerationResponse)
 @app.post("/v1/classify", response_model=ModerationResponse)
-async def moderate(body: ModerationRequest, inference: InferenceDependency) -> ModerationResult:
+async def moderate(body: ModerationRequest, inference: InferenceDependency, request: Request) -> ModerationResult:
     with latency.time():
         result = (
             await inference.classify(body.text) if inference is not None
             else TextClassifier.review(body.text, "No validated model configured")
         )
     decisions.labels(decision=result["decision"]).inc()
+    shadow = getattr(request.app.state, "shadow", None)
+    if shadow is not None:
+        shadow.observe(body.text, result["scores"])
     return result
 
 
 @app.post("/v1/moderate/batch", response_model=list[ModerationResponse])
-async def batch(body: BatchRequest, inference: InferenceDependency) -> list[ModerationResult]:
-    return [await moderate(item, inference) for item in body.items]
+async def batch(body: BatchRequest, inference: InferenceDependency, request: Request) -> list[ModerationResult]:
+    return [await moderate(item, inference, request) for item in body.items]
 
 
 JobId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]

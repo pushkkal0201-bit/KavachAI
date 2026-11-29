@@ -34,3 +34,29 @@ The comparison is persisted in the candidate's signed event history.
 The public evaluation API accepts synthetic input. This lifecycle grants
 advisory approval only. Classification, artifact loading and production
 promotion remain independent of these records.
+
+## Shadow inference
+
+Shadow mode supports one advisory-approved CPU ONNX candidate. Configure
+`KAVACH_SHADOW_CANDIDATE_SHA256`, `KAVACH_SHADOW_TOKENIZER_DIRECTORY`,
+`KAVACH_SHADOW_SAMPLING_KEY` (at least 32 bytes), and
+`KAVACH_MODEL_ARTIFACT_DIRECTORY`. The active primary must have a distinct
+`KAVACH_MODEL_SHA256`. The candidate graph is verified at startup. Use
+trusted, read-only graph and tokenizer files.
+
+Text moderation and batch requests can be sampled after the primary returns
+scores. Sampling is deterministic for a given input and sampling key.
+Configure `KAVACH_SHADOW_SAMPLE_PERCENT` (default 1),
+`KAVACH_SHADOW_TIMEOUT` (default 2 seconds), and
+`KAVACH_SHADOW_DISAGREEMENT_GAP` (default 0.25). A dedicated executor handles
+one candidate task per API process. Busy samples are dropped. A timeout
+leaves the primary response available and keeps the candidate slot occupied
+until the native call exits. The candidate shares process memory with the
+primary, and candidate scores never enter the primary decision.
+
+The worker checks candidate approval before each sample. It stores hourly
+aggregate counts and elapsed time, with a seven-day report window. Writes
+prune expired aggregates. Neither submitted text nor individual predictions
+are persisted by shadow evaluation. Named ML engineers, administrators and
+auditors can read aggregate history at `GET /v1/model-lifecycle/shadow` with
+the operator key or through the Model registry dashboard.

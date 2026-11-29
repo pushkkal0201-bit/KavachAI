@@ -53,6 +53,7 @@ class Storage:
                 connection.execute(select(artifact_audit.c.id).limit(0))
                 connection.execute(select(model_versions.c.sha256).limit(0))
                 connection.execute(select(model_version_events.c.id).limit(0))
+                connection.execute(select(shadow_metrics.c.hour).limit(0))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
         if self.redis is not None:
@@ -234,4 +235,18 @@ model_version_events = Table(
     Column("event", JSON, nullable=False),
     Column("signature", String(64), nullable=False),
     Index("ix_model_version_events_sha256", "sha256"),
+)
+
+
+shadow_metrics = Table(
+    "shadow_metrics", metadata,
+    Column("candidate", String(64), primary_key=True),
+    Column("primary", String(64), primary_key=True),
+    Column("hour", Integer, primary_key=True),
+    Column("scored", Integer, nullable=False),
+    Column("disagreed", Integer, nullable=False),
+    Column("inconclusive", Integer, nullable=False),
+    Column("failed", Integer, nullable=False),
+    Column("elapsed_seconds", Float, nullable=False),
+    Index("ix_shadow_metrics_hour", "hour"),
 )

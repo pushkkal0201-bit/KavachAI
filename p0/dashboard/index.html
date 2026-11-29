@@ -239,10 +239,19 @@
             <div class="button-row">
               <button id="models-list">List artifacts</button>
               <button id="models-register" class="secondary">Register artifact</button>
-              <button id="models-events" class="secondary">View lifecycle events</button>
+              <button id="models-events" class="secondary">View artifact events</button>
+              <button id="models-versions" class="secondary">List model cards</button>
+              <button id="models-version-events" class="secondary">View model reviews</button>
+              <button id="models-shadow" class="secondary">View shadow metrics</button>
             </div>
           </form>
-<p id="model-status" role="status"></p><pre id="model-result" hidden tabindex="0" aria-label="Results"></pre>
+          <form id="model-card-form">
+            <label for="model-card">Model card (JSON)</label>
+            <textarea id="model-card" required maxlength="16384" rows="5"></textarea>
+            <button>Submit model candidate</button>
+          </form>
+          <p id="model-status" role="status"></p>
+          <pre id="model-result" hidden tabindex="0" aria-label="Results"></pre>
         </section>
       </article>
       <article data-views="evaluation" hidden>
