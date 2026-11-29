@@ -54,7 +54,7 @@
     </aside>
     <main id="workspace">
       <p id="connection-status" role="status"></p>
-      <h1 data-views="overview">Overview</h1>
+      <h1 data-views="overview">Command center</h1>
     <section id="service" data-views="overview" aria-labelledby="service-title">
       <h2 id="service-title">Service health</h2>
       <dl id="health" class="stats">
@@ -62,6 +62,18 @@
         <div><dt>Redis</dt><dd id="redis">Checking</dd></div>
         <div><dt>Model loaded</dt><dd id="model">Checking</dd></div>
       </dl>
+    </section>
+    <section id="command-center" data-views="overview" aria-labelledby="command-title">
+      <h2 id="command-title">Operational snapshot</h2>
+      <button id="command-refresh" type="button" class="secondary">Refresh operational snapshot</button>
+      <p id="command-status" role="status"></p>
+      <dl id="command-stats" class="stats"></dl>
+      <h3>Recent Decision Passports</h3>
+      <p id="command-activity-status" role="status"></p>
+      <div class="table-wrap" tabindex="0" aria-label="Recent Decision Passports">
+        <table><thead><tr><th scope="col">Decision</th><th scope="col">Outcome</th><th scope="col">Modalities</th></tr></thead><tbody id="command-activity"></tbody></table>
+      </div>
+      <p><a href="#monitoring">System monitoring</a> · <a href="#deployments">Deployment Guardian</a> · <a href="#activity">Moderation activity</a></p>
     </section>
     <section id="reviews" data-views="overview reviews" aria-labelledby="reviews-title">
       <h2 id="reviews-title">Human review queue</h2>

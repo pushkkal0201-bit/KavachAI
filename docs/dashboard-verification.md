@@ -16,7 +16,7 @@ where the table does not name it.
 
 | Page | Connected functionality | Missing functions and API work | Browser and usability gaps |
 | --- | --- | --- | --- |
-| Command Center | Readiness, service status, open reviews and job lookup | Combined release and deployment status, activity trends | Desktop service/review path. Verify degraded, loading and mobile overflow |
+| Command Center | Readiness, model availability, queue and review counts, recent passports and workspace links | Release and deployment status rollup, activity trends and request distribution | Desktop and mobile operational snapshot and recent passport |
 | Moderation Activity | Persisted Decision Passport feed with cursor, modality, decision, policy, date and identifier filters, JSON page export | Unified feed for unpersisted moderation and standalone durable jobs | Desktop and mobile filter, export and Passport navigation |
 | Text Playground | Text moderation, scores and advisory decision | Batch controls and comparison across versions | Desktop happy path. Add keyboard submit and transport failure cases |
 | Image Playground | Upload, analyze and show dimensions and result | Observation history and native confidence/coverage view | Desktop upload. Verify mobile selector, large image and decode errors |

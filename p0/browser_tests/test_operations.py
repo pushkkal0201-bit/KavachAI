@@ -440,5 +440,9 @@ def test_activity_audit_and_integrations(api, width):
         page.get_by_role("link", name="Developer integrations").click()
         page.get_by_role("button", name="Read integration status").click()
         playwright.expect(page.locator("#integrations-status")).to_have_text("No delivery records visible.")
+        page.get_by_role("link", name="Overview", exact=True).click()
+        page.get_by_role("button", name="Refresh operational snapshot").click()
+        playwright.expect(page.locator("#command-stats")).to_contain_text("Open reviews")
+        playwright.expect(page.locator("#command-activity")).to_contain_text(record["id"])
         assert page.evaluate("document.documentElement.scrollWidth") == width
         browser.close()

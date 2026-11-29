@@ -421,3 +421,6 @@ validation for the actual deployment.
 - Added a dedicated Safety Graph workspace with keyboard-expandable nodes
   and authorized JSON export. Extended the desktop and mobile Chromium
   operation flow to verify review-outcome expansion and downloads.
+- Connected the Command Center to live model availability, queue depth,
+  open review counts and recent Decision Passports. The desktop and mobile
+  integration flow verifies the snapshot and links to existing workspaces.

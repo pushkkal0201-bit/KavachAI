@@ -769,3 +769,42 @@ submit("graph-form", "graph-status", async () => {
 element("graph-export").addEventListener("click", () => {
   if (exportedGraph) exportJson(`kavach-graph-${exportedGraph.decision_id}.json`, exportedGraph);
 });
+
+
+element("command-refresh").addEventListener("click", async () => {
+  const button = element("command-refresh");
+  button.disabled = true;
+  const state = element("command-status");
+  const activityStatus = element("command-activity-status");
+  const rows = element("command-activity");
+  state.textContent = activityStatus.textContent = "Working…";
+  element("command-stats").replaceChildren();
+  rows.replaceChildren();
+  try {
+    await Promise.all([
+      request("/v1/operations").then((snapshot) => {
+        const counts = Object.fromEntries(["queued", "running"].map((stage) => [
+          stage, snapshot.queue.filter((job) => job.state === stage).reduce((total, job) => total + job.count, 0),
+        ]));
+        displayFields("command-stats", [
+          ["Open reviews", snapshot.open_reviews], ["Queued jobs", counts.queued], ["Running jobs", counts.running],
+          ["Text model", snapshot.models.text ? "Available" : "Unavailable"],
+          ["Image model", snapshot.models.image ? "Available" : "Unavailable"],
+          ["Speech model", snapshot.models.speech ? "Available" : "Unavailable"],
+        ]);
+        state.textContent = "";
+      }).catch((error) => { state.textContent = error.message; }),
+      request("/v1/activity?limit=5").then((page) => {
+        for (const item of page.items) {
+          const row = rows.insertRow();
+          row.insertCell().append(decisionLink(item.id));
+          addText(row, item.decision);
+          addText(row, item.modalities.join(", "));
+        }
+        activityStatus.textContent = page.items.length ? "" : "No saved decisions.";
+      }).catch((error) => { activityStatus.textContent = error.message; }),
+    ]);
+  } finally {
+    button.disabled = false;
+  }
+});
