@@ -459,3 +459,16 @@ validation for the actual deployment.
   Direct artifact download returned HTTP 403, so the comparison relies on
   CI-generated summaries. TypeScript production dependency audit reported
   zero vulnerabilities. [Staged image CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46306018100)
+
+### Runtime comparison and shared tenant backends
+
+- Added a pinned Bookworm candidate beside the pinned Trixie baseline.
+  Both use the same staged Dockerfile, read-only migration, readiness
+  probe, SDK smoke test, Trivy scan and CycloneDX inventory. CI publishes
+  image identity, size and probe time per profile. Trixie remains the
+  default while compatibility and vendor findings are reviewed.
+- Extended the shared gateway to pre-bound PostgreSQL databases with
+  isolated engines and explicit login configuration. Added authenticated
+  Redis support with distinct server identity checks and tenant-derived
+  cache namespaces. Two-tenant local fixtures exercise the PostgreSQL
+  HTTP flow and separate Redis servers. [Tenant setup](docs/tenant-authorization.md)

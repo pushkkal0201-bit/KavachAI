@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import json
 import logging
 import shutil
@@ -127,17 +128,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.decision_signer = load_decision_signer(settings)
     storage = Storage(settings)
     try:
-        app.state.auth_policy = load_auth_policy(settings, storage.engine)
+        app.state.auth_policy = load_auth_policy(settings, storage.engine, require_bound=getattr(app.state, "require_bound", False))
     except Exception:
         storage.close()
         raise
     cache_version = settings.model_version
     if cache_version and settings.model_sha256:
         cache_version = f"{cache_version}:sha256:{settings.model_sha256}"
+    cache_key = settings.cache_secret.get_secret_value() if settings.cache_secret else None
+    if cache_key and cache_version and getattr(app.state, "require_bound", False):
+        tenant = app.state.auth_policy.tenant
+        cache_version = f"tenant:{tenant}:{cache_version}"
+        cache_key = hmac.digest(cache_key.encode(), tenant.encode(), "sha256").hex()
     cache = (
-        ModerationCache(storage.redis, cache_version, settings.cache_secret.get_secret_value(),
+        ModerationCache(storage.redis, cache_version, cache_key,
                         settings.cache_ttl)
-        if storage.redis is not None and cache_version and settings.cache_secret
+        if storage.redis is not None and cache_version and cache_key
         else None
     )
     inference = Inference(load_classifier(settings), settings, cache)

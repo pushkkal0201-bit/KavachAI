@@ -47,7 +47,7 @@ self-service credential management remain pending.
 ## Optional shared API process
 
 The shared API factory runs up to eight tenant runtimes in one process.
-Each tenant keeps a separate, migrated SQLite file already bound to its
+Each tenant keeps a separate, migrated SQLite or PostgreSQL database already bound to its
 named role keyfile through the existing tenant startup path. Each child
 has its own database engine, model runtime, queues and configured webhook
 worker. Requests are routed by authenticated API credential, and the
@@ -55,11 +55,24 @@ existing role checks apply within the selected child. Duplicate tenant
 names, credential digests and database file identities fail startup.
 
 Store an array of per-tenant settings in a protected JSON file. Each entry
-requires an absolute SQLite `database_url` and `role_keyfile`. From `p0`,
+requires an absolute SQLite or explicit `postgresql+psycopg` `database_url` and `role_keyfile`. From `p0`,
 set `KAVACH_SHARED_SETTINGS_FILE` to that file and run
 `uvicorn shared_tenants:create_app --factory --host 127.0.0.1`. Keep database
 files, keyfiles and model files operator-controlled. This initial mode
-exposes the versioned API only. Redis, PostgreSQL, shared-schema isolation,
-identity administration and tenant-level process resource budgets still
-require separate qualification. The existing per-deployment profile
+exposes the versioned API only. Shared-schema isolation, identity
+administration and tenant-level process resource budgets remain open.
+
+For PostgreSQL, provision one database and one restricted login per tenant.
+Revoke database CONNECT from PUBLIC and grant it only to the intended
+roles. Migrate and bind each database using the single-tenant startup path
+before enabling the gateway. Keep backups and restoration targets separate.
+
+Optional Redis requires one private server instance per tenant, named ACL
+credentials, a cache secret and a model version. Permit INFO for startup
+identity checking, PING for readiness, and the cache commands required by
+the service. Startup rejects unreachable instances and duplicate server
+identities, including aliases. Cache keys use tenant namespaces and
+tenant-derived digests. Configure separate network access and credentials
+for each instance. Existing runtime fallback applies after startup if
+Redis becomes unavailable. The existing per-deployment profile
 continues to support PostgreSQL and Redis.

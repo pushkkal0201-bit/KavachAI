@@ -1,22 +1,21 @@
-"""Optional shared API process with one pre-bound SQLite database per tenant."""
+"""Optional shared API process with one pre-bound database per tenant."""
 
 from contextlib import AsyncExitStack, asynccontextmanager
 from os import environ
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from fastapi import FastAPI
 from pydantic import SecretStr, TypeAdapter
-from sqlalchemy import create_engine, select
+from redis.exceptions import RedisError
 from sqlalchemy.engine import make_url
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
-from authorization import TENANT
 from config import Settings
 from main import app as single_app, lifespan
 from runtime import configure_runtime
-from storage import service_metadata
 
 
 def build_shared_api(configurations: list[Settings]) -> FastAPI:
@@ -27,25 +26,32 @@ def build_shared_api(configurations: list[Settings]) -> FastAPI:
     children = []
     for settings in configurations:
         url = make_url(settings.database_url.get_secret_value())
-        if (not settings.role_keyfile or settings.redis_url or url.drivername != "sqlite"
-                or not url.database or url.query or not Path(url.database).is_absolute()):
-            raise ValueError("Each tenant requires named credentials and a separate absolute SQLite path")
-        file = Path(url.database).resolve(strict=True)
-        stat = file.stat()
-        identity = (stat.st_dev, stat.st_ino)
-        if not file.is_file() or identity in files:
-            raise ValueError("Tenant databases must be regular, distinct files")
-        files.add(identity)
-        engine = create_engine(url.set(database=str(file)), hide_parameters=True)
-        try:
-            with engine.connect() as conn:
-                if not conn.scalar(select(service_metadata.c.value).where(service_metadata.c.key == TENANT)):
-                    raise ValueError("Tenant database requires an existing owner binding")
-        finally:
-            engine.dispose()
+        if not settings.role_keyfile:
+            raise ValueError("Shared tenants require named API credentials")
+        if settings.redis_url:
+            redis_url = urlsplit(settings.redis_url.get_secret_value())
+            if not (redis_url.hostname and redis_url.username and redis_url.username != "default"
+                    and redis_url.password and not redis_url.query and settings.cache_secret
+                    and settings.model_version):
+                raise ValueError("Shared Redis requires a named ACL user, private endpoint and cache configuration")
+        if url.drivername == "sqlite":
+            if not url.database or url.query or not Path(url.database).is_absolute():
+                raise ValueError("Each SQLite tenant requires an absolute database path")
+            file = Path(url.database).resolve(strict=True)
+            stat = file.stat()
+            identity = (stat.st_dev, stat.st_ino)
+            if not file.is_file() or identity in files:
+                raise ValueError("Tenant databases must be regular, distinct files")
+            files.add(identity)
+            url = url.set(database=str(file))
+        elif url.drivername != "postgresql+psycopg" or not (
+            url.host and url.database and url.username and url.password and not url.query
+        ):
+            raise ValueError("Expected an explicit PostgreSQL host, database and role or a separate SQLite file")
         child = FastAPI(title="KavachAI", docs_url=None, redoc_url=None, openapi_url=None)
+        child.state.require_bound = True
         child.state.configured_settings = settings.model_copy(update={
-            "database_url": SecretStr(url.set(database=str(file)).render_as_string()),
+            "database_url": SecretStr(url.render_as_string(hide_password=False)),
         })
         child.router.routes.extend(single_app.router.routes)
         child.exception_handlers.update(single_app.exception_handlers)
@@ -57,6 +63,7 @@ def build_shared_api(configurations: list[Settings]) -> FastAPI:
         async with AsyncExitStack() as stack:
             tenants: set[str] = set()
             credentials: set[str] = set()
+            redis_instances: set[str] = set()
             for child in children:
                 await stack.enter_async_context(lifespan(child))
                 policy = child.state.auth_policy
@@ -67,6 +74,15 @@ def build_shared_api(configurations: list[Settings]) -> FastAPI:
                 credentials.update(digests)
                 if child.state.storage.checks()["database"] != "ok":
                     raise RuntimeError("Every tenant database must be migrated")
+                if child.state.settings.redis_url:
+                    client = child.state.storage.redis
+                    try:
+                        identity = client.info("server").get("run_id") if client is not None else None
+                    except RedisError:
+                        raise RuntimeError("Unable to verify configured Redis instance") from None
+                    if not identity or identity in redis_instances:
+                        raise RuntimeError("Shared tenants require distinct Redis instances")
+                    redis_instances.add(identity)
             yield
 
     async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:

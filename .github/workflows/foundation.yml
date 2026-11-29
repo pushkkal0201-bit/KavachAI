@@ -38,13 +38,21 @@ jobs:
       - run: npm ci && npm test
         working-directory: sdk-typescript
   container:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: trixie
+            base: python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+          - profile: bookworm
+            base: python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: p0
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --pull -t foundation:test .
+      - run: docker build --pull --build-arg PYTHON_IMAGE=${{ matrix.base }} -t foundation:test .
       - run: docker run --rm --read-only --tmpfs /data:uid=10001,gid=10001 foundation:test alembic upgrade head
       - uses: actions/setup-python@v5
         with:
@@ -54,7 +62,9 @@ jobs:
           docker run -d --name kavach-ci --read-only --tmpfs /data:uid=10001,gid=10001 \
             -p 127.0.0.1:8000:8000 foundation:test sh -c \
             'alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000'
+          started=$(date +%s%N)
           curl --retry 10 --retry-connrefused --retry-all-errors -fsS http://127.0.0.1:8000/ready
+          echo "$(( ($(date +%s%N) - started) / 1000000 ))" | tee readiness-probe-ms.txt
           curl -fsS http://127.0.0.1:8000/dashboard/
           kavachai-smoke
       - if: always()
@@ -78,14 +88,14 @@ jobs:
         run: docker run --rm --read-only foundation:test python runtime_inventory.py > runtime-package-inventory.json
       - name: Record image size and hardening evidence
         run: |
-          docker image inspect foundation:test --format '{"id":{{json .Id}},"bytes":{{.Size}},"user":{{json .Config.User}},"layers":{{json .RootFS.Layers}}}' > image-runtime.json
+          docker image inspect foundation:test --format '{"id":{{json .Id}},"bytes":{{.Size}},"user":{{json .Config.User}},"layers":{{json .RootFS.Layers}}}' | tee image-runtime.json
           docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --tmpfs /data:uid=10001,gid=10001 foundation:test alembic upgrade head
       - name: Inspect scan and SBOM identity
         run: python3 security_report.py container-scan.json container-sbom.cdx.json --runtime-inventory runtime-package-inventory.json --eligibility release-eligibility.json --output container-security-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: container-security
+          name: container-security-${{ matrix.profile }}
           path: |
             p0/container-scan.json
             p0/container-sbom.cdx.json
@@ -93,9 +103,10 @@ jobs:
             p0/runtime-package-inventory.json
             p0/release-eligibility.json
             p0/image-runtime.json
+            p0/readiness-probe-ms.txt
           if-no-files-found: error
       - name: Enforce image release security gate
-        if: github.event_name == 'workflow_dispatch' && inputs.enforce_release
+        if: github.event_name == 'workflow_dispatch' && inputs.enforce_release && matrix.profile == 'trixie'
         run: python3 security_report.py container-scan.json container-sbom.cdx.json --runtime-inventory runtime-package-inventory.json --eligibility release-eligibility.json --output container-security-summary.json --enforce
 
 

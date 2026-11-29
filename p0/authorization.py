@@ -62,7 +62,7 @@ class AuthPolicy(BaseModel):
         return Principal(tenant=self.tenant, principal=entry.principal, role=entry.role)
 
 
-def load_auth_policy(settings: Settings, engine: Engine) -> AuthPolicy | None:
+def load_auth_policy(settings: Settings, engine: Engine, *, require_bound: bool = False) -> AuthPolicy | None:
     if settings.role_keyfile is None:
         try:
             with engine.connect() as conn:
@@ -84,6 +84,8 @@ def load_auth_policy(settings: Settings, engine: Engine) -> AuthPolicy | None:
         conn.execute(update(service_metadata).where(service_metadata.c.key == "job_queue_lock").values(value="1"))
         bound = conn.scalar(select(service_metadata.c.value).where(service_metadata.c.key == TENANT))
         if bound is None:
+            if require_bound:
+                raise RuntimeError("Shared tenant database requires an existing owner binding")
             conn.execute(service_metadata.insert().values(key=TENANT, value=policy.tenant))
         elif bound != policy.tenant:
             raise RuntimeError("Database is bound to a different tenant deployment")
