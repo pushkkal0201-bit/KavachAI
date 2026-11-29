@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cache_secret: SecretStr | None = None
     operator_key: SecretStr | None = None
     audit_key: SecretStr | None = None
+    role_keyfile: str | None = None
     decision_signing_key_path: str | None = None
     decision_verification_keys_path: str | None = None
     decision_idempotency_key: SecretStr | None = None
@@ -52,6 +53,7 @@ class Settings(BaseSettings):
     image_model_path: str | None = None
     image_model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    policy_approval_required: bool = False
     policy_path: str | None = None
     model_device: Literal["cpu", "cuda"] = "cpu"
     inference_timeout: float = Field(default=5, gt=0, le=120)

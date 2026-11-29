@@ -8,6 +8,8 @@ from prometheus_client import Histogram
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
+from authorization import AuthPolicy, permitted
+
 MAX_BODY_BYTES = 8 * 1024 * 1024
 REQUEST_DURATION = Histogram(
     "api_request_duration_seconds",
@@ -31,7 +33,10 @@ class RuntimeMiddleware:
         async def measure(response):
             nonlocal status
             if response["type"] == "http.response.start":
-                MutableHeaders(scope=response)["cache-control"] = "no-store"
+                headers = MutableHeaders(scope=response)
+                headers["cache-control"] = "no-store"
+                headers["x-content-type-options"] = "nosniff"
+                headers["referrer-policy"] = "no-referrer"
                 status = response["status"]
                 observe(status)
             await send(response)
@@ -42,11 +47,22 @@ class RuntimeMiddleware:
                 time.perf_counter() - started
             )
 
-        key = os.getenv("API_KEY", "")
+        role_policy: AuthPolicy | None = getattr(scope["app"].state, "auth_policy", None)
         supplied = Headers(scope=scope).get("x-api-key", "")
-        if key and not hmac.compare_digest(key.encode(), supplied.encode()):
+        key = os.getenv("API_KEY", "") if role_policy is None else ""
+        principal = role_policy.authenticate(supplied) if role_policy else None
+        if (role_policy is not None and principal is None) or (
+            key and not hmac.compare_digest(key.encode(), supplied.encode())
+        ):
             await JSONResponse({"detail": "Invalid API key"}, status_code=401)(scope, receive, measure)
             return
+        if principal is not None:
+            if not permitted(principal.role, scope["method"], scope["path"]):
+                await JSONResponse({"detail": "Insufficient role permissions"}, status_code=403)(
+                    scope, receive, measure,
+                )
+                return
+            scope.setdefault("state", {})["principal"] = principal
 
         body = bytearray()
         while True:

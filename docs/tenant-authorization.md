@@ -1,0 +1,45 @@
+# Role-based access and isolated tenant deployments
+
+Use a separate service deployment and database for each tenant. Enable
+role-based access with `KAVACH_ROLE_KEYFILE`, pointing to a protected,
+operator-owned local JSON file. Supply the same file to the API and worker
+and keep database credentials and backups separate. A role-enabled startup
+binds the database to the file's tenant identifier and rejects another
+tenant's file. An accessible bound database also rejects legacy startup
+without role credentials.
+
+The file has a `tenant` identifier and a `credentials` array. Each credential
+contains `principal`, `role`, and the lowercase SHA-256 of a high-entropy API
+key. Generate keys with a cryptographically secure random generator and
+distribute the original key separately. Optional `expires_at` uses Unix
+epoch seconds. Rotate or revoke a key by replacing the credential file
+and restarting the service. Clients send the original key as
+`X-API-Key`. In role mode the shared legacy `API_KEY` is ignored.
+
+| Role | Access |
+| --- | --- |
+| `administrator` | All versioned routes |
+| `ml_engineer` | Model registry, evaluations and operational data |
+| `reviewer` | Review resolution, read-only media and policy, and decision replay |
+| `developer` | Moderation, jobs, guardrails, privacy and decisions |
+| `policy_manager` | Policy creation, simulation, comparison and activation |
+| `auditor` | Read-only provenance, review, policy, model, evaluation and operations data |
+
+Model registry operations and operator approvals also require
+`X-Operator-Key` and the service's configured operator and audit keys.
+`GET /v1/auth/whoami` returns the caller's principal, role and tenant.
+New decision passports include that actor, and decision idempotency keys
+are scoped to the actor. Keep health and metrics on an internal network.
+
+Set `KAVACH_POLICY_APPROVAL_REQUIRED=true` to require approval before policy
+activation. A policy manager can create, simulate and compare immutable
+versions. An administrator with the operator key can record an approval or
+rejection at `POST /v1/policies/{id}/approval`. A resolved version stays
+immutable. Activate or roll back to an approved version. Compare versions
+using `GET /v1/policies/{id}/compare/{candidate_id}`.
+
+Integration tests exercise all six roles, expired credentials, approval
+separation, principal provenance, and database isolation across two
+synthetic tenants. This profile uses one database and one set of roles per
+deployment. Shared-process multi-tenant routing, identity federation and
+self-service credential management remain pending.

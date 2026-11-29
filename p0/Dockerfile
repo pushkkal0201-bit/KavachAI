@@ -5,12 +5,13 @@ COPY requirements.txt requirements-model.txt requirements-audio.txt requirements
 ARG INSTALL_MODEL=false
 ARG INSTALL_MEDIA=false
 ARG INSTALL_SIGNING=false
-RUN if [ "$INSTALL_MEDIA" = "true" ]; then \
-        apt-get update && apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng && \
-        rm -rf /var/lib/apt/lists/*; \
-    fi
+RUN apt-get update && apt-get upgrade -y && \
+    if [ "$INSTALL_MEDIA" = "true" ]; then \
+        apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng; \
+    fi && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=secret,id=pip_ca \
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi; \
+    pip install --no-cache-dir --upgrade setuptools && \
     pip install --no-cache-dir -r requirements.txt && \
     if [ "$INSTALL_MODEL" = "true" ]; then \
         pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' && \

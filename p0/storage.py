@@ -39,6 +39,7 @@ class Storage:
         try:
             with self.engine.connect() as connection:
                 connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(policy_approvals.c.policy_id).limit(0))
                 connection.execute(select(decision_idempotency.c.key).limit(0))
                 connection.execute(select(webhook_deliveries.c.id).limit(0))
                 connection.execute(select(evaluation_runs.c.id).limit(0))
@@ -180,4 +181,13 @@ webhook_deliveries = Table(
     Column("expires_at", Float, nullable=False, index=True),
     Column("lease_token", String(32)),
     Index("ix_webhook_available", "status", "available_at"),
+)
+
+
+policy_approvals = Table(
+    "policy_approvals", metadata,
+    Column("policy_id", String(32), primary_key=True),
+    Column("status", String(16), nullable=False),
+    Column("resolved_at", Float, nullable=False),
+    Column("resolved_by", String(64), nullable=False),
 )

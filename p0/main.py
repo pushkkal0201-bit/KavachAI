@@ -24,6 +24,8 @@ from artifacts import verify_file
 from audio import router as audio_router
 from audio import run_audio_worker
 from audio_model import AudioModelManifest
+from authorization import load_auth_policy
+from authorization import router as auth_router
 from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
@@ -117,6 +119,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.setLevel(settings.log_level)
     app.state.decision_signer = load_decision_signer(settings)
     storage = Storage(settings)
+    try:
+        app.state.auth_policy = load_auth_policy(settings, storage.engine)
+    except Exception:
+        storage.close()
+        raise
     cache_version = settings.model_version
     if cache_version and settings.model_sha256:
         cache_version = f"{cache_version}:sha256:{settings.model_sha256}"
@@ -217,6 +224,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.privacy_recognizer = None
         app.state.video_available = False
         app.state.audio_available = False
+        app.state.auth_policy = None
         app.state.decision_signer = None
         app.state.inference = None
         app.state.router = None
@@ -233,6 +241,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
+app.include_router(auth_router)
 app.include_router(review_router)
 app.include_router(media_router)
 app.include_router(image_analysis_router)

@@ -130,7 +130,11 @@ validation for the actual deployment.
   remain pending. Optional Ed25519 decision signatures now verify persisted
   passports and retain public keys across private-key rotation. Tests verified
   old and new records and rejected modified content. External audit anchoring
-  and identity and tenant governance remain pending.
+  remains pending. The separate-database tenant profile supports all six roles,
+  credential expiry, policy approval separation and actor provenance.
+  Synthetic tests verified cross-tenant key and database isolation. Shared
+  process tenancy, federation and identity lifecycle remain pending.
+  [Authorization profile](docs/tenant-authorization.md)
 - P12 serves an operations dashboard connected to readiness, reviews and
   job status. Local headless Chromium passed the API-key error and recovery,
   persisted review approval and completed-job lookup flows against a migrated
@@ -196,9 +200,14 @@ validation for the actual deployment.
   pytest. The updated base requirements returned zero known vulnerabilities
   in the repeat PyPI audit. Optional runtime dependencies require separate
   scanning. The container workflow produces Trivy JSON and CycloneDX SBOM
-  artifacts from the built image for release review.
+  artifacts from the built image for release review. The first Trivy scan
+  reported 56 high-severity findings, 54 in Debian packages and two in
+  vendored Python packaging libraries. It identified fixes for three of them.
+  The image now applies available Debian and setuptools upgrades at build
+  time. Remaining scanner findings require release review.
+  [Container security evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46291672135)
 - Linux CPU, headless Chromium, Redis and optional integration tests passed
-  80 combined cases. PostgreSQL 17 restored a synthetic passport into a fresh
+  83 combined cases, including all six roles and policy approval. PostgreSQL 17 restored a synthetic passport into a fresh
   database from a custom-format backup.
 - Kustomize rendered the PostgreSQL API and worker profile, and the optional
   KEDA trigger uses a read-only backlog query. The local environment has no

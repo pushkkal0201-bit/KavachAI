@@ -97,6 +97,7 @@ export interface Passport extends Submission {
     escalation_threshold: number;
   } | null;
   signature: { algorithm: "Ed25519"; key_id: string; value: string } | null;
+  actor?: { tenant: string; principal: string; role: string } | null;
 }
 export interface Verification {
   status: "unsigned" | "verified" | "unknown_key" | "invalid";

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from audio import AudioAssessment, Finding, JobId
+from authorization import Principal
 from config import Settings
 from core import TextClassifier
 from decision_delivery import RETENTION, enqueue, lock_delivery, serialize
@@ -117,6 +118,7 @@ class Passport(BaseModel):
     policy_snapshot: PolicyVersion | None
     assessment: DecisionAssessment
     signature: Signature | None = None
+    actor: Principal | None = None
 
 
 def known_signals(values: list[str]) -> list[Signal]:
@@ -304,7 +306,7 @@ def existing_decision(conn: Connection, token: str, digest: str) -> Passport | N
 
 def persist(
     body: DecisionRequest, evidence: list[Evidence], engine: Database, signer: DecisionSigner | None,
-    webhook: str | None, idempotency: tuple[str, str] | None,
+    webhook: str | None, idempotency: tuple[str, str] | None, principal: Principal | None,
 ) -> Passport:
     ident = uuid4()
     with engine.begin() as conn:
@@ -318,7 +320,7 @@ def persist(
         record = Passport(
             id=ident.hex, created_at=time(), review_id=review.id, evidence=evidence,
             aggregation=body.aggregation, policy_snapshot=policy,
-            assessment=calculate(evidence, body.aggregation, policy),
+            assessment=calculate(evidence, body.aggregation, policy), actor=principal,
         )
         if signer:
             record.signature = signer.sign(record.model_dump(mode="json"))
@@ -342,12 +344,14 @@ async def create_decision(
     idempotency_key: Annotated[str | None, Header(pattern=r"^[a-zA-Z0-9_.-]{8,128}$")] = None,
 ) -> Passport:
     settings: Settings = request.app.state.settings
+    principal: Principal | None = getattr(request.state, "principal", None)
     idempotency = None
     if idempotency_key:
         if settings.decision_idempotency_key is None:
             raise HTTPException(503, "Idempotent decision submission unavailable")
         secret = settings.decision_idempotency_key.get_secret_value().encode()
-        token = hmac.digest(secret, b"key:" + idempotency_key.encode(), "sha256").hex()
+        scope = f"{principal.tenant}:{principal.principal}:" if principal else ""
+        token = hmac.digest(secret, f"key:{scope}{idempotency_key}".encode(), "sha256").hex()
         digest = hmac.digest(secret, b"body:" + serialize(body.model_dump(mode="json")), "sha256").hex()
         idempotency = (token, digest)
 
@@ -362,7 +366,7 @@ async def create_decision(
     evidence = await collect(body, request)
     signer: DecisionSigner | None = request.app.state.decision_signer
     return await asyncio.to_thread(
-        persist, body, evidence, engine, signer, settings.decision_webhook_url, idempotency,
+        persist, body, evidence, engine, signer, settings.decision_webhook_url, idempotency, principal,
     )
 
 
