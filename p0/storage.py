@@ -72,3 +72,11 @@ reviews = Table(
     Column("resolved_at", Float),
     Index("ix_reviews_open", "status", "created_at"),
 )
+
+
+policies = Table(
+    "review_policies", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("spec", JSON, nullable=False),
+    Column("created_at", Float, nullable=False),
+)

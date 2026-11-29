@@ -21,6 +21,7 @@ from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, asses
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
 from media import router as media_router
+from policies import router as policy_router
 from privacy import router as privacy_router
 from reviews import router as review_router
 from runtime import configure_runtime
@@ -88,6 +89,7 @@ app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
 app.include_router(review_router)
 app.include_router(media_router)
+app.include_router(policy_router)
 app.include_router(privacy_router)
 app.mount("/metrics", make_asgi_app())
 

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
+from prometheus_client import Counter
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +15,9 @@ from config import Settings
 from core import ModerationResult
 from inference import Inference
 from storage import jobs, service_metadata
+
+
+JOB_EVENTS = Counter("kavach_job_events_total", "Moderation queue events", ["outcome"])
 
 
 class QueueFull(Exception):
@@ -64,6 +68,7 @@ class JobQueue:
             jobs.c.status.in_(("queued", "running"))
         ))
         if count is not None and count >= self.capacity:
+            JOB_EVENTS.labels("full").inc()
             raise QueueFull
 
     def submit(self, content: str) -> str:
@@ -76,6 +81,7 @@ class JobQueue:
                 id=ident, status="queued", payload=content, attempts=0,
                 available_at=now, expires_at=now + self.retention,
             ))
+        JOB_EVENTS.labels("submitted").inc()
         return ident
 
     def status(self, ident: str) -> dict[str, object] | None:
@@ -157,7 +163,7 @@ async def run_worker(queue: JobQueue, inference: Inference, stop: asyncio.Event)
                 continue
         except SQLAlchemyError:
             # A temporary database failure leaves any active claim recoverable by lease.
-            pass
+            JOB_EVENTS.labels("database_error").inc()
         try:
             await asyncio.wait_for(stop.wait(), timeout=0.25)
         except TimeoutError:

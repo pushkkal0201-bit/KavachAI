@@ -2,6 +2,8 @@ import asyncio
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
+from prometheus_client import Counter
+
 from cache import ModerationCache
 from typing import TypeVar
 
@@ -10,6 +12,7 @@ from core import ModerationResult, TextClassifier
 from text_routing import TextRouter
 
 T = TypeVar("T")
+INFERENCE_LIMITS = Counter("kavach_inference_limits_total", "Inference limits reached", ["reason"])
 
 
 class Inference:
@@ -42,6 +45,7 @@ class Inference:
 
     async def dispatch(self, run: Callable[[], T]) -> T:
         if self.active >= self.capacity:
+            INFERENCE_LIMITS.labels("capacity").inc()
             raise InferenceUnavailable("Inference capacity unavailable")
         loop = asyncio.get_running_loop()
         self.active += 1
@@ -56,6 +60,7 @@ class Inference:
         try:
             return await asyncio.wait_for(asyncio.shield(job), self.timeout)
         except TimeoutError:
+            INFERENCE_LIMITS.labels("deadline").inc()
             raise InferenceUnavailable("Inference timed out") from None
 
     def close(self) -> None:

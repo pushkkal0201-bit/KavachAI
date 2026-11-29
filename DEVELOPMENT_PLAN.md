@@ -30,12 +30,12 @@ validation for the actual deployment.
 | P3 Images | In development | Integration verified | Pending | Pending | Validated image pipeline and licensed evaluation |
 | P4 Audio/video | In development | Integration verified | Pending | Pending | Bounded processing and timeline fixtures |
 | P5 Privacy | In development | Integration verified | Pending | Pending | Synthetic entity, redaction and retention tests |
-| P6 Policies | Pending | Pending | Pending | Pending | Versioning, rollback and deterministic replay |
-| P7 Risk | Pending | Pending | Pending | Pending | Signal aggregation and decision provenance tests |
+| P6 Policies | In development | Integration verified | Pending | Pending | Versioning, rollback and deterministic replay |
+| P7 Risk | In development | Integration verified | Pending | Pending | Signal aggregation and decision provenance tests |
 | P8 Evaluation | In development | Integration verified | Pending | Pending | Reproducible datasets, metrics and reports |
 | P9 MLOps | Pending | Pending | Pending | Pending | Integrity, approval and lifecycle evidence |
-| P10 Inference | Pending | Pending | Pending | Pending | Queue, worker and controlled saturation tests |
-| P11 Reliability | Pending | Pending | Pending | Pending | Live dashboards, alerts and recovery |
+| P10 Inference | In development | Integration verified | Pending | Pending | Queue, worker and controlled saturation tests |
+| P11 Reliability | In development | Integration verified | Pending | Pending | Live dashboards, alerts and recovery |
 | P12 Dashboard | Pending | Pending | Pending | Pending | Backend-connected pages and browser tests |
 | P13 Governance | Pending | Pending | Pending | Pending | Tenant, identity and signed audit verification |
 | P14 Integrations | Pending | Pending | Pending | Pending | SDK contracts, delivery and demo |
@@ -63,6 +63,11 @@ validation for the actual deployment.
 - P3 through P5 provide bounded local image, PCM WAV and video structure checks
   and email/phone redaction. Synthetic tests verify parsing and redaction. Media
   classification, timelines and broader personal-data coverage are pending.
+- P6 and P7 persist immutable review-priority versions, support activation and
+  rollback, and reproduce advisory assessments with per-signal contributions.
+- P10 and P11 have bounded executor and queue behavior, controlled saturation
+  and recovery coverage, and finite-label cache, queue and executor metrics.
+  Deployment load testing and live alert delivery remain pending.
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact

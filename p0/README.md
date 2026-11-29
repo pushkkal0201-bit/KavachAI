@@ -69,3 +69,17 @@ by the intake routes. Visual and audio classifier validation is pending.
 email and phone patterns replaced, along with replacement counts. This route
 does not persist the request. Other kinds of personal data can remain in the
 returned text.
+
+## Review policy replay and operational metrics
+
+`POST /v1/policies` creates an immutable review-priority version from
+`weights` and `escalation_threshold`. Activate any version with
+`PUT /v1/policies/{id}/activate` to roll forward or back. Send the
+guardrail signal category names as `signals` to `POST /v1/risk/assess`.
+Include a `policy_id` to replay an earlier assessment. The response
+contains the policy ID and weighted contributions for each distinct signal.
+The two possible priorities are standard and escalated. Both remain REVIEW.
+
+The Prometheus endpoint exposes cache hits, misses and failures, queue
+admissions and database failures, and executor saturation and deadline counts.
+Metric labels come from finite operational enums and omit submitted content.
