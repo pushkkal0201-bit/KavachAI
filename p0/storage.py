@@ -54,6 +54,9 @@ class Storage:
                 connection.execute(select(model_versions.c.sha256).limit(0))
                 connection.execute(select(model_version_events.c.id).limit(0))
                 connection.execute(select(shadow_metrics.c.hour).limit(0))
+                connection.execute(select(deployments.c.id).limit(0))
+                connection.execute(select(deployment_events.c.revision).limit(0))
+                connection.execute(select(review_resolution_events.c.review_id).limit(0))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
         if self.redis is not None:

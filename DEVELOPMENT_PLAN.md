@@ -447,3 +447,9 @@ validation for the actual deployment.
   preserves advisory, layer and fix metadata without exemptions. The
   eligibility report distinguishes stale evidence and outstanding approval.
   [Release blockers](docs/RELEASE_BLOCKERS.md)
+- Implemented an opt-in shared API process that authenticates before
+  selecting separately bound SQLite storage and runtime state. Startup
+  rejects ambiguous tenant, credential and database identities. Integration
+  covers cross-tenant decision lookup, graph, replay, activity, reviews
+  and job lookup. Shared PostgreSQL, Redis and identity lifecycle remain
+  open. [Shared API profile](docs/tenant-authorization.md#optional-shared-api-process)

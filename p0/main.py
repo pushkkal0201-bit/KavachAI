@@ -122,7 +122,7 @@ def language_routes(settings: Settings, primary: TextClassifier) -> dict[str, Te
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    settings = Settings()
+    settings = getattr(app.state, "configured_settings", None) or Settings()
     logger.setLevel(settings.log_level)
     app.state.decision_signer = load_decision_signer(settings)
     storage = Storage(settings)
