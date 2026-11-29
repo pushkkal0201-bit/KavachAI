@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+from jsonschema.exceptions import SchemaError
+
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -22,6 +24,7 @@ from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
+from image_inference import load_image_scorer
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
 from media import router as media_router
@@ -30,6 +33,7 @@ from privacy import router as privacy_router
 from reviews import router as review_router
 from runtime import configure_runtime
 from storage import Storage
+from structured_output import OutputSchema, SchemaOutcome
 from text_routing import ContextMessage, LinguaDetector, TextRouter
 
 logger = logging.getLogger(__name__)
@@ -111,6 +115,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except (ImportError, RuntimeError):
         detector = None
     router = TextRouter(detector, language_routes(settings, inference.classifier) if detector else {})
+    output_schema = None
+    if settings.guardrail_output_schema_path:
+        try:
+            output_schema = OutputSchema(Path(settings.guardrail_output_schema_path))
+        except (OSError, ValueError, SchemaError, RecursionError):
+            log_event(logger, logging.WARNING, "guardrail_output_schema_unavailable")
+    image_scorer = None
+    if settings.image_model_path:
+        try:
+            image_scorer = load_image_scorer(Path(settings.image_model_path), settings.image_model_sha256)
+        except Exception:
+            log_event(logger, logging.WARNING, "image_classifier_unavailable")
+    app.state.image_scorer = image_scorer
+    app.state.output_schema = output_schema
     app.state.router = router
     app.state.queue = queue
     app.state.settings = settings
@@ -125,6 +143,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await worker
         app.state.inference = None
         app.state.router = None
+        app.state.output_schema = None
+        app.state.image_scorer = None
         app.state.queue = None
         app.state.storage = None
         app.state.settings = None
@@ -287,6 +307,21 @@ class GuardrailRequest(ModerationRequest):
 @app.post("/v1/guardrails/check", response_model=GuardrailAssessment)
 def check_guardrail(body: GuardrailRequest) -> GuardrailAssessment:
     return assess(LocalGuardrailProvider(), body.text, body.stage)
+
+
+class StructuredOutputAssessment(BaseModel):
+    decision: Literal["REVIEW"] = "REVIEW"
+    schema_outcome: SchemaOutcome
+    guardrails: GuardrailAssessment
+
+
+@app.post("/v1/guardrails/check/structured", response_model=StructuredOutputAssessment)
+def check_structured_output(body: ModerationRequest, request: Request) -> StructuredOutputAssessment:
+    schema: OutputSchema | None = getattr(request.app.state, "output_schema", None)
+    return StructuredOutputAssessment(
+        schema_outcome=schema.assess(body.text) if schema else "schema_unavailable",
+        guardrails=assess(LocalGuardrailProvider(), body.text, "output"),
+    )
 
 
 class ContextRequest(ModerationRequest):

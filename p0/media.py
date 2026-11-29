@@ -7,12 +7,16 @@ import shutil
 import subprocess
 import wave
 from collections.abc import Iterator
+from contextlib import contextmanager
 from threading import BoundedSemaphore
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
+
+from image_inference import ImageScorer
+from inference import Inference, InferenceUnavailable
 
 CAPACITY = BoundedSemaphore(2)
 
@@ -56,22 +60,63 @@ def image_size(width: int, height: int) -> None:
         raise HTTPException(413, "Image dimension limit exceeded")
 
 
-@router.post("/image", response_model=MediaAssessment)
-def inspect_image(body: MediaRequest) -> MediaAssessment:
-    data = body.decoded()
+@contextmanager
+def open_image(data: bytes) -> Iterator[Image.Image]:
     try:
-        with Image.open(io.BytesIO(data), formats=["PNG", "JPEG", "WEBP"]) as image:
-            image_size(image.width, image.height)
-            if getattr(image, "is_animated", False):
-                raise HTTPException(422, "Animated images require video intake")
-            image.load()
-            return MediaAssessment(metadata={
-                "format": image.format or "unknown", "width": image.width, "height": image.height,
-            })
+        image = Image.open(io.BytesIO(data), formats=["PNG", "JPEG", "WEBP"])
     except Image.DecompressionBombError:
         raise HTTPException(413, "Image dimension limit exceeded") from None
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
         raise HTTPException(422, "Unsupported or malformed image") from None
+    with image:
+        try:
+            image_size(image.width, image.height)
+            if getattr(image, "is_animated", False):
+                raise HTTPException(422, "Animated images require video intake")
+            image.load()
+        except Image.DecompressionBombError:
+            raise HTTPException(413, "Image dimension limit exceeded") from None
+        except (OSError, ValueError, SyntaxError):
+            raise HTTPException(422, "Unsupported or malformed image") from None
+        yield image
+
+
+@router.post("/image", response_model=MediaAssessment)
+def inspect_image(body: MediaRequest) -> MediaAssessment:
+    with open_image(body.decoded()) as image:
+        return MediaAssessment(metadata={
+            "format": image.format or "unknown", "width": image.width, "height": image.height,
+        })
+
+
+class ImageModerationAssessment(BaseModel):
+    decision: Literal["REVIEW"] = "REVIEW"
+    coverage: Literal["classifier", "unavailable"] = "unavailable"
+    scores: dict[str, float] = Field(default_factory=dict)
+    reason: str
+
+
+@router.post("/image/moderate", response_model=ImageModerationAssessment)
+async def moderate_image(body: MediaRequest, request: Request) -> ImageModerationAssessment:
+    scorer: ImageScorer | None = getattr(request.app.state, "image_scorer", None)
+    inference: Inference | None = getattr(request.app.state, "inference", None)
+    if scorer is None or inference is None:
+        return ImageModerationAssessment(reason="No image model available")
+
+    def classify() -> ImageModerationAssessment:
+        with open_image(body.decoded()) as image:
+            try:
+                scores = scorer(image)
+            except Exception:
+                return ImageModerationAssessment(reason="Image inference unavailable")
+        return ImageModerationAssessment(
+            coverage="classifier", scores=scores, reason="Image model validation required",
+        )
+
+    try:
+        return await inference.dispatch(classify)
+    except InferenceUnavailable as exc:
+        return ImageModerationAssessment(reason=str(exc))
 
 
 @router.post("/audio", response_model=MediaAssessment)

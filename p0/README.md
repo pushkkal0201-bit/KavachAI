@@ -54,6 +54,15 @@ signal sets and provider errors. The provider contract accepts stage-scoped
 signals from optional adapters. The local endpoint works on CPU without an
 external model or API.
 
+For structured output, set `KAVACH_GUARDRAIL_OUTPUT_SCHEMA_PATH` to a trusted
+local JSON Schema Draft 2020-12 document up to 64 KiB, then restart the service.
+Send the output string as `text` to `POST /v1/guardrails/check/structured`.
+The response includes the existing output heuristics and a `schema_outcome` of
+`valid`, `invalid_json`, `schema_mismatch` or `schema_unavailable`. Schema
+references resolve locally within the document. Results omit submitted content
+and detailed validation messages. The endpoint always returns advisory REVIEW
+and leaves enforcement or regeneration to the caller.
+
 ## Media intake and contact redaction
 
 `POST /v1/media/{image,audio,video}` accepts JSON with a base64 `data` field.
@@ -63,7 +72,26 @@ and the video route uses optional local `ffprobe` for MP4 and Matroska/WebM
 stream dimensions. Video probing has a deadline and accepts only the request
 bytes. The CPU container omits FFmpeg by default. Media responses remain
 REVIEW and report structure or unavailable coverage. No media is persisted
-by the intake routes. Visual and audio classifier validation is pending.
+by the intake routes.
+
+`POST /v1/media/image/moderate` accepts the same PNG, JPEG and WebP request
+format and limits as the image intake route. Install `requirements-model.txt`
+with a CPU build of PyTorch and set `KAVACH_IMAGE_MODEL_PATH` to a local
+Transformers image classifier snapshot. Optionally pin the single weights file
+with `KAVACH_IMAGE_MODEL_SHA256`. The adapter uses the checkpoint's image
+processor and class labels. The route shares the bounded inference executor
+with text moderation. It returns advisory REVIEW with `classifier` coverage
+only after successful scoring. Missing models, inference errors or exhausted
+budgets return `unavailable` coverage and empty scores.
+
+The CPU smoke test uses the Apache-2.0
+[Falconsai image checkpoint](https://huggingface.co/Falconsai/nsfw_image_detection/tree/96cb0d0342c7afb80cab76ecc58b265fa44da256).
+Place `config.json`, `preprocessor_config.json` and `model.safetensors` from
+that revision in the configured directory. Set `KAVACH_IMAGE_MODEL_SHA256` to
+`97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830` and run
+`python image_smoke.py` from `p0`. This checks the real checkpoint on an
+in-code landscape fixture. Accuracy, calibration, OCR and audio inference
+remain open.
 
 `POST /v1/privacy/redact` accepts `text` and returns text with matching
 email and phone patterns replaced, along with replacement counts. This route

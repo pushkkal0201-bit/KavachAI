@@ -63,3 +63,29 @@ def test_contact_redaction():
             "text": "Send to [EMAIL] or [PHONE] for the example.",
             "counts": {"email": 1, "phone": 1},
         }
+
+
+def test_image_moderation_reports_classifier_coverage_only_when_scored(monkeypatch, tmp_path):
+    import main
+
+    image = io.BytesIO()
+    Image.new("RGB", (4, 8), "purple").save(image, "PNG")
+    body = encoded(image.getvalue())
+    path = "/v1/media/image/moderate"
+    with TestClient(app) as client:
+        result = client.post(path, json=body).raise_for_status().json()
+        assert result["coverage"] == "unavailable"
+        assert result["scores"] == {}
+
+    def score(fixture):
+        assert fixture.size == (4, 8)
+        return {"normal": 0.8, "nsfw": 0.2}
+
+    monkeypatch.setenv("KAVACH_IMAGE_MODEL_PATH", str(tmp_path))
+    monkeypatch.setattr(main, "load_image_scorer", lambda *_: score)
+    with TestClient(app) as client:
+        result = client.post(path, json=body).raise_for_status().json()
+        assert result["coverage"] == "classifier"
+        assert result["decision"] == "REVIEW"
+        assert result["scores"] == {"normal": 0.8, "nsfw": 0.2}
+        assert client.post(path, json=encoded(b"invalid png")).status_code == 422

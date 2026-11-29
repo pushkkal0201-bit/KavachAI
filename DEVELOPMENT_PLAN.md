@@ -70,10 +70,17 @@ validation for the actual deployment.
   inference and representative multilingual validation remain open.
 - P2 provides a stage-aware local guardrail provider and a verified HTTP endpoint.
   Heuristic signals and provider failure route to REVIEW. Validation and
-  broader guardrail coverage are pending.
+  broader guardrail coverage are pending. Structured output can be checked
+  against an operator-configured local Draft 2020-12 schema. Synthetic API
+  tests cover valid documents, invalid JSON, schema mismatch, local references
+  and disabled external retrieval.
 - P3 through P5 provide bounded local image, PCM WAV and video structure checks
   and email/phone redaction. Synthetic tests verify parsing and redaction. Media
-  classification, timelines and broader personal-data coverage are pending.
+  timelines and broader personal-data coverage are pending. P3 also has a
+  separate CPU Transformers classification route with optional digest pinning
+  and explicit coverage. The pinned Falconsai model returned both configured
+  labels through the API on a synthetic landscape. OCR, batching and
+  representative image model validation are pending.
 - P6 and P7 persist immutable review-priority versions, support activation and
   rollback, and reproduce advisory assessments with per-signal contributions.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation
@@ -87,7 +94,8 @@ validation for the actual deployment.
   job status. Local headless Chromium passed the API-key error and recovery,
   persisted review approval and completed-job lookup flows against a migrated
   SQLite service. The `dashboard-browser` Actions job runs the same browser
-  test over loopback. The enterprise page set is still pending.
+  test over loopback and uploads a screenshot after the assertions pass.
+  The enterprise page set is still pending.
 - P14 and P15 provide a buildable Python wheel, an HTTP client and a synthetic
   release smoke command. The command passed against the read-only CPU
   container with migrated SQLite and a running worker. An external release
@@ -112,7 +120,7 @@ validation for the actual deployment.
   the real optional ONNX and language dependencies. Ruff, mypy and dashboard
   JavaScript syntax checks passed. The CI workflow covers Linux and Windows.
   Grafana browser verification and a live Kubernetes rollout remain open.
-- The latest local regression run passed 50 tests on Python 3.12, including
+- The latest local regression run passed 53 tests on Python 3.12, including
   live Redis 7.4, headless Chromium, the SDK and optional language and ONNX
   runtime tests. PostgreSQL 17 Alpine passed upgrade, downgrade and re-upgrade
   on a disposable instance. Live readiness, review persistence and completed

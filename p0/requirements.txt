@@ -10,3 +10,4 @@ redis>=5,<7
 pydantic-settings>=2,<3
 
 Pillow>=12.2,<13
+jsonschema==4.25.1

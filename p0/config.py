@@ -22,10 +22,13 @@ class Settings(BaseSettings):
     job_retention: int = Field(default=3600, ge=60, le=86400)
     job_worker: bool = True
     language_models_path: str | None = None
+    guardrail_output_schema_path: str | None = None
     model_language: str = Field(default="en", pattern=r"^[a-z]{2}$")
     onnx_graph: str | None = None
     onnx_activation: Literal["sigmoid", "softmax"] = "sigmoid"
     model_path: str | None = None
+    image_model_path: str | None = None
+    image_model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     policy_path: str | None = None
     model_device: Literal["cpu", "cuda"] = "cpu"
@@ -45,6 +48,8 @@ class Settings(BaseSettings):
             raise ValueError("Expected redis or rediss URL")
         if self.model_sha256 and not self.model_path:
             raise ValueError("Model digest requires a configured model path")
+        if self.image_model_sha256 and not self.image_model_path:
+            raise ValueError("Image digest requires a configured image model path")
         return self
 
 
