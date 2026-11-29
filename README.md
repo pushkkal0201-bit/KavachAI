@@ -49,7 +49,7 @@ Potential applications include community moderation, AI assistants, educational 
 | Policy governance | Versioned review-priority policies, comparison, simulation, activation and rollback |
 | Provenance | Persistent Decision Passports, optional Ed25519 signatures, historical key verification and replay |
 | Evaluation | Dataset digest and provenance, held-out metrics, calibration diagnostics, report comparison and exports |
-| MLOps | Native model registry, local MLflow tracking, persistent Evidently numeric drift references and reports |
+| MLOps | Native model registry, immutable model cards, independent advisory approval, signed comparisons, local MLflow tracking and persistent Evidently drift |
 | Dataset quality | Optional Fairlearn group diagnostics and Cleanlab review proposals |
 | Operations | API-connected dashboard, Prometheus, provisioned Grafana, durable queue and optional Redis cache |
 | Access control | Six roles, expiring API credentials, deployment-per-tenant database isolation and policy approval |
@@ -233,7 +233,7 @@ KavachAI separates evaluation from live decisions:
 
 Optional adapters add local MLflow experiment tracking, Fairlearn language-group diagnostics, Cleanlab label-quality proposals, and Evidently prediction/feature drift. Persistent drift reports use explicitly submitted numeric windows; automatic sampling and verified-label calibration monitoring remain pending.
 
-[Evaluation governance](docs/evaluation-governance.md) · [Fairlearn](docs/fairlearn-integration.md) · [Dataset quality](docs/dataset-quality.md) · [MLflow and Evidently](docs/upstream-mlops.md)
+[Model lifecycle](docs/model-lifecycle.md) · [Evaluation governance](docs/evaluation-governance.md) · [Fairlearn](docs/fairlearn-integration.md) · [Dataset quality](docs/dataset-quality.md) · [MLflow and Evidently](docs/upstream-mlops.md)
 
 ## Measured evidence
 

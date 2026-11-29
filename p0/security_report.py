@@ -29,12 +29,16 @@ def summarize(scan, sbom):
         if any(ref not in known_refs for ref in [dependency.get("ref"), *dependency.get("dependsOn", [])]):
             raise ValueError("Unresolved SBOM dependency reference")
 
+    diff_ids = scan.get("Metadata", {}).get("DiffIDs") or []
+    layer_positions = {diff_id: index for index, diff_id in enumerate(diff_ids)}
     findings = []
     for target in results:
         for v in target.get("Vulnerabilities") or []:
             severity = v["Severity"].upper()
             status = v.get("Status") or "unknown"
             fixed_version = v.get("FixedVersion") or ""
+            layer = v.get("Layer") or {}
+            diff_id = layer.get("DiffID")
             findings.append({
                 "target": target.get("Target", "unknown"),
                 "class": target.get("Class", "unknown"),
@@ -45,6 +49,10 @@ def summarize(scan, sbom):
                 "scanner_status": status,
                 "fix_available": bool(fixed_version),
                 "fixed_version": fixed_version,
+                "package_path": v.get("PkgPath"),
+                "layer_digest": layer.get("Digest"),
+                "layer_diff_id": diff_id,
+                "layer_index": layer_positions.get(diff_id),
                 # A scanner status of 'fixed' describes availability of a fix,
                 # not proof that this scanned image has installed it.
                 "release_blocking": severity in {"HIGH", "CRITICAL"} or bool(fixed_version),

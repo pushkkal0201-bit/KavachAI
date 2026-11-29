@@ -74,3 +74,15 @@ setuptools 70.3.0 metadata in its inspected paths. The scanner still reports
 All 12 optional/base dependency profiles passed at the preceding commit,
 including IndicLID, Fairlearn, MLflow and drift. The resolver audit and native
 runtime regressions are separate checks. [Dependency security CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46295887033)
+
+## Layer attribution at 744a598
+
+The downloaded baseline artifact reports 56 release-blocking entries,
+including 54 HIGH. The three setuptools 70.3.0 entries share uncompressed
+layer ID `sha256:e8cc37c191d6ea5c045709616770d9499494832045d31fd8be9e068ee025f189`.
+The image history maps that layer to the Python package installation step.
+The scanner supplies no package path, and the separate final-runtime
+inventory reports setuptools 84.2.1. The generated summary now retains
+package path and layer metadata when supplied. The version attribution
+remains unconfirmed, and all findings retain their release-gate status.
+[Baseline scan and inventory](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46298638187/artifacts/15325056921)

@@ -2,6 +2,7 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
 from sqlalchemy import JSON, Column, DateTime, Float, Index, Integer, MetaData, String, Table, Text, create_engine, select, text
+from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.exc import SQLAlchemyError
 from redis.exceptions import RedisError
 
@@ -50,6 +51,8 @@ class Storage:
                 connection.execute(select(image_observations.c.id).limit(0))
                 connection.execute(select(decisions.c.id).limit(0))
                 connection.execute(select(artifact_audit.c.id).limit(0))
+                connection.execute(select(model_versions.c.sha256).limit(0))
+                connection.execute(select(model_version_events.c.id).limit(0))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
         if self.redis is not None:
@@ -209,4 +212,26 @@ drift_reports = Table(
     Column("created_at", Float, nullable=False),
     Column("report", JSON, nullable=False),
     Index("ix_drift_reports_reference", "reference_id", "created_at"),
+)
+
+
+model_versions = Table(
+    "model_versions", metadata,
+    Column("sha256", String(64), ForeignKey("model_artifacts.sha256"), primary_key=True),
+    Column("family", String(64), nullable=False),
+    Column("revision", String(128), nullable=False),
+    Column("card", JSON, nullable=False),
+    Column("submitter", String(64), nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("expires_at", Float),
+    UniqueConstraint("family", "revision", name="uq_model_family_revision"),
+)
+
+model_version_events = Table(
+    "model_version_events", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("sha256", String(64), ForeignKey("model_versions.sha256"), nullable=False),
+    Column("event", JSON, nullable=False),
+    Column("signature", String(64), nullable=False),
+    Index("ix_model_version_events_sha256", "sha256"),
 )

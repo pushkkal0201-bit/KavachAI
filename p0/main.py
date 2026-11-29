@@ -34,6 +34,7 @@ from decision_delivery import run_delivery_worker
 from decision_signing import load_decision_signer
 from drift_monitoring import router as drift_router
 from evaluation_api import router as evaluation_router
+from model_lifecycle import router as model_lifecycle_router
 from guardrail_pipeline import EnterprisePolicy
 from guardrail_pipeline import router as guardrail_pipeline_router
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
@@ -267,6 +268,7 @@ app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(privacy_engine_router)
 app.include_router(artifacts_router)
+app.include_router(model_lifecycle_router)
 app.mount("/metrics", make_asgi_app())
 app.mount("/dashboard", StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True), name="dashboard")
 

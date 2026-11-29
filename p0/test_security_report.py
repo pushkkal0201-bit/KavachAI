@@ -60,3 +60,16 @@ def test_no_findings_does_not_grant_approval():
     scan["Results"][0].pop("Vulnerabilities")
     assert summarize(scan, sbom)["release_blockers"] == 0
     assert summarize(scan, sbom)["approval"] == "not_assessed"
+
+
+def test_summary_retains_unconfirmed_layer_attribution():
+    scan, sbom = evidence()
+    finding = scan["Results"][0]["Vulnerabilities"][0]
+    scan["Metadata"]["DiffIDs"] = ["sha256:base", "sha256:install"]
+    finding["Layer"] = {"DiffID": "sha256:install", "Digest": "sha256:layer"}
+    report = summarize(scan, sbom)
+    issue = next(row for row in report["findings"] if row["id"] == finding["VulnerabilityID"])
+    assert issue["layer_index"] == 1
+    assert issue["layer_digest"] == "sha256:layer"
+    assert issue["package_path"] is None
+    assert issue["release_blocking"] is True

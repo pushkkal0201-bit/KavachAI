@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     decision_webhook_url: str | None = None
     decision_webhook_secret: SecretStr | None = None
     cache_ttl: int = Field(default=300, ge=1, le=3600)
+    model_artifact_directory: str | None = None
     model_version: str | None = None
     job_capacity: int = Field(default=100, ge=1, le=10000)
     job_attempts: int = Field(default=3, ge=1, le=10)

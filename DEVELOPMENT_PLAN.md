@@ -310,3 +310,22 @@ validation for the actual deployment.
   PyTorch skips. Ruff and mypy passed. Foundation CI at 497d99f passed all
   eight jobs and published desktop and mobile screenshot evidence.
   [Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46298117443)
+
+### Native model lifecycle continuation
+
+- Synced to the verified development head 744a598 in the clean takeover
+  worktree. The earlier worktree and uncommitted edits remain available.
+- Rechecked the Foundation scan and matched the setuptools findings to
+  the Python package-install layer. The package path is still missing and
+  release remains blocked. Security summaries retain layer attributes.
+- Added immutable model family versions, model cards, digest-bound saved
+  evaluation linkage and independent named approval, rejection and
+  revocation. Approvals expire and remain advisory. Same-family
+  comparisons retain held-out and language-specific changes and observed
+  elapsed time in the signed history. Representativeness and actual
+  production promotion remain separate. [Lifecycle guide](docs/model-lifecycle.md)
+- Lifecycle migration 0015 passed upgrade, downgrade and re-upgrade on
+  disposable PostgreSQL 17 and the SQLite integration database. The full
+  local suite passed 115 tests with two optional PyTorch skips. Ruff and
+  mypy passed. The test evidence uses synthetic artifacts and classifier
+  scores, with real HTTP authorization and database transitions.
