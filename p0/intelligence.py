@@ -20,6 +20,14 @@ def validate_policy(policy):
         r, b = limits["review"], limits["block"]
         if not probability(r) or not probability(b) or r >= b:
             raise ValueError("Expected 0 <= review < block <= 1")
+    mapping = policy.get("label_map", {})
+    if not isinstance(mapping, dict) or any(
+        not isinstance(source, str) or not source or not isinstance(target, str) or not target
+        for source, target in mapping.items()
+    ):
+        raise ValueError("Expected a mapping of model labels to risk categories")
+    if len(set(mapping.values())) != len(mapping):
+        raise ValueError("Risk category mappings must be unique")
     return labels
 
 

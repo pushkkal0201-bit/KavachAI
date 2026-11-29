@@ -1,4 +1,4 @@
 # Optional CPU-compatible local inference; use a platform-specific CPU torch wheel if needed.
-transformers>=4.51,<5
+transformers==4.57.6
 torch>=2.6,<3
 safetensors>=0.5,<1

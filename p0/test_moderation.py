@@ -44,10 +44,25 @@ def test_invalid_policy():
 
 
 def test_api_routes_and_status(monkeypatch):
-    monkeypatch.setattr(main, "classifier", TextClassifier(lambda _: [{"label":"risk","score":0.9}], POLICY))
-    client = TestClient(main.app)
-    for route in ("/v1/moderate", "/v1/classify"):
-        assert client.post(route, json={"text":"test"}).json()["decision"] == "BLOCK"
-        assert client.post(route, json={"text":"  "}).status_code == 422
-    assert client.get("/v1/status").json()["model_loaded"]
-    assert "kavach_moderation_decisions_total" in client.get("/metrics/").text
+    model = TextClassifier(lambda _: [{"label":"risk","score":0.9}], POLICY)
+    monkeypatch.setattr(main, "load_classifier", lambda _: model)
+    with TestClient(main.app) as client:
+        for route in ("/v1/moderate", "/v1/classify"):
+            assert client.post(route, json={"text":"test"}).json()["decision"] == "BLOCK"
+            assert client.post(route, json={"text":"  "}).status_code == 422
+        batch = client.post("/v1/moderate/batch", json={"items": [{"text": "test"}]})
+        assert batch.json()[0]["decision"] == "BLOCK"
+        assert client.get("/v1/status").json()["model_loaded"]
+        assert "kavach_moderation_decisions_total" in client.get("/metrics/").text
+
+
+def test_label_mapping_conflicts_fail_to_review():
+    policy = {**POLICY, "label_map": {"LABEL_0": "risk"}}
+    classifier = TextClassifier(lambda _: [{"label": "LABEL_0", "score": 0.9}], policy)
+    assert classifier.classify("sample")["matched_labels"] == ["risk"]
+
+    conflicting = TextClassifier(
+        lambda _: [{"label": "LABEL_0", "score": 0.9}, {"label": "risk", "score": 0.1}],
+        policy,
+    )
+    assert conflicting.classify("sample")["decision"] == "REVIEW"

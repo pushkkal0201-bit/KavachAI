@@ -1,5 +1,17 @@
 services:
   api:
     build: .
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+    environment:
+      API_KEY: ${API_KEY:-}
+      KAVACH_DATABASE_URL: ${KAVACH_DATABASE_URL:-sqlite:////data/kavach.db}
+      KAVACH_REDIS_URL: ${KAVACH_REDIS_URL:-}
+    volumes:
+      - api_data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     ports:
       - '127.0.0.1:8000:8000'
+volumes:
+  api_data:

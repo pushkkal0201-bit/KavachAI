@@ -1,0 +1,32 @@
+services:
+  api:
+    environment:
+      KAVACH_DATABASE_URL: postgresql+psycopg://kavach:${KAVACH_DB_PASSWORD:?Set a URL-safe KAVACH_DB_PASSWORD}@postgres/kavach
+      KAVACH_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: kavach
+      POSTGRES_DB: kavach
+      POSTGRES_PASSWORD: ${KAVACH_DB_PASSWORD:?Set a URL-safe KAVACH_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kavach", "-d", "kavach"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  postgres_data:

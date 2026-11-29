@@ -1,0 +1,9 @@
+*
+!*.py
+!requirements*.txt
+!alembic.ini
+!migrations/
+!migrations/**/*.py
+!migrations/script.py.mako
+test_*.py
+benchmark.py

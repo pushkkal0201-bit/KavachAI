@@ -5,10 +5,12 @@ Local-first AI safety and moderation API. The current implementation focuses on 
 ## Run the prototype
 
 ```bash
+sh scripts/setup.sh
 cd p0
-pip install -r requirements.txt
-python -m uvicorn main:app
+.venv/bin/python -m uvicorn main:app
 ```
+
+On Windows, run `powershell -File scripts/setup.ps1` from the repository root, then run `.venv/Scripts/python.exe -m uvicorn main:app` from `p0`.
 
 Alternatively, from `p0` run `docker compose up --build`. API documentation: http://localhost:8000/docs.
 
@@ -20,19 +22,35 @@ Without a model, responses intentionally route to REVIEW.
 
 ## Local model inference
 
-Install `p0/requirements-model.txt` in a separate virtual environment. Supply a compatible local Transformers sequence-classification model containing safetensors, tokenizer and configuration. Set `KAVACH_MODEL_PATH` to its directory. No runtime downloads or paid API are required. The adapter executes on CPU. Check your model license and labels.
+Install `p0/requirements-model.txt` in a separate virtual environment. Supply a compatible local Transformers sequence-classification model containing safetensors, tokenizer and configuration. Set `KAVACH_MODEL_PATH` to its directory. No runtime downloads or paid API are required. The adapter defaults to CPU. A matching CUDA-enabled PyTorch build is required for `KAVACH_MODEL_DEVICE=cuda`. Check your model license and labels.
 
 Set `KAVACH_POLICY_PATH` to a JSON file following the schema in [the P1 guide](docs/text-moderation.md). Risk labels and thresholds must be chosen and validated for the exact model and target domain. A configured policy is an operator assertion, not proof of calibration. Missing scores, bad configuration and inference errors route to REVIEW. Without calibrated policy configuration even real inference routes to REVIEW.
 
 ## Endpoints
 
-- GET /health — liveness
+- GET /health and /live — liveness
+- GET /ready — migrated database and configured Redis connectivity
 - GET /v1/status — model and policy configuration
 - POST /v1/moderate and /v1/classify — shared moderation pipeline
+- POST /v1/moderate/batch — up to 16 ordered items
 - GET /metrics/ — Prometheus decision counts and latency
 
 Run tests from `p0` with `python -m pytest -q`. Unit tests use injected deterministic model outputs; they do not establish real-world classifier accuracy.
 
-## Boundaries
+## Service configuration
 
-Local prototype, not a production safety gateway. Authentication, request limits, model calibration, multilingual evaluation, robust PII detection, multimodal inference, and operational controls are not complete. Keep it on a trusted local network; do not expose it to untrusted traffic. No model benchmark is claimed.
+SQLite stores the local service schema. Run `python -m alembic upgrade head`
+from `p0` before starting Uvicorn. Compose runs this migration at startup.
+For a PostgreSQL database and Redis connectivity check, set a URL-safe local
+`KAVACH_DB_PASSWORD` and run
+`docker compose -f compose.yaml -f compose.postgres.yaml up --build`.
+You can also supply `KAVACH_DATABASE_URL` and `KAVACH_REDIS_URL` directly.
+Set `API_KEY` to require the `X-API-Key` header on versioned routes.
+The validation error format now uses a generic 422 message to avoid echoing
+submitted inputs. The service retains the existing moderation fields and status path.
+
+Health checks and metrics are intended for a trusted local network. Redis
+integration currently checks connectivity. Shared caching and queues are
+pending. Grafana and Prometheus can be started with the observability overlay
+documented in the service guide. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+for verification evidence and pending phases.

@@ -1,0 +1,38 @@
+import logging
+from typing import Literal
+
+from pydantic import Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="KAVACH_", env_ignore_empty=True, hide_input_in_errors=True)
+
+    database_url: SecretStr = SecretStr("sqlite:///./kavach.db")
+    redis_url: SecretStr | None = None
+    model_path: str | None = None
+    policy_path: str | None = None
+    model_device: Literal["cpu", "cuda"] = "cpu"
+    inference_timeout: float = Field(default=5, gt=0, le=120)
+    inference_workers: int = Field(default=1, ge=1, le=8)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @model_validator(mode="after")
+    def validate_connections(self) -> "Settings":
+        try:
+            driver = make_url(self.database_url.get_secret_value()).drivername
+        except ArgumentError:
+            raise ValueError("Invalid database URL") from None
+        if driver not in {"sqlite", "postgresql+psycopg"}:
+            raise ValueError("Expected sqlite or postgresql+psycopg database URL")
+        if self.redis_url and not self.redis_url.get_secret_value().startswith(("redis://", "rediss://")):
+            raise ValueError("Expected redis or rediss URL")
+        return self
+
+
+def log_event(logger: logging.Logger, level: int, event: str) -> None:
+    import json
+
+    logger.log(level, json.dumps({"event": event}))

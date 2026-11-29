@@ -1,18 +1,29 @@
 """Text moderation with conservative fallback and no raw input in results."""
 import re
 
+from collections.abc import Callable
+from typing import Any, Literal, TypedDict
+
 from intelligence import evaluate, probability, validate_policy
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"(?<!\w)(?:\+?\d[\s.-]?){10,15}(?!\w)")
 
 
-def privacy_signals(text):
+class ModerationResult(TypedDict):
+    decision: Literal["ALLOW", "REVIEW", "BLOCK"]
+    scores: dict[str, float]
+    signals: list[str]
+    matched_labels: list[str]
+    reason: str
+
+
+def privacy_signals(text: str) -> list[str]:
     return [name for name, pattern in (("possible_email", EMAIL), ("possible_phone", PHONE))
             if pattern.search(text)]
 
 
-def normalize_scores(output):
+def normalize_scores(output: Any, mapping: dict[str, str]) -> dict[str, float]:
     if isinstance(output, list) and len(output) == 1 and isinstance(output[0], list):
         output = output[0]
     if not isinstance(output, list) or not output:
@@ -22,27 +33,34 @@ def normalize_scores(output):
         if not isinstance(item, dict):
             raise ValueError("Invalid score entry")
         label, score = item.get("label"), item.get("score")
-        if not isinstance(label, str) or not label or label in scores or not probability(score):
+        if not isinstance(label, str) or not label or not probability(score):
             raise ValueError("Invalid or duplicate score")
-        scores[label] = score
+        category = mapping.get(label, label)
+        if category in scores:
+            raise ValueError("Duplicate score category")
+        scores[category] = score
     return scores
 
 
 class TextClassifier:
-    def __init__(self, pipeline=None, policy=None):
+    def __init__(self, pipeline: Callable[[str], Any] | None = None, policy: dict | None = None):
         self.pipeline = pipeline
         self.policy = policy
         if policy is not None:
             validate_policy(policy)
 
-    def classify(self, text):
-        signals = privacy_signals(text)
-        result = {"decision": "REVIEW", "scores": {}, "signals": signals,
-                  "matched_labels": [], "reason": "No validated model configured"}
+    @staticmethod
+    def review(text: str, reason: str) -> ModerationResult:
+        return {"decision": "REVIEW", "scores": {}, "signals": privacy_signals(text),
+                "matched_labels": [], "reason": reason}
+
+    def classify(self, text: str) -> ModerationResult:
+        result = self.review(text, "No validated model configured")
         if self.pipeline is None:
             return result
         try:
-            scores = normalize_scores(self.pipeline(text))
+            mapping = self.policy.get("label_map", {}) if self.policy else {}
+            scores = normalize_scores(self.pipeline(text), mapping)
             result["scores"] = scores
             if self.policy is None:
                 result["reason"] = "Policy calibration required"
@@ -52,7 +70,7 @@ class TextClassifier:
                           reason="Configured policy evaluated")
             if not set(self.policy["labels"]).issubset(scores):
                 result["reason"] = "Required model labels missing"
-            if decision == "ALLOW" and signals:
+            if decision == "ALLOW" and result["signals"]:
                 result.update(decision="REVIEW", reason="Possible personal information")
             return result
         except Exception:
