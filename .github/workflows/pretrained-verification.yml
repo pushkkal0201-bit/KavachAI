@@ -1,0 +1,35 @@
+name: Pinned pretrained CPU verification
+on:
+  push:
+    branches: [codex/kavachai-development]
+    paths:
+      - 'p0/pretrained_verification.py'
+      - '.github/workflows/pretrained-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkpoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: p0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' torchvision
+      - run: python -m pip install -r requirements.txt -r requirements-model.txt -r requirements-onnx.txt -r requirements-audio.txt onnx
+      - name: Verify pinned local checkpoints
+        env:
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+        run: python pretrained_verification.py "${RUNNER_TEMP}/kavach-model-verification" pretrained-evidence.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pretrained-cpu-evidence
+          path: p0/pretrained-evidence.json
+          if-no-files-found: warn

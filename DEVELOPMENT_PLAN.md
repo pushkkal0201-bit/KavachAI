@@ -226,3 +226,5 @@ validation for the actual deployment.
 
 - At 283d278, all eight engineering jobs and eight dependency audits passed. The downloaded image report retained 54 HIGH and 56 release-blocking entries; production remains blocked. Added final runtime packaging inventory collection to investigate setuptools attribution.
 - P8: Added metadata-only immutable local dataset registration, language-annotated held-out diagnostics, and a comparison API that rejects mismatched datasets/protocols and reports missing metrics and regressions. Operator provenance declarations are not independent license verification. Representative data and validation are still outstanding. New regression tests and CI verification pending.
+
+- Added dedicated pinned pretrained CPU verification workflow. It downloads only named files from recorded model revisions, verifies recorded weight hashes and the speech manifest, then executes text/ONNX parity, image scoring and synthetic audio smoke. Reports retain actual versions and timing, not raw transcripts. Workflow execution is pending; historical evidence is not reused as new-runtime verification.
