@@ -2,10 +2,11 @@
 import argparse
 import json
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-def summarize(scan, sbom):
+def summarize(scan, sbom, runtime=None):
     if scan.get("SchemaVersion") != 2:
         raise ValueError("Expected Trivy schema version 2")
     image = scan.get("Metadata", {}).get("ImageID")
@@ -31,6 +32,7 @@ def summarize(scan, sbom):
 
     diff_ids = scan.get("Metadata", {}).get("DiffIDs") or []
     layer_positions = {diff_id: index for index, diff_id in enumerate(diff_ids)}
+    runtime = runtime or {}
     findings = []
     for target in results:
         for v in target.get("Vulnerabilities") or []:
@@ -39,7 +41,19 @@ def summarize(scan, sbom):
             fixed_version = v.get("FixedVersion") or ""
             layer = v.get("Layer") or {}
             diff_id = layer.get("DiffID")
+            name, version = v["PkgName"], v["InstalledVersion"]
+            if target.get("Class") == "os-pkgs":
+                confirmed = runtime.get("os_packages", {}).get(name) == version
+            else:
+                confirmed = any(row.get("name") == name and row.get("version") == version
+                                for row in runtime.get("installed", []))
             findings.append({
+                "ecosystem": target.get("Type"),
+                "advisory": v.get("PrimaryURL"),
+                "scanner_source": v.get("DataSource"),
+                "runtime_attribution": "confirmed_installed" if confirmed else "unconfirmed",
+                "runtime_applicability": "requires_review",
+                "remediation_status": "fix_listed" if fixed_version else "no_fix_listed",
                 "target": target.get("Target", "unknown"),
                 "class": target.get("Class", "unknown"),
                 "id": v["VulnerabilityID"],
@@ -75,18 +89,42 @@ def summarize(scan, sbom):
     }
 
 
+
+def eligibility(summary, now=None):
+    now = now or datetime.now(timezone.utc)
+    try:
+        scanned = datetime.fromisoformat(summary["scan_created_at"].replace("Z", "+00:00"))
+        fresh = now - timedelta(days=7) <= scanned <= now
+    except (AttributeError, KeyError, TypeError, ValueError):
+        fresh = False
+    security = ("evidence_missing_or_stale" if not fresh else
+                "blocked" if summary["release_blockers"] else "awaiting_independent_review")
+    return {
+        "image_id": summary.get("image_id"), "scan_created_at": summary.get("scan_created_at"),
+        "gates": {"engineering": "not_assessed", "security": security,
+                  "representative_validation": "not_assessed", "independent_authorization": "not_assessed"},
+        "production_eligible": False,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scan", type=Path)
     parser.add_argument("sbom", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--runtime-inventory", type=Path)
+    parser.add_argument("--eligibility", type=Path)
     parser.add_argument("--enforce", action="store_true")
     args = parser.parse_args()
+    runtime = json.loads(args.runtime_inventory.read_text(encoding="utf-8")) if args.runtime_inventory else None
     result = summarize(json.loads(args.scan.read_text(encoding="utf-8")),
-                       json.loads(args.sbom.read_text(encoding="utf-8")))
+                       json.loads(args.sbom.read_text(encoding="utf-8")), runtime)
+    gate = eligibility(result)
+    if args.eligibility:
+        args.eligibility.write_text(json.dumps(gate, indent=2) + "\n", encoding="utf-8")
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "findings"}, indent=2))
-    if args.enforce and result["release_blockers"]:
+    if args.enforce and gate["gates"]["security"] != "awaiting_independent_review":
         return 1
     return 0
 

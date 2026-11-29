@@ -76,8 +76,12 @@ jobs:
           exit-code: '0'
       - name: Capture final runtime packaging inventory
         run: docker run --rm --read-only foundation:test python runtime_inventory.py > runtime-package-inventory.json
+      - name: Record image size and hardening evidence
+        run: |
+          docker image inspect foundation:test --format '{"id":{{json .Id}},"bytes":{{.Size}},"user":{{json .Config.User}},"layers":{{json .RootFS.Layers}}}' > image-runtime.json
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges --tmpfs /data:uid=10001,gid=10001 foundation:test alembic upgrade head
       - name: Inspect scan and SBOM identity
-        run: python3 security_report.py container-scan.json container-sbom.cdx.json --output container-security-summary.json
+        run: python3 security_report.py container-scan.json container-sbom.cdx.json --runtime-inventory runtime-package-inventory.json --eligibility release-eligibility.json --output container-security-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -87,10 +91,12 @@ jobs:
             p0/container-sbom.cdx.json
             p0/container-security-summary.json
             p0/runtime-package-inventory.json
+            p0/release-eligibility.json
+            p0/image-runtime.json
           if-no-files-found: error
       - name: Enforce image release security gate
         if: github.event_name == 'workflow_dispatch' && inputs.enforce_release
-        run: python3 security_report.py container-scan.json container-sbom.cdx.json --output container-security-summary.json --enforce
+        run: python3 security_report.py container-scan.json container-sbom.cdx.json --runtime-inventory runtime-package-inventory.json --eligibility release-eligibility.json --output container-security-summary.json --enforce
 
 
   redis:

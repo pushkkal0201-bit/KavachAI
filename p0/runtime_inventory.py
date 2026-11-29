@@ -3,6 +3,7 @@ import importlib.metadata
 import json
 import platform
 import re
+import subprocess
 import sysconfig
 from pathlib import Path
 
@@ -24,7 +25,16 @@ def inventory():
                 path.suffix == ".whl" or path.name.endswith((".dist-info", ".egg-info"))
             ):
                 candidates.add(str(path))
+    status = subprocess.check_output(
+        ["dpkg-query", "-W", "-f=${Package}\t${Version}\t${db:Status-Status}\n"], text=True,
+    )
+    os_packages = {}
+    for line in status.splitlines():
+        package, version, state = line.split("\t")
+        if state == "installed":
+            os_packages[package] = version
     return {
+        "os_packages": os_packages,
         "python": platform.python_version(), "installed": sorted(installed, key=lambda item: (item["name"], item["version"], item["root"])),
         "filesystem_candidates": sorted(candidates), "scope": sorted(str(root) for root in roots),
         "scanner_disposition": "requires_manual_review",

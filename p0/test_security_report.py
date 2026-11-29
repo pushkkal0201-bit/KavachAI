@@ -73,3 +73,27 @@ def test_summary_retains_unconfirmed_layer_attribution():
     assert issue["layer_digest"] == "sha256:layer"
     assert issue["package_path"] is None
     assert issue["release_blocking"] is True
+
+
+def test_runtime_attribution_does_not_waive_findings():
+    scan, sbom = evidence()
+    summary = summarize(scan, sbom, {"os_packages": {"example": "1"}})
+    assert all(row["runtime_attribution"] == "confirmed_installed" for row in summary["findings"])
+    assert summary["release_blockers"] == 2
+
+
+def test_eligibility_requires_fresh_evidence_and_independent_review():
+    from datetime import datetime, timezone
+
+    from security_report import eligibility
+
+    now = datetime(2026, 11, 29, tzinfo=timezone.utc)
+    for stamp, blockers, expected in [
+        (None, 0, "evidence_missing_or_stale"),
+        ("2026-11-01T00:00:00Z", 0, "evidence_missing_or_stale"),
+        ("2026-11-28T00:00:00Z", 1, "blocked"),
+        ("2026-11-28T00:00:00Z", 0, "awaiting_independent_review"),
+    ]:
+        result = eligibility({"scan_created_at": stamp, "release_blockers": blockers}, now)
+        assert result["gates"]["security"] == expected
+        assert result["production_eligible"] is False

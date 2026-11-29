@@ -86,3 +86,10 @@ inventory reports setuptools 84.2.1. The generated summary now retains
 package path and layer metadata when supplied. The version attribution
 remains unconfirmed, and all findings retain their release-gate status.
 [Baseline scan and inventory](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46298638187/artifacts/15325056921)
+
+The candidate uses the same explicitly pinned Debian Trixie base as the
+baseline. A dependency stage assembles the application virtual environment
+before copying it to the runtime. Final image evidence includes the dpkg
+inventory and Python packaging metadata. A scanner attribution discrepancy
+retains its original release-blocking status. See the
+[release blocker register](RELEASE_BLOCKERS.md).

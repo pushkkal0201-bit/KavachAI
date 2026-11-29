@@ -432,3 +432,18 @@ validation for the actual deployment.
   [Workspaces CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304260974)
   [Safety Graph CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304374501)
   [Dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304477556)
+
+### Release readiness and container security
+
+- The development branch matched cd671a7 and Foundation CI passed. The
+  baseline log reported 56 release blockers, including 54 HIGH. Direct
+  artifact download was denied by the storage endpoint. The baseline
+  image resolved to the same Trixie digest now pinned in the Dockerfile.
+- Staged dependency installation in an isolated virtual environment and
+  removed base-image package installers and bundled ensurepip wheels from
+  the final filesystem. CI checks a read-only, capability-dropped migration
+  and captures the final image identity, size, layers and package inventory.
+- The security summary joins scanner findings to runtime inventory and
+  preserves advisory, layer and fix metadata without exemptions. The
+  eligibility report distinguishes stale evidence and outstanding approval.
+  [Release blockers](docs/RELEASE_BLOCKERS.md)

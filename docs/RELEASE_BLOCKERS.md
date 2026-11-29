@@ -1,0 +1,23 @@
+# Release blockers
+
+Production remains blocked. Engineering CI, container security,
+representative validation and independent authorization are separate gates.
+The [baseline scan](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159/artifacts/15327388216)
+recorded 56 blocking entries, 54 HIGH. The scanner reported 226 findings
+without a listed fix. A missing fix is evidence of a remediation constraint.
+
+| ID | Subsystem and severity | Status | Cause and dependencies | Required remediation and verification |
+| --- | --- | --- | --- | --- |
+| SEC-001 | Debian runtime, HIGH | OPEN | The baseline uses Debian Trixie and its distribution security feed. | Match every remaining blocking package to the installed dpkg version and vendor advisory. Apply compatible vendor updates or verify a slimmer runtime. Rescan without exclusions. |
+| SEC-002 | Python packaging, HIGH | IN_PROGRESS | Trivy reported setuptools 70.3.0 without a package path. The final runtime previously reported 84.2.1. | Scan the pinned staged image, compare installed metadata, bundled wheels and layer identities. Preserve unresolved findings until confirmed. |
+| SEC-003 | Dependency and image clearance, HIGH | OPEN | Baseline profile audits passed, while the container gate remained blocked. | Verify the actual assembled runtime and optional profiles separately. Review fresh matched scan and SBOM evidence before clearance. |
+| TEN-001 | Shared-process tenancy, HIGH | OPEN | Runtime and storage currently bind one tenant per deployment. | Isolate tenant runtime, data, credentials, workers, cache and webhooks. Verify cross-tenant requests and historical data preservation on both databases. |
+| IAM-001 | Credential lifecycle, HIGH | OPEN | Named credentials are currently read from an operator-managed keyfile. | Verify persistent creation, rotation, revocation, expiry and attributed audit events. |
+| EVAL-001 | Representative validation, HIGH | EXTERNALLY_BLOCKED | Independently reviewed, appropriately licensed representative datasets and model evidence are unavailable. | Evaluate digest-pinned models with separate validation and held-out splits and record independent review. |
+| AUTH-001 | Production authorization, HIGH | EXTERNALLY_BLOCKED | Independent authorization depends on security, representative evidence and validated deployment controls. | An independent authorized reviewer must approve the specific release and record evidence. |
+| PROD-001 | Product completion, MEDIUM | OPEN | The dashboard matrix and development plan retain incomplete workflows and integrations. | Verify each remaining deliverable and the complete reproducible demonstration. |
+
+Foundation publishes `release-eligibility.json` with the matching image
+identity and security gate status. The scanner evidence check has a
+seven-day freshness window. Production eligibility stays false while
+independent evidence and authorization are outstanding.
