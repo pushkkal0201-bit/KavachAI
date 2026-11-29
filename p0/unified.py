@@ -408,7 +408,10 @@ class Verification(BaseModel):
 
 @router.get("/{ident}/verify")
 def verify_decision(ident: DecisionId, request: Request, engine: Database) -> Verification:
-    record = read_raw_decision(ident, engine)
+    return verify_record(ident, read_raw_decision(ident, engine), request.app.state.decision_signer)
+
+
+def verify_record(ident: str, record: dict, signer: DecisionSigner | None) -> Verification:
     if record.get("id") != ident:
         return Verification(status="invalid")
     if record.get("signature") is None:
@@ -417,7 +420,6 @@ def verify_decision(ident: DecisionId, request: Request, engine: Database) -> Ve
         signature = Signature.model_validate(record["signature"])
     except ValidationError:
         return Verification(status="invalid")
-    signer: DecisionSigner | None = request.app.state.decision_signer
     status = signer.verify(record, signature) if signer else "unknown_key"
     return Verification(status=status, key_id=signature.key_id)
 

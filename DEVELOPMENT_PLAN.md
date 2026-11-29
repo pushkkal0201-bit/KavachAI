@@ -338,3 +338,15 @@ validation for the actual deployment.
 - Shadow migration 0016 passed PostgreSQL 17 upgrade, downgrade and
   re-upgrade. The local regression passed 117 tests with two optional
   PyTorch skips. Ruff, mypy and dashboard JavaScript syntax checks passed.
+- All eight Foundation jobs passed for shadow commit acec479.
+  [Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46300483695)
+- Added a read-only Safety Graph in Decision Explorer and its backing API.
+  It projects recorded evidence, model references, weighted contributions,
+  policy snapshots, actors and authorized linked approval and review state.
+  Historical signed passports remain readable, and invalid signatures
+  reject graph reads. Deployment and reviewer attribution remain pending
+  durable provenance. The local suite passed 117 tests with two optional
+  PyTorch skips, and six focused authorization and signing tests passed.
+  Chromium exercised graph expansion and assessment replay. Ruff, mypy
+  and dashboard JavaScript syntax checks passed.
+  [Graph contract](docs/decision-passports.md#safety-graph)

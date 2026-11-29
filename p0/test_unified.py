@@ -121,6 +121,7 @@ def test_ed25519_rotation_and_tamper_detection(tmp_path, monkeypatch):
     with TestClient(main.app) as client:
         record = client.post("/v1/decisions", json={"text": "Synthetic garden"}).json()
         path = f"/v1/decisions/{record['id']}/verify"
+        graph_path = f"/v1/decisions/{record['id']}/graph"
         assert client.get(path).json()["status"] == "verified"
         # Simulate an older passport produced before actor provenance was added.
         record.pop("actor")
@@ -128,6 +129,7 @@ def test_ed25519_rotation_and_tamper_detection(tmp_path, monkeypatch):
         with main.app.state.storage.engine.begin() as conn:
             conn.execute(decisions.update().where(decisions.c.id == record["id"]).values(record=record))
         assert client.get(f"/v1/decisions/{record['id']}").json() == record
+        assert client.get(graph_path).raise_for_status().json()["signature_status"] == "verified"
     monkeypatch.setenv("KAVACH_DECISION_SIGNING_KEY_PATH", str(second))
     with TestClient(main.app) as client:
         rotated = client.post("/v1/decisions", json={"text": "Synthetic river"}).json()
@@ -139,3 +141,4 @@ def test_ed25519_rotation_and_tamper_detection(tmp_path, monkeypatch):
         with main.app.state.storage.engine.begin() as conn:
             conn.execute(decisions.update().where(decisions.c.id == record["id"]).values(record=record))
         assert client.get(path).json()["status"] == "invalid"
+        assert client.get(graph_path).status_code == 409

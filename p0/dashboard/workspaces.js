@@ -218,7 +218,41 @@ submit("decision-form", "decision-status", async () => {
   refreshReviews();
   return "Decision saved and routed to review.";
 });
+function renderSafetyGraph(graph) {
+  const items = element("safety-graph-nodes");
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  items.replaceChildren();
+  for (const node of graph.nodes) {
+    const item = document.createElement("li");
+    const detail = document.createElement("details");
+    const title = document.createElement("summary");
+    title.textContent = node.label;
+    const fields = document.createElement("dl");
+    for (const [key, value] of Object.entries(node.attributes)) {
+      if (value === null) continue;
+      const name = document.createElement("dt");
+      name.textContent = key.replaceAll("_", " ");
+      const text = document.createElement("dd");
+      text.textContent = String(value);
+      fields.append(name, text);
+    }
+    const relationships = document.createElement("ul");
+    for (const edge of graph.edges.filter((item) => item.source === node.id)) {
+      const relation = document.createElement("li");
+      relation.textContent = `${edge.relation.replaceAll("_", " ")} ${nodes.get(edge.target).label}`;
+      relationships.append(relation);
+    }
+    detail.append(title, fields, relationships);
+    item.append(detail);
+    items.append(item);
+  }
+  element("safety-graph").hidden = false;
+  element("safety-graph-status").textContent = `Passport signature ${graph.signature_status.replaceAll("_", " ")}`;
+}
+
 submit("passport-form", "passport-status", async (event) => {
+  element("safety-graph").hidden = true;
+  element("safety-graph-status").textContent = "";
   reset("passport-result");
   chart("passport-chart", {});
   const path = `/v1/decisions/${encodeURIComponent(value("passport-id"))}`;
@@ -230,6 +264,11 @@ submit("passport-form", "passport-status", async (event) => {
   }
   const record = await request(path);
   show("passport-result", record);
+  try {
+    renderSafetyGraph(await request(`${path}/graph`));
+  } catch (error) {
+    element("safety-graph-status").textContent = error.message;
+  }
   chart("passport-chart", Object.fromEntries(Object.entries(record.assessment.categories).map(([key, item]) => [key, item.score])));
   return record.assessment.decision;
 });

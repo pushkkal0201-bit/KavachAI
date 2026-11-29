@@ -34,6 +34,7 @@ from decision_delivery import run_delivery_worker
 from decision_signing import load_decision_signer
 from drift_monitoring import router as drift_router
 from evaluation_api import router as evaluation_router
+from decision_graph import router as decision_graph_router
 from model_lifecycle import router as model_lifecycle_router
 from shadow import prepare_shadow
 from shadow import router as shadow_router
@@ -266,6 +267,7 @@ app.include_router(image_analysis_router)
 app.include_router(audio_router)
 app.include_router(video_router)
 app.include_router(unified_router)
+app.include_router(decision_graph_router)
 app.include_router(guardrail_pipeline_router)
 app.include_router(evaluation_router)
 app.include_router(drift_router)

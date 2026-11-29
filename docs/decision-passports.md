@@ -59,3 +59,20 @@ with the `signature` property excluded. Tests cover signing, restart with a
 new key, historical verification and modification detection. Signatures
 verify individual records. Detecting deleted records or a removed signature
 requires an independent ledger or signed external copy.
+
+## Safety Graph
+
+Open a saved decision in Decision Explorer to expand its Safety Graph. The
+read-only `GET /v1/decisions/{id}/graph` endpoint returns versioned nodes
+and edges for recorded evidence, model references, categories, weighted
+contributions, policy snapshots, request actors and linked reviews.
+Contribution scores keep the passport's original scale. The response
+contains no submitted text or media bytes.
+
+The graph reports the signature verification status and rejects an invalid
+record with HTTP 409. A node marked `linked_record` contains information
+from a related database record. Existing role permissions control access
+to review status and policy approval details. Review status reflects the
+linked review when queried. A policy approval appears only if its timestamp
+predates the decision. Deployment versions and reviewer attribution require
+additional persisted provenance before the graph can display them.

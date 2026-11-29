@@ -49,6 +49,19 @@ def test_role_surface_and_actor_provenance(tmp_path, monkeypatch):
             "weights": {"possible_email": 3}, "escalation_threshold": 3,
         }, headers=tokens["policy_manager"]).status_code == 201
         assert client.get(f"/v1/decisions/{passport['id']}", headers=tokens["auditor"]).status_code == 200
+        graph_path = f"/v1/decisions/{passport['id']}/graph"
+        assert client.get(graph_path).status_code == 401
+        assert client.get("/v1/decisions/" + "a" * 32 + "/graph", headers=tokens["auditor"]).status_code == 404
+        graph = client.get(graph_path, headers=tokens["auditor"]).raise_for_status().json()
+        nodes = {node["id"]: node for node in graph["nodes"]}
+        assert nodes["review"]["attributes"]["status"] == "approved"
+        assert nodes["actor"]["attributes"]["principal"] == "developer-fixture"
+        assert any(edge["relation"] == "informed" for edge in graph["edges"])
+        assert all(edge["source"] in nodes and edge["target"] in nodes for edge in graph["edges"])
+        assert "Garden" not in json.dumps(graph)
+        limited_graph = client.get(graph_path, headers=tokens["developer"]).raise_for_status().json()
+        limited_review = next(node for node in limited_graph["nodes"] if node["id"] == "review")
+        assert limited_review["attributes"] == {"id": passport["review_id"]}
         assert client.get("/v1/privacy/reports/" + "a" * 32, headers=tokens["auditor"]).status_code == 403
 
 
@@ -106,3 +119,13 @@ def test_policy_approval_gate_and_version_comparison(tmp_path, monkeypatch):
         compare = client.get(f"/v1/policies/{base['id']}/compare/{candidate['id']}", headers=manager).json()
         assert compare["weight_changes"] == {"possible_email": 5}
         assert compare["escalation_threshold_change"] == 2
+        decision = client.post("/v1/decisions", headers=tokens["developer"], json={
+            "text": "A garden near the library.",
+        }).raise_for_status().json()
+        graph_path = f"/v1/decisions/{decision['id']}/graph"
+        auditor_graph = client.get(graph_path, headers=tokens["auditor"]).raise_for_status().json()
+        approval_node = next(node for node in auditor_graph["nodes"] if node["id"] == "approval")
+        assert approval_node["attributes"]["actor"] == "administrator-fixture"
+        assert approval_node["origin"] == "linked_record"
+        developer_graph = client.get(graph_path, headers=tokens["developer"]).raise_for_status().json()
+        assert not any(node["id"] == "approval" for node in developer_graph["nodes"])

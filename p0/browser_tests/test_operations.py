@@ -152,6 +152,10 @@ def test_connected_moderation_and_provenance(api):
         page.get_by_role("link", name=record["id"]).click()
         playwright.expect(page.get_by_role("heading", name="Decision provenance")).to_be_visible()
         playwright.expect(page.locator("#passport-result")).to_contain_text(record["review_id"])
+        playwright.expect(page.get_by_role("heading", name="Safety graph")).to_be_visible()
+        graph = page.locator("#safety-graph-nodes")
+        graph.get_by_text("Text evidence", exact=True).click()
+        playwright.expect(graph.get_by_text("informed", exact=False).first).to_be_visible()
         page.get_by_role("button", name="Replay assessment").click()
         playwright.expect(page.locator("#passport-status")).to_have_text("Assessment replayed.")
 
