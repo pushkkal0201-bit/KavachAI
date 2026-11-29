@@ -246,3 +246,25 @@ validation for the actual deployment.
 - At 3cff8ad all 11 dependency profiles passed; MLflow Linux integration passed. Evidently Linux failed on pandas 3.1.1 removing infer_dtype_from_object. Added pandas <3 compatibility constraint and explicit profile import checks; rerun pending. Added optional IndicLID first-stage adapter with local digest-checked fastText artifacts, conservative script routing and abstention, preserved Lingua default, synthetic native runtime test and separate audit. Upstream weights, Windows native build and representative validation remain pending; no weights downloaded.
 
 - At 3cff8ad all eight foundation jobs passed. MLflow Windows unit/integration tests passed (3 passed, 1 unrelated profile skipped), but its benchmark failed because a cached SQLite handle prevented temporary-directory deletion. Run benchmarks in a subprocess and clean up after process exit; new verification pending.
+
+### Takeover stabilization
+
+- Verified remote continuity from f3de12f. The older local checkout and its
+  pending changes were preserved separately. Foundation passed on the
+  baseline; Windows and Linux MLflow tests and benchmark cleanup passed.
+  Both Evidently jobs rejected NumPy real scalar results, and the IndicLID
+  Linux fixture had unstable fastText training. Fixed both runtime paths and
+  added a Windows native-runtime check. Twelve focused tests passed locally
+  using real Fairlearn, MLflow, Evidently and fastText packages.
+- Fairlearn now reports language-group confusion counts and descriptive 95%
+  Wilson intervals with denominator-level support checks. Representative
+  language validation and production approval remain pending.
+- Reviewed the Figma Foundations & Components reference. Its semantic tokens
+  match the existing dashboard CSS, so the next frontend increments can
+  extend the live dashboard without replacing its styling stack.
+- Rechecked the downloaded baseline security reports and all twelve dependency
+  audits. No scanner findings were suppressed. Exact benchmark and release
+  evidence is recorded in the upstream MLOps and security guides.
+- The repaired local environment passed 103 combined tests, with the two
+  optional PyTorch smoke cases skipped. Ruff and mypy passed. PyTorch
+  serving smoke remains covered by the independent foundation CI job.

@@ -52,3 +52,20 @@ publishes actual timings and separately audits the dependency profiles.
 Results remain pending until CI is inspected. No representative data used.
 
 The benchmark orchestrator runs its measured work in a child process so SQLite handles close before the parent removes the temporary directory, including on Windows. Initial Windows tests passed but benchmark cleanup failed; corrected benchmark requires CI rerun.
+
+## Stabilization evidence
+
+Both MLflow jobs at `f3de12f` passed, including benchmark subprocess cleanup.
+The five-run medians were 20.085 ms on Linux with Python 3.11.18 and 177.739 ms
+on Windows with Python 3.11.9. These workloads write aggregate data to a
+disposable SQLite experiment. [MLflow benchmark artifacts](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46295961165)
+
+A subsequent local reproduction found that Evidently 0.7.23 with pandas 2.3.3
+returns a NumPy float64 for Wasserstein distance. The adapter now accepts
+finite real scalars, rejects booleans and emits standard JSON numbers.
+The synthetic identical and shifted window tests both ran against Evidently.
+
+On local Linux with Python 3.12.14, Evidently 0.7.23, pandas 2.3.3 and NumPy
+2.5.5, the median was 28.706 ms for five comparisons of two 5,000-score
+synthetic windows. Fairlearn 0.15.0 measured 50.178 ms for five 5,000-row
+numeric runs with the new group diagnostics on the same environment.

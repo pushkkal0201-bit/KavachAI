@@ -78,3 +78,14 @@ def test_offline_evaluator_uses_held_out_rows_only():
     data["samples"][-1].pop("language")
     report = evaluate_dataset(Dataset.model_validate(data), "b" * 64, classifier, "fixture", fairlearn=True)
     assert report["fairlearn_language_audit"]["risk"]["status"] == "inconclusive"
+
+
+def test_group_confusion_counts_and_denominator_specific_intervals():
+    pytest.importorskip("fairlearn")
+    rows = [("en", True, 0.9)] * 10 + [("en", False, 0.8)] * 5 + [("en", False, 0.1)] * 15
+    result = language_group_metrics(rows, 0.5)
+    group = result["groups"]["en"]
+    assert group["confusion"] == {"tp": 10, "tn": 15, "fp": 5, "fn": 0}
+    assert group["intervals"]["false_negative_rate"] is None
+    assert group["intervals"]["false_positive_rate"] == pytest.approx([0.11186, 0.46870], abs=1e-5)
+    assert result["interval_method"] == "wilson_95_descriptive"

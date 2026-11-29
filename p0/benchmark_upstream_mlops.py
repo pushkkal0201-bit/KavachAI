@@ -6,6 +6,7 @@ import platform
 import statistics
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -42,7 +43,8 @@ def main():
         start = perf_counter()
         run()
         timings.append(perf_counter() - start)
-    print(json.dumps({"profile": args.profile, "workload": "synthetic_aggregate",
+    packages = ("mlflow", "sqlalchemy") if args.profile == "mlflow" else ("evidently", "pandas", "numpy")
+    print(json.dumps({"profile": args.profile, "versions": {name: version(name) for name in packages}, "workload": "synthetic_aggregate",
                       "observations": 5000 if args.profile == "drift" else None,
                       "seconds": timings, "median_seconds": statistics.median(timings),
                       "python": platform.python_version(), "platform": platform.platform(),

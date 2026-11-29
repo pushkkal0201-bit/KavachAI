@@ -40,8 +40,14 @@ def test_real_fasttext_cpu_local(tmp_path):
     # Synthetic training corpus only: tests local artifact and runtime plumbing.
     path.write_text(("__label__hin_Latn aaj mausam accha hai\n"
                      "__label__eng_Latn the weather is pleasant today\n") * 50, encoding="utf-8")
-    model = fasttext.train_supervised(str(path), epoch=100, lr=1.0, dim=8, thread=1,
-                                     minCount=1, verbose=0, bucket=100)
+    vectors = tmp_path / "vectors.txt"
+    words = "aaj mausam accha hai the weather is pleasant today".split()
+    rows = [f"{word} {'1 0' if index < 4 else '0 1'}" for index, word in enumerate(words)]
+    vectors.write_text("9 2\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    model = fasttext.train_supervised(
+        input=str(path), pretrainedVectors=str(vectors), epoch=10, lr=0.05, dim=2,
+        thread=1, verbose=0, bucket=100, seed=42, lrUpdateRate=10,
+    )
     binary = tmp_path / "fixture.bin"
     model.save_model(str(binary))
     digest = hashlib.sha256(binary.read_bytes()).hexdigest()

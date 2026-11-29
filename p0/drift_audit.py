@@ -4,6 +4,7 @@ import json
 import math
 import os
 from importlib.metadata import version
+from numbers import Real
 from pathlib import Path
 
 from mlflow_export import read_json
@@ -40,7 +41,7 @@ def prediction_drift(reference, current):
     if len(entries) != 1:
         raise ValueError("Unexpected drift report contract")
     value = entries[0].get("value")
-    if type(value) not in (float, int) or not math.isfinite(value) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
         raise ValueError("Invalid drift metric")
     return {"backend": "evidently", "backend_version": version("evidently"),
             "method": "wasserstein", "threshold": THRESHOLD,

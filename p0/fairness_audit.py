@@ -32,6 +32,17 @@ def _finite(value):
     return result if math.isfinite(result) else None
 
 
+def wilson_interval(successes: int, trials: int, minimum: int) -> list[float] | None:
+    if trials < minimum:
+        return None
+    z = 1.959963984540054
+    rate = successes / trials
+    normalizer = 1 + z * z / trials
+    center = (rate + z * z / (2 * trials)) / normalizer
+    margin = z * math.sqrt(rate * (1 - rate) / trials + z * z / (4 * trials * trials)) / normalizer
+    return [max(0.0, center - margin), min(1.0, center + margin)]
+
+
 def language_group_metrics(
     rows: list[tuple[str, bool, float]], threshold: float, *, min_group_size: int = 20,
 ) -> dict:
@@ -53,7 +64,12 @@ def language_group_metrics(
     counts = Counter(group for group, _, _ in rows)
     eligible = {group for group, count in counts.items() if count >= min_group_size}
     filtered = [(group, actual, score) for group, actual, score in rows if group in eligible]
-    metrics = {}
+    outcomes: dict[str, Counter[str]] = {}
+    for group, actual, score in filtered:
+        predicted = score >= threshold
+        outcome = "tp" if actual and predicted else "fn" if actual else "fp" if predicted else "tn"
+        outcomes.setdefault(group, Counter())[outcome] += 1
+    metrics: dict[str, dict] = {}
     differences = {}
     if filtered:
         frame = MetricFrame(
@@ -64,9 +80,17 @@ def language_group_metrics(
             sensitive_features=[group for group, _, _ in filtered],
         )
         for group in sorted(eligible):
-            metrics[group] = {"rows": counts[group], **{
-                metric: _finite(value) for metric, value in frame.by_group.loc[group].items()
-            }}
+            counts_by_outcome = {name: outcomes[group][name] for name in ("tp", "tn", "fp", "fn")}
+            tp, tn, fp, fn = counts_by_outcome.values()
+            intervals = {
+                "selection_rate": wilson_interval(tp + fp, counts[group], min_group_size),
+                "false_positive_rate": wilson_interval(fp, fp + tn, min_group_size),
+                "false_negative_rate": wilson_interval(fn, fn + tp, min_group_size),
+            }
+            metrics[group] = {
+                "rows": counts[group], "confusion": counts_by_outcome, "intervals": intervals,
+                **{metric: _finite(value) for metric, value in frame.by_group.loc[group].items()},
+            }
         # Never hide an undefined group by comparing only groups with defined values.
         for name in ("selection_rate", "false_positive_rate", "false_negative_rate"):
             values = [item[name] for item in metrics.values()]
@@ -81,6 +105,7 @@ def language_group_metrics(
         "backend": "fairlearn", "backend_version": version("fairlearn"),
         "group_attribute": "dataset_supplied_language", "threshold": threshold,
         "min_group_size": min_group_size, "groups": metrics,
+        "interval_method": "wilson_95_descriptive",
         "suppressed_groups": len(counts) - len(eligible),
         "max_minus_min": differences, "status": status,
         "production_approved": False,

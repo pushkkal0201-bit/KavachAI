@@ -41,3 +41,11 @@ python -m pytest -q test_indiclid_adapter.py
 Real upstream checkpoint compatibility, accuracy, Hindi/Hinglish representative
 evaluation, Windows native runtime and benchmark remain pending. No production
 approval is granted.
+
+The native runtime test derives a tiny classifier from benign phrases and
+explicit finite synthetic starting vectors. It reloads the local binary
+after SHA-256 verification and exercises actual batch prediction through the
+adapter. Tests with digest mismatches or abstention remain separate.
+The CI matrix probes the official package on Linux and Windows. Results
+for the upstream release weights still require independently verified
+artifacts and license review.

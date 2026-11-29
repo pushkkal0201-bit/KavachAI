@@ -57,3 +57,12 @@ profile. No benchmark numbers are claimed until artifacts are reviewed.
 - [Foundation CI for the adapter](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294889652): seven jobs had passed at inspection; the base Windows job was still running. Do not claim final success without rechecking.
 
 These downloaded benchmark artifacts measure aggregate metric calculation only, not inference throughput, fairness, real-world accuracy or release readiness. No external datasets were used.
+
+## Language-group error analysis
+
+Each reported group now includes its confusion counts and descriptive 95%
+Wilson intervals for selection, false-positive and false-negative rates.
+The support floor applies to each interval's denominator. For example, a
+large group with too few negative examples still has no false-positive
+interval. The estimates assume independent observations and do not provide
+a significance test for differences between groups.

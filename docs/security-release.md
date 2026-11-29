@@ -60,3 +60,17 @@ deployment. Random model outputs are not evidence of representative accuracy.
 ## Verified at 283d278
 
 [Engineering CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46293260000) and [all eight dependency profiles](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46293259988) passed. The [image scan and inventory](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46293260000/artifacts/15322338576) still contain 229 findings, including 54 HIGH and 56 release-blocking entries. All three listed fixes concern setuptools 70.3.0. The SBOM contains setuptools 84.2.1 at its installed metadata path and an additional 70.3.0 component without a file path. No attribution exemption is justified yet. CI now also inventories final runtime package metadata and bundled wheels to support investigation. This is evidence gathering, not an automatic waiver or full reachability analysis.
+
+## Takeover baseline at f3de12f
+
+The downloaded image report contains 229 findings, including 54 HIGH and
+56 release-blocking entries. The CycloneDX 1.6 report inventories 159
+components. Runtime inventory lists pip 26.3, setuptools 84.2.1 and wheel
+0.46.3. It found a bundled setuptools 79.0.1 wheel and no installed
+setuptools 70.3.0 metadata in its inspected paths. The scanner still reports
+70.3.0 without a file path. The discrepancy stays open with no suppression.
+[Image scan, SBOM and runtime inventory](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46295961094/artifacts/15324321626)
+
+All 12 optional/base dependency profiles passed at the preceding commit,
+including IndicLID, Fairlearn, MLflow and drift. The resolver audit and native
+runtime regressions are separate checks. [Dependency security CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46295887033)
