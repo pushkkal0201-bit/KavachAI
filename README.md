@@ -1,22 +1,37 @@
 <div align="center">
 
+<img src="docs/assets/kavachai-banner.svg" width="100%" alt="KavachAI — The trust layer for artificial intelligence">
+
 # KavachAI
 
-**The trust layer for artificial intelligence.**
+**Local-first AI safety · Multimodal moderation · Decision governance**
 
-Local-first AI safety, multimodal moderation and decision governance.
-
-[![Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/workflows/foundation.yml/badge.svg?branch=codex%2Fkavachai-development)](https://github.com/pushkkal0201-bit/KavachAI/actions/workflows/foundation.yml?query=branch%3Acodex%2Fkavachai-development)
+[![Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/workflows/foundation.yml/badge.svg?branch=codex%2Fkavachai-development)](https://github.com/pushkkal0201-bit/KavachAI/actions/workflows/foundation.yml)
 [![Dependency audits](https://github.com/pushkkal0201-bit/KavachAI/actions/workflows/dependency-security.yml/badge.svg?branch=codex%2Fkavachai-development)](https://github.com/pushkkal0201-bit/KavachAI/actions/workflows/dependency-security.yml)
-![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)
-![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)
-![Runtime](https://img.shields.io/badge/Runtime-CPU--first-0F766E)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?style=flat-square&logo=fastapi&logoColor=white)
+![ONNX](https://img.shields.io/badge/ONNX-CPU%20inference-0F766E?style=flat-square&logo=onnx&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-local%20runtime-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Capabilities](#capabilities) · [Benchmarks](#measured-evidence) · [Documentation](#documentation)
+[Quick start](#quick-start) · [Platform](#platform-at-a-glance) · [Architecture](#architecture) · [Dashboard](#operations-dashboard) · [Evidence](#measured-evidence) · [Release status](#security-and-limitations)
 
 </div>
 
-> **Development status:** Functional research and engineering prototype. The active development branch is `codex/kavachai-development`. Model outputs remain advisory unless independently validated and approved; production release is not approved.
+---
+
+<table>
+<tr>
+<td align="center" width="25%"><h3>137</h3>Reported Python tests passed<br><sub>2 optional skips</sub></td>
+<td align="center" width="25%"><h3>6 / 6</h3>Reported SDK tests passed<br><sub>TypeScript</sub></td>
+<td align="center" width="25%"><h3>8 / 8</h3>Foundation CI jobs passed<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159">cd671a7</a></sub></td>
+<td align="center" width="25%"><h3>13 / 13</h3>Dependency audit profiles<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304477556">1831217</a></sub></td>
+</tr>
+</table>
+
+<sub>Recorded engineering baseline before the security and shared API increments; not representative model accuracy or production approval.</sub>
+
+> [!IMPORTANT]
+> **Engineering prototype · Production release blocked.** Deployment Guardian supports advisory shadow, canary and rollback. The active branch is `codex/kavachai-development`. See the [release blocker register](docs/RELEASE_BLOCKERS.md).
 
 ## Why KavachAI?
 
@@ -36,6 +51,27 @@ KavachAI brings these concerns together in one local-first service. It accepts t
 
 Potential applications include community moderation, AI assistants, educational platforms and internal enterprise AI workflows. These are intended use cases, not claims of deployment by customers.
 
+## Platform at a glance
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>01 &nbsp; Multimodal Intelligence</h3>Text, image, audio and video analysis with configured local models.<br><br><a href="docs/text-moderation.md">Explore the technical guide</a></td>
+<td width="50%" valign="top"><h3>02 &nbsp; Guardrails & Privacy</h3>Defensive checks, schema validation, permissions and redaction.<br><br><a href="docs/enterprise-guardrails.md">Explore the technical guide</a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>03 &nbsp; Decision Passport</h3>Signed evidence, policy snapshots and historical replay.<br><br><a href="docs/decision-passports.md">Explore the technical guide</a></td>
+<td width="50%" valign="top"><h3>04 &nbsp; Safety Graph</h3>Authorized interactive evidence, model, deployment and review provenance.<br><br><a href="docs/operations-workspaces.md">Explore the technical guide</a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>05 &nbsp; Model Arena</h3>Digest-linked evaluation, model cards and champion–challenger comparison.<br><br><a href="docs/model-lifecycle.md">Explore the technical guide</a></td>
+<td width="50%" valign="top"><h3>06 &nbsp; Deployment Guardian</h3>Real ONNX shadow and advisory canary, health gates and rollback.<br><br><a href="docs/deployment-guardian.md">Explore the technical guide</a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>07 &nbsp; Operations & Audit</h3>Live Command Center, activity, audit events and persistent drift.<br><br><a href="docs/dashboard-verification.md">Explore the technical guide</a></td>
+<td width="50%" valign="top"><h3>08 &nbsp; Developer Hub</h3>Python and TypeScript SDKs, durable jobs and signed webhooks.<br><br><a href="sdk/README.md">Explore the technical guide</a></td>
+</tr>
+</table>
+
 ## Capabilities
 
 | Area | Current implementation |
@@ -49,13 +85,13 @@ Potential applications include community moderation, AI assistants, educational 
 | Policy governance | Versioned review-priority policies, comparison, simulation, activation and rollback |
 | Provenance | Persistent Decision Passports, optional Ed25519 signatures, historical key verification and replay |
 | Evaluation | Dataset digest and provenance, held-out metrics, calibration diagnostics, report comparison and exports |
-| MLOps | Native model registry, immutable model cards, independent advisory approval, signed comparisons, local MLflow tracking and persistent Evidently drift |
+| MLOps | Native model registry, immutable model cards, independent advisory approval, signed comparisons, real ONNX shadow and advisory canary, transactional advisory rollback, local MLflow tracking and persistent Evidently drift |
 | Dataset quality | Optional Fairlearn group diagnostics and Cleanlab review proposals |
 | Operations | API-connected dashboard, Prometheus, provisioned Grafana, durable queue and optional Redis cache |
-| Access control | Six roles, expiring API credentials, deployment-per-tenant database isolation and policy approval |
+| Access control | Six roles, expiring API credentials, deployment-per-tenant database isolation, opt-in shared API with separately bound SQLite files (initial implementation), and policy approval |
 | Developer tooling | Python and TypeScript SDKs, OpenAPI, idempotent decision submission and signed webhook delivery |
 
-Features depend on configuration and optional runtime availability. Language identification is not toxicity detection. Representative multilingual model validation, automated enforcement, full model deployment orchestration and shared-process tenancy are still open.
+Features depend on configuration and optional runtime availability. Language identification is not toxicity detection. Representative multilingual model validation, automated enforcement, production serving promotion, full shared-process tenancy verification and identity lifecycle remain open.
 
 ## Architecture
 
@@ -85,6 +121,15 @@ flowchart TD
     M -. numeric monitoring .-> N["Evidently"]
     API --> O["Prometheus / Grafana"]
     N --> O
+    M --> DG["Deployment Guardian · advisory"]
+    DG -. candidate only .-> Intake
+    D --> SG["Safety Graph / Audit Timeline"]
+    classDef core fill:#15373d,stroke:#6ac7c0,color:#eaf7f5
+    classDef output fill:#183f37,stroke:#7bd6af,color:#ecfff7
+    classDef governance fill:#26354a,stroke:#8aa5c8,color:#f1f5ff
+    class API,Intake,E core
+    class D,SG,H output
+    class P,M,DG governance
 ```
 
 The native policy, database and review system remain authoritative. Optional upstream integrations do not replace authorization or grant model approval.
@@ -96,6 +141,24 @@ A Decision Passport records the available evidence, artifact references, normali
 Signatures verify individual record integrity; they do not by themselves prove log completeness or model accuracy.
 
 [Decision Passport guide](docs/decision-passports.md) · [Durable delivery](docs/decision-delivery.md)
+
+### Deployment Guardian
+
+```mermaid
+flowchart LR
+    A["Register"] --> B["Evaluate"] --> C["Independent advisory approval"] --> D["Shadow"] --> E["Advisory canary"] --> F["Health gate"]
+    F -->|Sufficient evidence| E
+    F -->|Measured degradation| G["Pause"] --> H["Rollback"]
+    E -->|Authorized rollback| H
+    classDef safe fill:#163b3a,stroke:#71ccb9,color:#eaf7f5
+    classDef stop fill:#47352b,stroke:#dcab77,color:#fff4e6
+    class A,B,C,D,E,F safe
+    class G,H stop
+```
+
+The configured champion remains authoritative. Missing health evidence blocks progression. Advisory rollback disables candidate sampling; production serving promotion and rollback are not implemented.
+
+[Deployment Guardian contract](docs/deployment-guardian.md)
 
 ## Quick start
 
@@ -207,6 +270,11 @@ See [text setup](docs/text-moderation.md), [audio setup](docs/audio-moderation.m
 | POST | `/v1/evaluations` | Versioned synthetic evaluation |
 | GET | `/v1/evaluations/{id}/compare/{candidate}` | Compare evaluation runs |
 | GET | `/v1/models` | Model registry (operator access) |
+| GET | `/v1/activity` | Filtered passport activity |
+| GET | `/v1/audit-timeline` | Authorized audit events |
+| GET | `/v1/integrations` | Role-scoped integration status |
+| POST | `/v1/deployments` | Create advisory deployment |
+| POST | `/v1/deployments/{id}/transitions` | Revision-checked transition |
 | POST | `/v1/drift/references` | Register numeric reference window |
 | POST | `/v1/drift/references/{id}/compare` | Compare current window |
 
@@ -214,11 +282,30 @@ OpenAPI is the authoritative request and response schema. Versioned routes accep
 
 ## Operations dashboard
 
-The same-origin web dashboard connects to actual service APIs for moderation playgrounds, guardrails, privacy, review, decision replay, policy management, model registration, evaluation comparison and system monitoring. Its light and dark semantic colors are based on the existing interface design.
+The same-origin HTML/CSS/JavaScript console uses a graphite and teal design system and connects to live backend APIs.
 
-[Desktop and mobile browser-test evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46298117443) · [Editable design reference](https://www.figma.com/design/6mkDcpKWU9Kn2G7CqF7XsT)
+| Workspace | Connected capabilities |
+| --- | --- |
+| Command Center | Model availability, live queue and review counts, recent passports |
+| Moderation Activity | Filtered saved passports, cursor pagination, JSON export |
+| Media playgrounds | Local text, image, audio and video workflows |
+| Decision Explorer / Safety Graph | Replay, signatures, persisted evidence and export |
+| Model Registry / Model Arena | Cards, evaluation comparison, approvals and shadow metrics |
+| Deployment Guardian | Health, signed history and role-gated advisory transitions |
+| Audit Timeline | Persisted governance events and signature status |
+| Developer Integrations | Role-filtered webhook status, SDK and OpenAPI links |
+| Observability | Runtime snapshot and drift reports |
 
-The full enterprise workspace specification is tracked in [the master specification](docs/MASTER_SPECIFICATION.md). The linked Figma file is a design reference, not a deployed dashboard screenshot.
+<div align="center">
+
+<a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159/artifacts/15327273517"><img src="https://img.shields.io/badge/Browser%20evidence-Desktop%20%26%20Mobile-0F766E?style=for-the-badge&logo=github" alt="View actual desktop and mobile browser captures"></a>
+<a href="https://www.figma.com/design/6mkDcpKWU9Kn2G7CqF7XsT"><img src="https://img.shields.io/badge/Design%20reference-Figma-26354A?style=for-the-badge&logo=figma" alt="Figma design reference"></a>
+
+</div>
+
+[22-page dashboard audit](docs/dashboard-verification.md) · [Workspace API contracts](docs/operations-workspaces.md)
+
+The browser evidence links to actual CI captures, which may require GitHub authentication. The Figma file is a design reference, not a product screenshot. Some workspace controls and browser coverage remain incomplete.
 
 ## Evaluation and MLOps
 
@@ -252,11 +339,29 @@ These measurements come from different workloads, runtimes and runners; they are
 
 ### Verification snapshot
 
-At commit [497d99f](https://github.com/pushkkal0201-bit/KavachAI/commit/497d99ffac86b058e7aa6596b7aacc03fe33e5e9), all eight foundation CI jobs passed. At [70cba61](https://github.com/pushkkal0201-bit/KavachAI/commit/70cba61635ea74891220899d0c2e531d2c50ebb0), all thirteen resolved dependency profiles passed their separate audits. The development log records 113 combined local tests passed with two optional PyTorch tests skipped in the OPA increment.
+At [cd671a7](https://github.com/pushkkal0201-bit/KavachAI/commit/cd671a7a75b43a76a5e843cd0a34e906fa4f4edd), all eight Foundation jobs passed. The development log records 137 passing Python tests and two optional PyTorch skips. Six TypeScript tests were reported passing against a live API. All thirteen dependency profiles passed at [1831217](https://github.com/pushkkal0201-bit/KavachAI/commit/1831217d0ea2a3360ddb700503bfd5d7038a91a9).
 
-[Foundation results](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46298117443) · [Dependency audits](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46297762314)
+[Foundation evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159) · [Dependency audits](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304477556)
 
-A passing dependency audit does not establish container security clearance.
+The staged runtime and initial shared API profile were added subsequently; consult their current CI and the development log before claiming verification. Passing dependency audits do not establish container security clearance.
+
+<details>
+<summary><b>Additional synthetic workload timings</b></summary>
+
+| Test workload | Observed timing |
+| --- | ---: |
+| Advisory ONNX shadow, single observation | 3.39 ms |
+| Advisory ONNX canary, single observation | 2.17 ms |
+| Advisory rollback HTTP, single observation | 7.86 ms |
+| Activity endpoint, median of 20 in-process samples | 2.89 ms |
+| Audit timeline, same small fixture | 4.44 ms |
+| Integrations, same small fixture | 2.35 ms |
+
+[Guardian fixture](docs/evidence/guardian-synthetic-cpu.json) · [Workspace samples](docs/evidence/workspaces-synthetic-api.json)
+
+These are constant-logit ONNX and small SQLite test-client workloads, not representative inference performance or a production SLA.
+
+</details>
 
 ## Deployment profiles
 
@@ -328,13 +433,19 @@ KavachAI/
 
 ## Security and limitations
 
+> [!WARNING]
+> The last recorded baseline scan contains **56 release blockers (54 HIGH)**. Staged container hardening and runtime inventory improvements are being verified. No production approval is claimed.
+>
+> [Blocker register](docs/RELEASE_BLOCKERS.md) · [Baseline scan and SBOM](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159/artifacts/15327388216)
+
+
 - The default local model decision is advisory REVIEW. Missing models, missing evidence or failed inference must not be interpreted as safe content.
 - Keep service credentials, signing keys, datasets and model files outside the repository.
 - Enable API authentication, isolate tenant deployments and restrict the database, dashboard, health and metrics endpoints to authorized networks.
 - Media jobs temporarily retain inputs for processing and retry; logical deletion is not guaranteed storage-level erasure.
 - No validated general-purpose moderation accuracy, Hindi toxicity accuracy, compliance certification or production SLA is claimed.
 - Trivy scans and CycloneDX SBOMs are published in CI. Unresolved container findings remain under investigation; the production gate is blocked.
-- Shared-process tenancy, full identity federation, production model promotion, live canary/rollback and cluster scaling verification remain roadmap work.
+- An opt-in shared API with separately bound SQLite files is an initial implementation; shared PostgreSQL, Redis, credential lifecycle, full tenant isolation verification, production serving promotion and live cluster scaling remain open.
 
 [Security and release gate](docs/security-release.md) · [Tenant authorization](docs/tenant-authorization.md) · [Privacy intelligence](docs/privacy-intelligence.md)
 
@@ -344,10 +455,10 @@ KavachAI/
 | --- | --- |
 | Multimodal core | Extend representative validation and coverage |
 | Regional-language intelligence | Verify IndicLID release artifacts and Hindi classification separately |
-| Model lifecycle | Approval-backed champion/challenger, shadow, canary and rollback |
+| Model lifecycle | Advisory canary and rollback verified; production serving integration and authorization pending |
 | Evaluation and monitoring | Verified-label calibration monitoring and alert validation |
 | Enterprise dashboard | Complete remaining backend-connected workspaces |
-| Governance | Extend identity lifecycle and tenant isolation |
+| Governance | Extend initial shared API isolation and persistent credential lifecycle |
 | Deployment | Verify optional serving infrastructure and autoscaling |
 | Release | Resolve security blockers and publish reproducible evidence |
 
@@ -360,10 +471,12 @@ Track work in the [development plan](DEVELOPMENT_PLAN.md), [master specification
 | Runtime and configuration | [Service guide](p0/README.md) |
 | Text and media | [Text](docs/text-moderation.md) · [Audio](docs/audio-moderation.md) · [Video](docs/video-moderation.md) |
 | Guardrails and privacy | [Enterprise guardrails](docs/enterprise-guardrails.md) · [Privacy](docs/privacy-intelligence.md) |
-| Decisions and delivery | [Passports](docs/decision-passports.md) · [Delivery](docs/decision-delivery.md) |
+| Decisions and delivery | [Passports](docs/decision-passports.md) · [Delivery](docs/decision-delivery.md) · [Workspaces](docs/operations-workspaces.md) |
+| Model governance | [Lifecycle](docs/model-lifecycle.md) · [Deployment Guardian](docs/deployment-guardian.md) |
+| Interface | [Dashboard audit](docs/dashboard-verification.md) |
 | Evaluation and upstream adapters | [Evaluation](docs/evaluation-governance.md) · [Upstream plan](docs/UPSTREAM_INTEGRATION_PLAN.md) · [OPA parity](docs/opa-parity.md) |
 | Infrastructure | [PostgreSQL deployment](deploy/postgres/README.md) |
-| Engineering and security | [Development plan](DEVELOPMENT_PLAN.md) · [Release gate](docs/security-release.md) |
+| Engineering and security | [Development plan](DEVELOPMENT_PLAN.md) · [Release gate](docs/security-release.md) · [Blockers](docs/RELEASE_BLOCKERS.md) |
 
 ## Attribution and licensing
 
