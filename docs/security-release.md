@@ -36,3 +36,23 @@ release. Combined optional profiles also require installed-environment audits.
 Passing these checks is necessary evidence but not production approval.
 Representative model validation, deployment verification and review of
 remaining lower-severity issues are still required.
+
+## Observed rescan at 2b4d39a
+
+- [Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46292829746): all seven jobs passed.
+- [Refreshed image evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46292829746/artifacts/15323056238): 229 findings (54 HIGH, 80 MEDIUM, 82 LOW, 13 UNKNOWN; zero CRITICAL). 226 have no listed fix and three have listed fixes. All six original pip findings disappeared; the inventory contains pip 26.3. The inventory has 159 components and passes the automated structural consistency checks.
+- Three findings concern setuptools 70.3.0, including one HIGH. Build logs and the SBOM confirm setuptools 84.2.1 is installed at its expected site-packages path. The SBOM also lists the old component without a file path, so attribution and reachability require investigation; no exemption is granted.
+- [Dependency profile CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46292829788): base, audio, language, privacy and guardrails passed. Model and ONNX each reported nine advisory entries for Transformers 4.57.6 (including repeated identifiers and entries without fixes). Signing reported seven entries for cryptography 47.0.0 (including repeated identifiers). The audit lists fixes extending to Transformers 5.10.0 and cryptography 50.0.0.
+
+## Candidate optional runtime upgrades
+
+Both Transformers dependency profiles now require at least 5.10.0 within
+major version 5; signing requires at least cryptography 50.0.0 within major
+version 50. These are candidate security updates, not a claim of clearance.
+Run the separate audit matrix again and review any unresolved entries.
+The CPU smoke job constructs tiny randomly initialized local text and vision
+checkpoints, tests actual adapter execution without downloading model weights,
+and checks output labels and score contracts. The ONNX and signature regression
+tests continue on Linux and Windows. Re-run the pinned Toxic-BERT and FalconSai
+checkpoint evidence before promoting the updated runtime to a validated
+deployment. Random model outputs are not evidence of representative accuracy.

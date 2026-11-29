@@ -218,3 +218,6 @@ validation for the actual deployment.
 
 - Downloaded the latest image scan and SBOM from run 46292180209. The scan reported 53 HIGH and no CRITICAL findings, all HIGH entries in Debian with no listed fix; six pip advisories had listed fixes. See [security evidence](docs/security-release.md).
 - Added candidate pip remediation, fresh base-image build, automated scan/SBOM consistency checks and separate dependency-audit matrix. Fresh CI and security scan results must be recorded before release. Production approval remains pending.
+
+- Rescan at 2b4d39a passed all seven foundation jobs; the six previous pip findings disappeared. The new report contains 54 HIGH findings (53 Debian, one setuptools), no CRITICAL findings, and three entries with listed fixes. Optional profile audits passed for five of eight profiles; Transformers/ONNX and signing reported findings. See [observed rescan](docs/security-release.md#observed-rescan-at-2b4d39a).
+- Candidate optional dependency floors are updated to the audit's reported fix versions, with a new offline CPU text/image adapter smoke job. Fresh dependency audits, runtime regressions and pinned-checkpoint verification remain required. Release approval remains blocked.
