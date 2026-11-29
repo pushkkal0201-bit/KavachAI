@@ -9,3 +9,37 @@ Set a local `GRAFANA_PASSWORD`, then run
 The stack provisions the Prometheus data source and an API dashboard. The
 local in-process demo benchmark is available via `python benchmark.py`.
 It sends synthetic requests with the default no-model configuration.
+
+## Redis cache and durable moderation jobs
+
+Redis caching is opt-in. Configure `KAVACH_REDIS_URL`, a strong random
+`KAVACH_CACHE_SECRET`, and `KAVACH_MODEL_VERSION` identifying the immutable
+artifact revision, including model and tokenizer. Change the version when the
+artifact or inference configuration changes. The policy is included in the key
+automatically. `KAVACH_CACHE_TTL` defaults to 300 seconds. Cache entries contain
+moderation results and keyed digests. Inputs flagged by built-in privacy checks,
+background jobs, and failed inference bypass cache writes. Redis failure falls
+back to local inference and is reported in readiness diagnostics.
+
+Run `alembic upgrade head` before using the queue. Jobs are processed by one
+worker per API process by default. Set `KAVACH_JOB_WORKER=false` for an
+API-only process and run at least one worker-enabled process against the same
+database. Set consistent queue settings on all processes. `KAVACH_JOB_CAPACITY`
+defaults to 100 queued or running jobs and `KAVACH_JOB_ATTEMPTS` to 3 attempts per
+retry cycle. A full queue returns HTTP 429. Workers retry transient failures
+with bounded delays and recover interrupted work after a lease expires.
+Cancellation takes effect on stored state immediately. Already running model
+inference can finish in memory, and its result is discarded.
+
+The queue temporarily stores the input in the configured database to survive
+restarts. Successful and cancelled jobs clear the input. Failed jobs retain it
+for manual retry while the job is still within `KAVACH_JOB_RETENTION` (default
+3600 seconds from submission). A running worker periodically deletes expired
+rows. Keep the database and backups restricted. Logical deletion does not
+guarantee erasure from storage files or backups. The local API key protects the
+job routes in the same way as the existing text routes and represents one shared
+trust boundary.
+
+The Redis integration tests require a disposable Redis instance with
+`CLIENT PAUSE` available. Set `KAVACH_TEST_REDIS_URL` before running pytest
+to verify cache hits, expiry, corruption fallback, timeout and recovery.

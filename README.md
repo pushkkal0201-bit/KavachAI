@@ -29,10 +29,12 @@ Set `KAVACH_POLICY_PATH` to a JSON file following the schema in [the P1 guide](d
 ## Endpoints
 
 - GET /health and /live — liveness
-- GET /ready — migrated database and configured Redis connectivity
+- GET /ready — migrated database readiness and optional Redis diagnostics
 - GET /v1/status — model and policy configuration
 - POST /v1/moderate and /v1/classify — shared moderation pipeline
 - POST /v1/moderate/batch — up to 16 ordered items
+- POST /v1/jobs and GET /v1/jobs/{id} — submit and track persistent jobs
+- POST /v1/jobs/{id}/cancel and /retry — cancel or requeue failed work
 - GET /metrics/ — Prometheus decision counts and latency
 
 Run tests from `p0` with `python -m pytest -q`. Unit tests use injected deterministic model outputs; they do not establish real-world classifier accuracy.
@@ -41,7 +43,7 @@ Run tests from `p0` with `python -m pytest -q`. Unit tests use injected determin
 
 SQLite stores the local service schema. Run `python -m alembic upgrade head`
 from `p0` before starting Uvicorn. Compose runs this migration at startup.
-For a PostgreSQL database and Redis connectivity check, set a URL-safe local
+For PostgreSQL and Redis, set a URL-safe local
 `KAVACH_DB_PASSWORD` and run
 `docker compose -f compose.yaml -f compose.postgres.yaml up --build`.
 You can also supply `KAVACH_DATABASE_URL` and `KAVACH_REDIS_URL` directly.
@@ -49,8 +51,7 @@ Set `API_KEY` to require the `X-API-Key` header on versioned routes.
 The validation error format now uses a generic 422 message to avoid echoing
 submitted inputs. The service retains the existing moderation fields and status path.
 
-Health checks and metrics are intended for a trusted local network. Redis
-integration currently checks connectivity. Shared caching and queues are
-pending. Grafana and Prometheus can be started with the observability overlay
+Health checks and metrics are intended for a trusted local network. See the
+[service guide](p0/README.md) for queue retention and Redis configuration. Grafana and Prometheus can be started with the observability overlay
 documented in the service guide. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 for verification evidence and pending phases.

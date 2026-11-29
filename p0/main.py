@@ -1,19 +1,24 @@
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from prometheus_client import Counter, Histogram, make_asgi_app
 from pydantic import BaseModel, Field, field_validator
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from cache import ModerationCache
 from advanced import load_local_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
 from inference import Inference
+from jobs import JobConflict, JobQueue, QueueFull, run_worker
 from runtime import configure_runtime
 from storage import Storage
 
@@ -40,13 +45,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
     logger.setLevel(settings.log_level)
     storage = Storage(settings)
-    inference = Inference(load_classifier(settings), settings)
+    cache = (
+        ModerationCache(storage.redis, settings.model_version, settings.cache_secret.get_secret_value(),
+                        settings.cache_ttl)
+        if storage.redis is not None and settings.model_version and settings.cache_secret
+        else None
+    )
+    inference = Inference(load_classifier(settings), settings, cache)
+    queue = JobQueue(storage.engine, settings)
+    stop = asyncio.Event()
+    worker = asyncio.create_task(run_worker(queue, inference, stop)) if settings.job_worker else None
+    app.state.queue = queue
     app.state.storage = storage
     app.state.inference = inference
     log_event(logger, logging.INFO, "service_started")
     try:
         yield
     finally:
+        stop.set()
+        if worker is not None:
+            await worker
         inference.close()
         storage.close()
 
@@ -78,7 +96,7 @@ def health() -> dict[str, str]:
 def readiness(request: Request) -> JSONResponse:
     storage = getattr(request.app.state, "storage", None)
     checks = storage.checks() if storage else {"database": "unavailable", "redis": "unknown"}
-    ready = "unavailable" not in checks.values()
+    ready = checks["database"] == "ok"
     return JSONResponse(
         {"status": "ready" if ready else "unavailable", "checks": checks},
         status_code=200 if ready else 503,
@@ -134,3 +152,60 @@ async def moderate(body: ModerationRequest, inference: InferenceDependency) -> M
 @app.post("/v1/moderate/batch", response_model=list[ModerationResponse])
 async def batch(body: BatchRequest, inference: InferenceDependency) -> list[ModerationResult]:
     return [await moderate(item, inference) for item in body.items]
+
+
+JobId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+
+
+class JobSubmission(BaseModel):
+    id: str
+
+
+class JobStatus(JobSubmission):
+    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
+    attempts: int
+    result: ModerationResponse | None
+
+
+def get_queue(request: Request) -> JobQueue:
+    queue = getattr(request.app.state, "queue", None)
+    if queue is None:
+        raise HTTPException(503, "Job queue unavailable")
+    return queue
+
+
+QueueDependency = Annotated[JobQueue, Depends(get_queue)]
+
+
+@app.exception_handler(SQLAlchemyError)
+async def storage_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    return JSONResponse({"detail": "Storage unavailable"}, status_code=503)
+
+
+@app.exception_handler(QueueFull)
+async def queue_full(request: Request, exc: QueueFull) -> JSONResponse:
+    return JSONResponse({"detail": "Job queue full"}, status_code=429, headers={"Retry-After": "1"})
+
+
+@app.post("/v1/jobs", response_model=JobSubmission, status_code=202)
+def submit_job(body: ModerationRequest, queue: QueueDependency) -> JobSubmission:
+    return JobSubmission(id=queue.submit(body.text))
+
+
+@app.get("/v1/jobs/{ident}", response_model=JobStatus)
+def job_status(ident: JobId, queue: QueueDependency) -> JobStatus:
+    result = queue.status(ident)
+    if result is None:
+        raise HTTPException(404, "Job not found")
+    return JobStatus.model_validate(result)
+
+
+@app.post("/v1/jobs/{ident}/{action}", status_code=204, response_class=Response)
+def change_job(ident: JobId, action: Literal["cancel", "retry"], queue: QueueDependency) -> Response:
+    try:
+        found = queue.change(ident, action)
+    except JobConflict:
+        raise HTTPException(409, "Job state does not allow this operation") from None
+    if not found:
+        raise HTTPException(404, "Job not found")
+    return Response(status_code=204)

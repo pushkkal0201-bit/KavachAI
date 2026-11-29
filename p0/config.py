@@ -12,6 +12,13 @@ class Settings(BaseSettings):
 
     database_url: SecretStr = SecretStr("sqlite:///./kavach.db")
     redis_url: SecretStr | None = None
+    cache_secret: SecretStr | None = None
+    cache_ttl: int = Field(default=300, ge=1, le=3600)
+    model_version: str | None = None
+    job_capacity: int = Field(default=100, ge=1, le=10000)
+    job_attempts: int = Field(default=3, ge=1, le=10)
+    job_retention: int = Field(default=3600, ge=60, le=86400)
+    job_worker: bool = True
     model_path: str | None = None
     policy_path: str | None = None
     model_device: Literal["cpu", "cuda"] = "cpu"

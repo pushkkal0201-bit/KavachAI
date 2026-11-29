@@ -2,7 +2,9 @@
 import re
 
 from collections.abc import Callable
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal
+
+from typing_extensions import TypedDict
 
 from intelligence import evaluate, probability, validate_policy
 
@@ -33,12 +35,12 @@ def normalize_scores(output: Any, mapping: dict[str, str]) -> dict[str, float]:
         if not isinstance(item, dict):
             raise ValueError("Invalid score entry")
         label, score = item.get("label"), item.get("score")
-        if not isinstance(label, str) or not label or not probability(score):
+        if not isinstance(label, str) or not label or score is None or not probability(score):
             raise ValueError("Invalid or duplicate score")
         category = mapping.get(label, label)
         if category in scores:
             raise ValueError("Duplicate score category")
-        scores[category] = score
+        scores[category] = float(score)
     return scores
 
 
@@ -66,13 +68,15 @@ class TextClassifier:
                 result["reason"] = "Policy calibration required"
                 return result
             decision, matched = evaluate(scores, self.policy)
-            result.update(decision=decision, matched_labels=matched,
-                          reason="Configured policy evaluated")
+            result["decision"] = decision
+            result["matched_labels"] = matched
+            result["reason"] = "Configured policy evaluated"
             if not set(self.policy["labels"]).issubset(scores):
                 result["reason"] = "Required model labels missing"
             if decision == "ALLOW" and result["signals"]:
-                result.update(decision="REVIEW", reason="Possible personal information")
+                result["decision"] = "REVIEW"
+                result["reason"] = "Possible personal information"
             return result
         except Exception:
-            result.update(decision="REVIEW", scores={}, reason="Inference or policy unavailable")
+            return self.review(text, "Inference or policy unavailable")
             return result

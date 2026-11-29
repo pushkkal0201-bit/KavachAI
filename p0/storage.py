@@ -1,12 +1,14 @@
 from redis import Redis
-from sqlalchemy import Column, DateTime, MetaData, String, Table, create_engine, text
+from redis.backoff import NoBackoff
+from redis.retry import Retry
+from sqlalchemy import JSON, Column, DateTime, Float, Index, Integer, MetaData, String, Table, Text, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from redis.exceptions import RedisError
 
 from config import Settings
 
 metadata = MetaData()
-Table(
+service_metadata = Table(
     "service_metadata", metadata,
     Column("key", String(100), primary_key=True),
     Column("value", String(512), nullable=False),
@@ -18,9 +20,9 @@ class Storage:
     def __init__(self, settings: Settings) -> None:
         url = settings.database_url.get_secret_value()
         timeout = {"timeout": 2} if url.startswith("sqlite:") else {"connect_timeout": 2}
-        self.engine = create_engine(url, pool_pre_ping=True, connect_args=timeout)
+        self.engine = create_engine(url, pool_pre_ping=True, connect_args=timeout, hide_parameters=True)
         self.redis = (
-            Redis.from_url(settings.redis_url.get_secret_value(), socket_connect_timeout=2, socket_timeout=2)
+            Redis.from_url(settings.redis_url.get_secret_value(), socket_connect_timeout=0.25, socket_timeout=0.25, retry=Retry(NoBackoff(), 0))
             if settings.redis_url else None
         )
 
@@ -28,7 +30,7 @@ class Storage:
         checks = {"database": "ok", "redis": "disabled"}
         try:
             with self.engine.connect() as connection:
-                connection.execute(text("SELECT 1 FROM service_metadata WHERE 1=0"))
+                connection.execute(text("SELECT 1 FROM moderation_jobs WHERE 1=0"))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
         if self.redis is not None:
@@ -42,3 +44,19 @@ class Storage:
         self.engine.dispose()
         if self.redis is not None:
             self.redis.close()
+
+
+jobs = Table(
+    "moderation_jobs", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("status", String(16), nullable=False),
+    Column("payload", Text),
+    Column("result", JSON),
+    Column("attempts", Integer, nullable=False),
+    Column("available_at", Float, nullable=False),
+    Column("expires_at", Float, nullable=False),
+    Column("lease_token", String(32)),
+    Column("lease_until", Float),
+    Index("ix_jobs_available", "status", "available_at"),
+    Index("ix_jobs_expiry", "expires_at"),
+)
