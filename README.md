@@ -380,3 +380,6 @@ A root project license has not yet been selected. Public repository access shoul
 Local-first AI safety, built around evidence rather than blind trust.
 
 </div>
+
+[Deployment Guardian](docs/deployment-guardian.md) documents the native
+advisory canary API, health gates and transactional rollback.

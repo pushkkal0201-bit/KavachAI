@@ -35,6 +35,7 @@ from decision_signing import load_decision_signer
 from drift_monitoring import router as drift_router
 from evaluation_api import router as evaluation_router
 from decision_graph import router as decision_graph_router
+from deployment_guardian import router as deployment_router
 from model_lifecycle import router as model_lifecycle_router
 from shadow import prepare_shadow
 from shadow import router as shadow_router
@@ -279,6 +280,7 @@ app.include_router(privacy_engine_router)
 app.include_router(artifacts_router)
 app.include_router(model_lifecycle_router)
 app.include_router(shadow_router)
+app.include_router(deployment_router)
 app.mount("/metrics", make_asgi_app())
 app.mount("/dashboard", StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True), name="dashboard")
 

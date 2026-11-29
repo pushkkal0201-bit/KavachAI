@@ -16,6 +16,7 @@ from advanced import load_onnx_classifier
 from artifacts import AuditKey, verify_file
 from config import Settings
 from core import TextClassifier
+from deployment_guardian import AUTO_PAUSES, Deployment, record_observation, sampling_config
 from inference import Inference, InferenceUnavailable
 from model_lifecycle import actor, load_version, lock
 from reviews import Database
@@ -49,31 +50,42 @@ class ShadowRunner:
         self.primary = primary
         self.secret = secret
         self.sample_percent = settings.shadow_sample_percent
+        self.audit_key = settings.audit_key.get_secret_value().encode() if settings.audit_key else None
         self.gap = settings.shadow_disagreement_gap
         self.task: asyncio.Task[None] | None = None
 
     def observe(self, text: str, primary_scores: dict[str, float]) -> None:
         if not primary_scores:
             return
-        sample = hmac.digest(self.secret, text.encode("utf-8", errors="surrogatepass"), "sha256")
-        if int.from_bytes(sample[:8], "big") >= (2 ** 64 * self.sample_percent // 100):
-            return
         if self.inference.active or (self.task is not None and not self.task.done()):
             OUTCOMES.labels("busy").inc()
             return
         self.task = asyncio.create_task(self.measure(text, primary_scores.copy()))
 
-    def eligibility(self) -> dict[str, str] | None:
+    def eligibility(self) -> tuple[dict[str, str], Deployment | None, int] | None:
         with self.engine.connect() as conn:
+            managed, deployment = sampling_config(conn, self.primary, self.candidate, self.audit_key)
+            if managed and deployment is None:
+                return None
             version = load_version(conn, self.candidate)
-        return version.card.labels if version.status == "advisory_approved" else None
+            if version.status != "advisory_approved":
+                return None
+        percent = self.sample_percent
+        if deployment is not None:
+            percent = (deployment.config.shadow_percent if deployment.stage is None
+                       else deployment.config.stages[deployment.stage])
+        return version.card.labels, deployment, percent
 
     async def measure(self, text: str, primary_scores: dict[str, float]) -> None:
         started = perf_counter()
         try:
-            labels = await asyncio.to_thread(self.eligibility)
-            if labels is None:
+            selected = await asyncio.to_thread(self.eligibility)
+            if selected is None:
                 OUTCOMES.labels("ineligible").inc()
+                return
+            labels, deployment, percent = selected
+            sample = hmac.digest(self.secret, text.encode("utf-8", errors="surrogatepass"), "sha256")
+            if int.from_bytes(sample[:8], "big") >= (2 ** 64 * percent // 100):
                 return
             outcome: Outcome = "failed"
             disagreed = False
@@ -86,12 +98,12 @@ class ShadowRunner:
                     disagreed = any(abs(primary_scores[name] - scores[name]) >= self.gap for name in shared)
             except InferenceUnavailable:
                 pass
-            await asyncio.to_thread(self.save, outcome, disagreed, perf_counter() - started)
+            await asyncio.to_thread(self.save, outcome, disagreed, perf_counter() - started, deployment)
             OUTCOMES.labels(outcome).inc()
         except Exception:
             OUTCOMES.labels("unavailable").inc()
 
-    def save(self, outcome: Outcome, disagreed: bool, elapsed: float) -> None:
+    def save(self, outcome: Outcome, disagreed: bool, elapsed: float, deployment: Deployment | None = None) -> None:
         hour = int(time()) // 3600
         identity = {"candidate": self.candidate, "primary": self.primary, "hour": hour}
         row = (
@@ -100,8 +112,11 @@ class ShadowRunner:
             & (shadow_metrics.c.hour == hour)
         )
         counter = shadow_metrics.c[outcome]
+        auto_paused = False
         with self.engine.begin() as conn:
             lock(conn)
+            if deployment is not None and self.audit_key is not None:
+                auto_paused = record_observation(conn, deployment, outcome, disagreed, elapsed, self.audit_key)
             removed_before = hour - RETENTION_HOURS + 1
             conn.execute(delete(shadow_metrics).where(shadow_metrics.c.hour < removed_before))
             modified = conn.execute(update(shadow_metrics).where(row).values({
@@ -114,6 +129,9 @@ class ShadowRunner:
                     **identity, scored=int(outcome == "scored"), failed=int(outcome == "failed"),
                     inconclusive=int(outcome == "inconclusive"), disagreed=int(disagreed), elapsed_seconds=elapsed,
                 ))
+
+        if auto_paused:
+            AUTO_PAUSES.inc()
 
     async def close(self) -> None:
         try:

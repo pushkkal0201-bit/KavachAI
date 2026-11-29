@@ -250,3 +250,25 @@ shadow_metrics = Table(
     Column("elapsed_seconds", Float, nullable=False),
     Index("ix_shadow_metrics_hour", "hour"),
 )
+
+
+deployments = Table(
+    "deployments", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("tenant", String(64), nullable=False),
+    Column("champion", String(64), ForeignKey("model_versions.sha256"), nullable=False),
+    Column("candidate", String(64), ForeignKey("model_versions.sha256"), nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("snapshot", JSON, nullable=False),
+    Column("metrics", JSON, nullable=False),
+    UniqueConstraint("champion", "candidate", name="uq_deployment_runtime_pair"),
+)
+
+deployment_events = Table(
+    "deployment_events", metadata,
+    Column("deployment_id", String(32), ForeignKey("deployments.id"), primary_key=True),
+    Column("revision", Integer, primary_key=True),
+    Column("operation_id", String(32), nullable=False),
+    Column("event", JSON, nullable=False),
+    Column("signature", String(64), nullable=False),
+)

@@ -350,3 +350,27 @@ validation for the actual deployment.
   Chromium exercised graph expansion and assessment replay. Ruff, mypy
   and dashboard JavaScript syntax checks passed.
   [Graph contract](docs/decision-passports.md#safety-graph)
+
+### Deployment Guardian continuation
+
+- The remote development branch matched the supplied baseline 1e585d3.
+  Preserved the earlier uncommitted worktree and used the clean takeover
+  checkout. The baseline scan retained 56 release blockers and 54 HIGH
+  findings. [Baseline Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46300876711)
+- Implemented the advisory Deployment Guardian API with signed versioned
+  history, signed model evidence references, role-based transitions, optimistic
+  revisions, deterministic canary stages, per-revision health, automatic
+  pause and idempotent transactional rollback. Production serving states
+  remain unreachable. [API and workflow](docs/deployment-guardian.md)
+- Migration 0017 passed upgrade, downgrade and re-upgrade on SQLite and
+  disposable PostgreSQL 17. Fifteen focused tests passed, including real
+  CPU ONNX shadow and canary execution, timeout pause, rollback and restart
+  recovery. Live TypeScript integration passed all six tests. Ruff and mypy
+  passed. [Synthetic CPU observations](docs/evidence/guardian-synthetic-cpu.json)
+- Remaining work includes the Deployment Guardian workspace, reviewer and
+  passport deployment provenance, drift and resource health integrations,
+  shared-process tenant isolation, additional upstream integrations,
+  representative validation and production release clearance.
+- Full local regression passed 131 Python tests with two optional PyTorch
+  skips, including Chromium desktop and mobile coverage. The final
+  availability check passed 18 focused tests.

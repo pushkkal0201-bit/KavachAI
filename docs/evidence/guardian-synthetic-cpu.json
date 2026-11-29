@@ -1,0 +1,20 @@
+{
+  "workload": "two local constant-logit CPU ONNX graphs with benign synthetic text",
+  "python": "3.12.14",
+  "onnxruntime": "1.32.0",
+  "shadow_observations": {
+    "scored": 1,
+    "disagreed": 1,
+    "failed": 0,
+    "inconclusive": 0,
+    "elapsed_seconds": 0.003390195000974927
+  },
+  "canary_observations": {
+    "scored": 1,
+    "disagreed": 1,
+    "failed": 0,
+    "inconclusive": 0,
+    "elapsed_seconds": 0.002167790000385139
+  },
+  "rollback_http_seconds": 0.00786324299951957
+}
