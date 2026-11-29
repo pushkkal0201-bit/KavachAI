@@ -291,3 +291,14 @@ validation for the actual deployment.
 - The combined local run passed 109 cases with two optional PyTorch skips.
   It included real Cleanlab, browser media uploads, signing, Redis and the
   optional evaluation profiles. Ruff, mypy and JavaScript syntax passed.
+- At 70cba61, both native fastText jobs and both Cleanlab jobs passed.
+  All 13 dependency profiles passed the resolver audit. IndicLID release
+  weights still need independent artifact and licensing evidence.
+- U3 now persists bounded versioned references and drift checks for
+  prediction scores and numeric features. Actual Evidently tests verified
+  threshold crossing, provenance rejection and restart persistence.
+  Promtool validated the distribution-shift alert. Automated sampling
+  and calibration/performance checks on verified labels remain pending.
+- Drift migration 0014 upgraded, downgraded and re-upgraded on disposable
+  PostgreSQL 17. The local regression passed 111 tests with two optional
+  PyTorch skips. Static analysis and JavaScript syntax checks passed.

@@ -22,7 +22,9 @@ def validate_window(values):
     return [float(v) for v in values]
 
 
-def prediction_drift(reference, current):
+def prediction_drift(reference, current, *, threshold=THRESHOLD):
+    if type(threshold) not in (int, float) or not math.isfinite(threshold) or not 0 < threshold <= 10:
+        raise ValueError("Invalid drift threshold")
     reference = validate_window(reference)
     current = validate_window(current)
     os.environ["DO_NOT_TRACK"] = "1"
@@ -35,7 +37,7 @@ def prediction_drift(reference, current):
         return Dataset.from_pandas(pd.DataFrame({"score": values}),
                                    data_definition=DataDefinition(numerical_columns=["score"]))
 
-    snapshot = Report([ValueDrift(column="score", method="wasserstein", threshold=THRESHOLD)],
+    snapshot = Report([ValueDrift(column="score", method="wasserstein", threshold=threshold)],
                       include_tests=False).run(dataset(current), dataset(reference))
     entries = snapshot.dict()["metrics"]
     if len(entries) != 1:
@@ -44,8 +46,8 @@ def prediction_drift(reference, current):
     if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
         raise ValueError("Invalid drift metric")
     return {"backend": "evidently", "backend_version": version("evidently"),
-            "method": "wasserstein", "threshold": THRESHOLD,
-            "score": float(value), "status": "drift_detected" if value >= THRESHOLD else "no_detected_drift",
+            "method": "wasserstein", "threshold": threshold,
+            "score": float(value), "status": "drift_detected" if value >= threshold else "no_detected_drift",
             "reference_rows": len(reference), "current_rows": len(current),
             "production_approved": False}
 

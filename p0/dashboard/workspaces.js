@@ -31,7 +31,7 @@ function navigate() {
     else link.removeAttribute("aria-current");
   }
   if (selected === "decisions") refreshDecisions();
-  if (selected === "monitoring") loadMetrics();
+  if (selected === "monitoring") refreshMonitoring();
 }
 addEventListener("hashchange", navigate);
 
@@ -400,7 +400,31 @@ async function loadMetrics() {
     element("monitoring-status").textContent = error.message;
   }
 }
-element("metric-refresh").addEventListener("click", loadMetrics);
+async function loadDriftHistory() {
+  const rows = element("drift-rows");
+  const history = element("drift-history");
+  const status = element("drift-status");
+  rows.replaceChildren();
+  history.hidden = true;
+  status.textContent = "Loading distribution checks…";
+  try {
+    const reports = await request("/v1/drift/reports");
+    for (const report of reports) {
+      const row = rows.insertRow();
+      addText(row, report.model_revision);
+      addText(row, report.distribution_shift_detected ? "Shift observed" : "No shift observed");
+      addText(row, new Date(report.created_at * 1000).toLocaleString());
+    }
+    history.hidden = !reports.length;
+    status.textContent = reports.length ? "" : "No distribution checks recorded.";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+function refreshMonitoring() {
+  return Promise.all([loadMetrics(), loadDriftHistory()]);
+}
+element("metric-refresh").addEventListener("click", refreshMonitoring);
 element("connection").addEventListener("submit", () => {
   if (location.hash === "#decisions") refreshDecisions();
 });

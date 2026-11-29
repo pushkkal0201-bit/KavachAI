@@ -64,3 +64,10 @@ checks the actual installed runtime in CI. To keep caches on the development
 drive, run the installer with your virtual-environment Python and
 `-CacheDirectory D:\DevCache`. Native verification is tracked separately
 from verification of the IndicLID release weights.
+
+Both native runtime jobs passed at 70cba61. The Windows check built official
+fastText 0.9.3 using the MSVC compatibility installer, then loaded a
+digest-checked fixture and exercised real Hindi/English batch prediction.
+This establishes the runtime path on Windows, while upstream pretrained
+quality remains unverified.
+[Linux and Windows runtime CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46297762241)

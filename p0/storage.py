@@ -39,6 +39,8 @@ class Storage:
         try:
             with self.engine.connect() as connection:
                 connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(drift_references.c.id).limit(0))
+                connection.execute(select(drift_reports.c.id).limit(0))
                 connection.execute(select(policy_approvals.c.policy_id).limit(0))
                 connection.execute(select(decision_idempotency.c.key).limit(0))
                 connection.execute(select(webhook_deliveries.c.id).limit(0))
@@ -190,4 +192,21 @@ policy_approvals = Table(
     Column("status", String(16), nullable=False),
     Column("resolved_at", Float, nullable=False),
     Column("resolved_by", String(64), nullable=False),
+)
+
+
+drift_references = Table(
+    "drift_references", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("created_at", Float, nullable=False),
+    Column("window", JSON, nullable=False),
+)
+
+drift_reports = Table(
+    "drift_reports", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("reference_id", String(32), nullable=False),
+    Column("created_at", Float, nullable=False),
+    Column("report", JSON, nullable=False),
+    Index("ix_drift_reports_reference", "reference_id", "created_at"),
 )

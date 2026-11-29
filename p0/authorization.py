@@ -99,7 +99,7 @@ def permitted(role: Role, method: str, path: str) -> bool:
         return True
     if role == "auditor":
         return method == "GET" and resource in {
-            "decisions", "models", "reviews", "guardrails", "evaluations", "operations", "policies",
+            "decisions", "models", "reviews", "guardrails", "evaluations", "drift", "operations", "policies",
         }
     if role == "reviewer":
         if method == "GET":
@@ -113,7 +113,7 @@ def permitted(role: Role, method: str, path: str) -> bool:
             resource == "policies" and (method in {"GET", "PUT"} or (method == "POST" and len(parts) == 2))
         ) or (path == "/v1/risk/assess" and method == "POST")
     if role == "ml_engineer":
-        return resource in {"models", "evaluations", "operations"} and method in {"GET", "POST", "PUT"}
+        return resource in {"models", "evaluations", "drift", "operations"} and method in {"GET", "POST", "PUT"}
     return resource in {
         "moderate", "classify", "jobs", "media", "privacy", "guardrails", "decisions",
     } and method in {"GET", "POST", "DELETE"} and not (

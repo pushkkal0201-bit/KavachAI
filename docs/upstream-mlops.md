@@ -74,3 +74,27 @@ Downloaded Evidently CI benchmarks at 7090d95 measured 39.561 ms on Linux
 and 33.354 ms on Windows with Evidently 0.7.23, pandas 2.3.3 and NumPy 2.4.6.
 Both ran the same 5,000-score synthetic comparison on CPU with five measured
 repetitions. [Cross-platform results](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46297061161)
+
+## Persistent numeric monitoring
+
+Install the optional drift profile, migrate the database and opt in with
+`KAVACH_DRIFT_MONITORING=true`. Register immutable numeric reference
+windows with `POST /v1/drift/references` and submit current windows to
+`POST /v1/drift/references/{id}/compare`. Each window has a model revision,
+sampling-protocol identifier, 100–5,000 prediction scores and up to four
+optional normalized numeric features. Keep the reference and current samples
+comparable. The API checks provenance identifiers and feature names. A
+reference can choose its own fixed Evidently Wasserstein threshold.
+
+The database stores the reference arrays and at most 500 result records
+per reference. Lists and reports expose aggregate data without raw values.
+Recent results appear in System monitoring and increment a Prometheus
+counter. The Prometheus alert fires after an observed window crosses its
+threshold. Keep the reference database private and use numeric inputs that
+contain no record identifiers. In role mode, ML engineers and administrators
+can create checks, while auditors can read the reports.
+
+This workflow accepts explicitly submitted windows. Automated sampling,
+verified label joins, calibration degradation alerts and model rollback
+remain pending. A distribution shift measures a change in the observed
+scores or features. Model accuracy requires labeled data.

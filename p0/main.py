@@ -32,6 +32,7 @@ from config import Settings, log_event
 from core import ModerationResult, TextClassifier
 from decision_delivery import run_delivery_worker
 from decision_signing import load_decision_signer
+from drift_monitoring import router as drift_router
 from evaluation_api import router as evaluation_router
 from guardrail_pipeline import EnterprisePolicy
 from guardrail_pipeline import router as guardrail_pipeline_router
@@ -259,6 +260,7 @@ app.include_router(video_router)
 app.include_router(unified_router)
 app.include_router(guardrail_pipeline_router)
 app.include_router(evaluation_router)
+app.include_router(drift_router)
 app.include_router(operations_router)
 REGISTRY.register(OperationCollector(app.state))
 app.include_router(policy_router)

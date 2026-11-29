@@ -4,6 +4,8 @@ on:
     paths:
       - 'p0/mlflow_export.py'
       - 'p0/drift_audit.py'
+      - 'p0/drift_monitoring.py'
+      - 'p0/test_drift_monitoring.py'
       - 'p0/test_upstream_mlops.py'
       - 'p0/benchmark_upstream_mlops.py'
       - 'p0/requirements-mlflow.txt'
@@ -13,6 +15,8 @@ on:
     paths:
       - 'p0/mlflow_export.py'
       - 'p0/drift_audit.py'
+      - 'p0/drift_monitoring.py'
+      - 'p0/test_drift_monitoring.py'
       - 'p0/test_upstream_mlops.py'
       - 'p0/benchmark_upstream_mlops.py'
       - 'p0/requirements-mlflow.txt'
@@ -46,7 +50,7 @@ jobs:
         if: matrix.profile == 'mlflow'
       - run: python -c "import evidently"
         if: matrix.profile == 'drift'
-      - run: python -m pytest -q test_upstream_mlops.py
+      - run: python -m pytest -q test_upstream_mlops.py test_drift_monitoring.py
       - run: python benchmark_upstream_mlops.py ${{ matrix.profile }} > upstream-benchmark.json
       - uses: actions/upload-artifact@v4
         with:

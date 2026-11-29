@@ -25,3 +25,9 @@ groups:
           severity: warning
         annotations:
           summary: Prometheus cannot scrape the KavachAI API
+      - alert: KavachObservedDistributionShift
+        expr: sum(increase(kavach_drift_reports_total{status="shift"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A recorded numeric window crossed its configured drift threshold

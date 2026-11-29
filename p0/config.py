@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     image_model_path: str | None = None
     image_model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    drift_monitoring: bool = False
     policy_approval_required: bool = False
     policy_path: str | None = None
     model_device: Literal["cpu", "cuda"] = "cpu"

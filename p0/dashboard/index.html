@@ -294,6 +294,11 @@
           <button id="metric-refresh" class="secondary" type="button">Read metrics</button>
           <p id="monitoring-status" role="status"></p>
           <dl id="metric-values" class="stats"></dl>
+          <h2>Recent distribution checks</h2>
+          <p id="drift-status" role="status"></p>
+          <div id="drift-history" class="table-wrap" hidden>
+            <table><thead><tr><th scope="col">Model revision</th><th scope="col">Window result</th><th scope="col">Recorded</th></tr></thead><tbody id="drift-rows"></tbody></table>
+          </div>
 
         </section>
       </article>
