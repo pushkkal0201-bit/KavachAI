@@ -25,3 +25,19 @@ def test_context_route_does_not_fall_back_to_wrong_language():
         response = client.post("/v1/moderate/context", json={"text": "Ejemplo español"})
         assert response.json()["language"] == "es"
         assert response.json()["scores"] == {}
+
+
+def test_configured_languages_load_separate_advisory_models(tmp_path, monkeypatch):
+    import main
+    from config import Settings
+
+    path = tmp_path / "routes.json"
+    path.write_text('{"es": "model-es", "fr": "model-fr"}', encoding="utf-8")
+    monkeypatch.setattr(main, "load_local_classifier", lambda name, device: lambda _: [
+        {"label": name, "score": 0.25},
+    ])
+    primary = TextClassifier(lambda _: [{"label": "primary", "score": 0.2}])
+    routes = main.language_routes(Settings(language_models_path=str(path)), primary)
+    assert set(routes) == {"en", "es", "fr"}
+    assert routes["es"].classify("Una frase de ejemplo")["scores"] == {"model-es": 0.25}
+    assert routes["fr"].classify("Une phrase de test")["scores"] == {"model-fr": 0.25}

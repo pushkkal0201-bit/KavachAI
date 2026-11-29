@@ -22,7 +22,7 @@ class ModerationCache:
 
     def key(self, content: str, classifier: TextClassifier) -> str:
         material = json.dumps(
-            [self.artifact_version, classifier.policy, content],
+            [self.artifact_version, classifier.policy, classifier.advisory, content],
             sort_keys=True, separators=(",", ":"), ensure_ascii=False,
         )
         return "kavach:moderation:v1:" + hmac.digest(

@@ -80,3 +80,37 @@ def test_recovery_and_concurrent_admission(tmp_path, monkeypatch):
         assert queue.status(ident)["status"] == "cancelled"
     finally:
         storage.close()
+
+
+def test_graceful_shutdown_finishes_an_active_job(tmp_path, monkeypatch):
+    import threading
+
+    import main
+
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'shutdown.db'}")
+    command.upgrade(Config("alembic.ini"), "head")
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_classifier(_):
+        started.set()
+        release.wait(3)
+        return [{"label": "risk", "score": 0.25}]
+
+    monkeypatch.setattr(main, "load_classifier", lambda _: TextClassifier(slow_classifier))
+    timer = threading.Timer(3, release.set)
+    timer.start()
+    try:
+        with TestClient(app) as client:
+            ident = client.post("/v1/jobs", json={"text": "Benign shutdown fixture"}).json()["id"]
+            assert started.wait(2)
+            assert client.get(f"/v1/jobs/{ident}").json()["status"] == "running"
+            release.set()
+        storage = Storage(Settings())
+        try:
+            status = JobQueue(storage.engine, Settings()).status(ident)
+            assert status is not None and status["status"] == "succeeded"
+        finally:
+            storage.close()
+    finally:
+        timer.cancel()

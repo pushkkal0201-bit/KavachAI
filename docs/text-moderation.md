@@ -13,7 +13,7 @@ Policy schema (illustrative values only; do not deploy without calibration):
 }
 ```
 
-Use the exact model output label names; only list risk labels, not benign labels. A score at or above block routes to BLOCK; at or above review routes to REVIEW. All configured risk labels must be present before ALLOW. Choose thresholds with representative held-out data, check false positives/negatives and document the model revision. Treat unspecified risks as out of scope.
+Use the exact model output label names; only list risk labels, not benign labels. The policy evaluator treats scores at or above block as BLOCK candidates and scores at or above review as REVIEW candidates. All configured risk labels must be present for an ALLOW candidate. The local service keeps these candidates in REVIEW pending an enforcement approval workflow. Choose thresholds with representative held-out data, check false positives/negatives and document the model revision. Treat unspecified risks as out of scope.
 
 The operator must supply model and policy separately. Local model loading failures and malformed results fail to REVIEW. No raw request text is intentionally echoed in successful moderation responses or application metrics. Validation errors and infrastructure logs require separate review before processing sensitive data.
 
@@ -55,7 +55,9 @@ latency and deployment thresholds require separate evaluation.
 Install `p0/requirements-language.txt` for local language detection.
 `POST /v1/moderate/context` accepts a target `text` and up to four preceding
 `context` strings. `KAVACH_MODEL_LANGUAGE` identifies the configured route
-(default `en`). Unknown and unconfigured languages receive REVIEW, and
+(default `en`). Optionally set `KAVACH_LANGUAGE_MODELS_PATH` to a JSON object
+with up to four ISO 639-1 codes mapped to separate local Transformers model
+directories. These are additional advisory routes. Unknown and unconfigured languages receive REVIEW, and
 adjacent messages currently contribute contact-information signals only.
 This interface uses the same bounded executor as ordinary moderation.
 
@@ -92,3 +94,9 @@ records in arrival order. `GET /v1/reviews/{id}` retrieves a record.
 `POST /v1/reviews/{id}/resolve` records `approved` or `rejected`.
 The existing shared API key protects the routes. Reviewer identity, tenant
 isolation and retention controls are pending.
+
+
+The harassment candidate [KoalaAI/Text-Moderation](https://huggingface.co/KoalaAI/Text-Moderation/tree/838ade0edb66dcffc5532d08ff6ed5c899abfb5c)
+publishes safetensors and ONNX variants and uses an OpenRAIL license.
+It is a candidate for license-condition and label-mapping review. This project
+has no validated results for its harassment signals and does not ship it.

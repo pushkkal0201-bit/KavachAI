@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>KavachAI Operations</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a href="./" class="brand">KavachAI</a>
+      <nav aria-label="Operations">
+        <a href="#service">Service</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#jobs">Jobs</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="title">
+      <h1>Operations</h1>
+      <form id="connection">
+        <label for="key">API key <span>(if configured)</span></label>
+        <div class="controls">
+          <input id="key" type="password" autocomplete="off">
+          <button>Refresh</button>
+        </div>
+      </form>
+    </div>
+    <p id="connection-status" role="status"></p>
+    <section id="service" aria-labelledby="service-title">
+      <h2 id="service-title">Service health</h2>
+      <dl id="health" class="stats">
+        <div><dt>Database</dt><dd id="database">Checking</dd></div>
+        <div><dt>Redis</dt><dd id="redis">Checking</dd></div>
+        <div><dt>Model loaded</dt><dd id="model">Checking</dd></div>
+      </dl>
+    </section>
+    <section id="reviews" aria-labelledby="reviews-title">
+      <h2 id="reviews-title">Human review queue</h2>
+      <p id="review-status" role="status">Checking queue</p>
+      <div class="table-wrap" hidden id="review-table">
+        <table>
+          <thead><tr><th scope="col">Content reference</th><th scope="col">Category</th><th scope="col">Received</th><th scope="col">Resolution</th></tr></thead>
+          <tbody id="review-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="jobs" aria-labelledby="jobs-title">
+      <h2 id="jobs-title">Moderation job lookup</h2>
+      <form id="job-form">
+        <label for="job-id">Job ID</label>
+        <div class="controls">
+          <input id="job-id" required pattern="[a-f0-9]{32}" maxlength="32" spellcheck="false" autocapitalize="none">
+          <button>Look up</button>
+        </div>
+      </form>
+      <p id="job-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

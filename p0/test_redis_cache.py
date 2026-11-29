@@ -63,3 +63,27 @@ def test_live_cache_expiry_version_privacy_and_recovery(redis_client):
     while redis_client.exists(key) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not redis_client.exists(key)
+
+
+def test_api_uses_live_opt_in_cache(redis_client, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import main
+
+    calls = []
+
+    def classify(content):
+        calls.append(content)
+        return [{"label": "risk", "score": 0.25}]
+
+    text = "Benign live API fixture " + uuid4().hex
+    monkeypatch.setenv("KAVACH_REDIS_URL", os.environ["KAVACH_TEST_REDIS_URL"])
+    monkeypatch.setenv("KAVACH_CACHE_SECRET", uuid4().hex)
+    monkeypatch.setenv("KAVACH_MODEL_VERSION", "synthetic-api-fixture")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    monkeypatch.setattr(main, "load_classifier", lambda _: TextClassifier(classify))
+    with TestClient(main.app) as api:
+        assert api.post("/v1/moderate", json={"text": text}).json()["scores"] == {"risk": 0.25}
+        assert api.post("/v1/classify", json={"text": text}).json()["scores"] == {"risk": 0.25}
+        assert len(calls) == 1
+        assert 'kavach_cache_events_total{outcome="hit"}' in api.get("/metrics/").text

@@ -3,13 +3,15 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import Counter, Histogram, make_asgi_app
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, TypeAdapter, field_validator
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -45,10 +47,36 @@ def load_classifier(settings: Settings) -> TextClassifier:
             if settings.policy_path:
                 with open(settings.policy_path, encoding="utf-8") as file:
                     policy = json.load(file)
-            return TextClassifier(load_local_classifier(settings.model_path, settings.model_device), policy)
+            return TextClassifier(
+                load_local_classifier(settings.model_path, settings.model_device), policy, advisory=True,
+            )
         except Exception:
             log_event(logger, logging.WARNING, "classifier_configuration_unavailable")
     return TextClassifier()
+
+
+LanguageCode = Annotated[str, Field(pattern=r"^[a-z]{2}$")]
+LanguageModels = Annotated[dict[LanguageCode, str], Field(max_length=4)]
+LANGUAGE_MODELS: TypeAdapter[LanguageModels] = TypeAdapter(LanguageModels)
+
+
+def language_routes(settings: Settings, primary: TextClassifier) -> dict[str, TextClassifier]:
+    routes = {settings.model_language: primary} if primary.pipeline is not None else {}
+    if settings.language_models_path:
+        try:
+            with open(settings.language_models_path, encoding="utf-8") as handle:
+                model_paths = LANGUAGE_MODELS.validate_json(handle.read(32768))
+        except (OSError, ValueError):
+            log_event(logger, logging.WARNING, "language_route_configuration_unavailable")
+            return routes
+        for language, path in model_paths.items():
+            if language not in routes:
+                classifier = load_classifier(settings.model_copy(update={
+                    "model_path": path, "onnx_graph": None, "policy_path": None,
+                }))
+                if classifier.pipeline is not None:
+                    routes[language] = classifier
+    return routes
 
 
 @asynccontextmanager
@@ -68,9 +96,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     worker = asyncio.create_task(run_worker(queue, inference, stop)) if settings.job_worker else None
     try:
         detector = LinguaDetector()
-    except ImportError:
+    except (ImportError, RuntimeError):
         detector = None
-    router = TextRouter(detector, {settings.model_language: inference.classifier})
+    router = TextRouter(detector, language_routes(settings, inference.classifier) if detector else {})
     app.state.router = router
     app.state.queue = queue
     app.state.settings = settings
@@ -83,6 +111,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         stop.set()
         if worker is not None:
             await worker
+        app.state.inference = None
+        app.state.router = None
+        app.state.queue = None
+        app.state.storage = None
+        app.state.settings = None
         inference.close()
         storage.close()
 
@@ -95,6 +128,7 @@ app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(artifacts_router)
 app.mount("/metrics", make_asgi_app())
+app.mount("/dashboard", StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True), name="dashboard")
 
 
 def get_inference(request: Request) -> Inference | None:

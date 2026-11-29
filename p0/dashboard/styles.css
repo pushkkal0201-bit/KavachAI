@@ -1,0 +1,48 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #11171e;
+  color: #f1f6fb;
+  --muted: #afbecc;
+  --line: #344352;
+  --accent: #9ce3d3;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { border-bottom: 1px solid var(--line); background: #151e28; }
+.bar, main { max-width: 74rem; width: calc(100% - 3rem); margin-inline: auto; }
+.bar { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { font-weight: 750; font-size: 1.2rem; color: var(--accent); }
+a { text-decoration: none; color: inherit; }
+nav { display: flex; flex-wrap: wrap; gap: 1.2rem; color: var(--muted); }
+nav a:hover, nav a:focus-visible { color: var(--accent); }
+main { padding-block: 2.6rem 4rem; }
+.title, .controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .7rem; }
+h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.05em; }
+h2 { font-size: 1.2rem; margin: 0 0 1rem; }
+section { margin-top: 1.6rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: .8rem; background: #17212b; }
+label { display: block; margin-bottom: .35rem; font-weight: 600; }
+label span, p { color: var(--muted); }
+p:empty { display: none; }
+input, button { font: inherit; min-height: 2.65rem; border-radius: .4rem; padding: .5rem .75rem; }
+input { min-width: 0; flex: 1; border: 1px solid #627284; background: #101820; color: inherit; }
+button { border: 1px solid transparent; color: #102920; background: var(--accent); font-weight: 700; cursor: pointer; }
+button.secondary { background: transparent; border-color: #627284; color: inherit; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; }
+.stats div { border: 1px solid var(--line); border-radius: .5rem; padding: .85rem; }
+dt { color: var(--muted); }
+dd { margin: .2rem 0 0; font-weight: 700; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+td, th { padding: .65rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); }
+td button + button { margin-left: .35rem; }
+#job-form { max-width: 33rem; }
+@media (max-width: 36rem) {
+  .bar, main { width: calc(100% - 1.5rem); }
+  main { padding-top: 1.5rem; }
+  nav { gap: .65rem; }
+}

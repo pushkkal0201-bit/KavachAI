@@ -19,7 +19,9 @@ service_metadata = Table(
 class Storage:
     def __init__(self, settings: Settings) -> None:
         url = settings.database_url.get_secret_value()
-        timeout = {"timeout": 2} if url.startswith("sqlite:") else {"connect_timeout": 2}
+        timeout = {"timeout": 2} if url.startswith("sqlite:") else {
+            "connect_timeout": 2, "options": "-c statement_timeout=2000 -c lock_timeout=1500",
+        }
         self.engine = create_engine(url, pool_pre_ping=True, connect_args=timeout, hide_parameters=True)
         self.redis = (
             Redis.from_url(settings.redis_url.get_secret_value(), socket_connect_timeout=0.25, socket_timeout=0.25, retry=Retry(NoBackoff(), 0))
@@ -30,7 +32,7 @@ class Storage:
         checks = {"database": "ok", "redis": "disabled"}
         try:
             with self.engine.connect() as connection:
-                connection.execute(text("SELECT 1 FROM moderation_jobs WHERE 1=0"))
+                connection.execute(text("SELECT 1 FROM model_artifact_audit WHERE 1=0"))
         except SQLAlchemyError:
             checks["database"] = "unavailable"
         if self.redis is not None:

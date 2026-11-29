@@ -48,9 +48,12 @@ class ModelAdapter(Protocol):
 
 
 class TextClassifier:
-    def __init__(self, pipeline: ModelAdapter | None = None, policy: dict | None = None):
+    def __init__(
+        self, pipeline: ModelAdapter | None = None, policy: dict | None = None, *, advisory: bool = False,
+    ):
         self.pipeline = pipeline
         self.policy = policy
+        self.advisory = advisory
         if policy is not None:
             validate_policy(policy)
 
@@ -76,7 +79,10 @@ class TextClassifier:
             result["reason"] = "Configured policy evaluated"
             if not set(self.policy["labels"]).issubset(scores):
                 result["reason"] = "Required model labels missing"
-            if decision == "ALLOW" and result["signals"]:
+            if self.advisory and decision != "REVIEW":
+                result["decision"] = "REVIEW"
+                result["reason"] = "Model enforcement approval required"
+            if result["decision"] == "ALLOW" and result["signals"]:
                 result["decision"] = "REVIEW"
                 result["reason"] = "Possible personal information"
             return result

@@ -66,3 +66,22 @@ def test_label_mapping_conflicts_fail_to_review():
         policy,
     )
     assert conflicting.classify("sample")["decision"] == "REVIEW"
+
+
+def test_local_checkpoint_with_candidate_policy_stays_advisory(tmp_path, monkeypatch):
+    import json
+
+    import main
+    from config import Settings
+
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps({
+        "calibrated": True, "labels": {"risk": {"review": 0.4, "block": 0.8}},
+    }), encoding="utf-8")
+    monkeypatch.setattr(main, "load_local_classifier", lambda *_: lambda _: [
+        {"label": "risk", "score": 0.99}
+    ])
+    classifier = main.load_classifier(Settings(model_path=str(tmp_path), policy_path=str(path)))
+    result = classifier.classify("Benign synthetic fixture")
+    assert result["decision"] == "REVIEW"
+    assert result["reason"] == "Model enforcement approval required"

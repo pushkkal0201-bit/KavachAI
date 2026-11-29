@@ -24,7 +24,7 @@ Without a model, responses intentionally route to REVIEW.
 
 Install `p0/requirements-model.txt` in a separate virtual environment. Supply a compatible local Transformers sequence-classification model containing safetensors, tokenizer and configuration. Set `KAVACH_MODEL_PATH` to its directory. No runtime downloads or paid API are required. The adapter defaults to CPU. A matching CUDA-enabled PyTorch build is required for `KAVACH_MODEL_DEVICE=cuda`. Check your model license and labels.
 
-Set `KAVACH_POLICY_PATH` to a JSON file following the schema in [the P1 guide](docs/text-moderation.md). Risk labels and thresholds must be chosen and validated for the exact model and target domain. A configured policy is an operator assertion, not proof of calibration. Missing scores, bad configuration and inference errors route to REVIEW. Without calibrated policy configuration even real inference routes to REVIEW.
+Set `KAVACH_POLICY_PATH` to a JSON file following the schema in [the P1 guide](docs/text-moderation.md). Risk labels and thresholds must be chosen and validated for the exact model and target domain. A configured policy can preview thresholds and matches. Locally configured checkpoints stay in REVIEW until enforcement approval is implemented and model validation is available. Missing scores, bad configuration and inference errors also route to REVIEW.
 
 ## Endpoints
 
@@ -55,3 +55,15 @@ Health checks and metrics are intended for a trusted local network. See the
 [service guide](p0/README.md) for queue retention and Redis configuration. Grafana and Prometheus can be started with the observability overlay
 documented in the service guide. See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 for verification evidence and pending phases.
+
+## Local operations and integration demo
+
+Open `http://localhost:8000/dashboard/` for service checks, the human review
+queue and moderation job lookup. The dashboard calls the same-origin API
+and keeps the optional API key in page memory.
+
+Install the [Python SDK](sdk/README.md) with `python -m pip install ./sdk`.
+Run `kavachai-smoke` against a running local service to exercise readiness,
+text moderation and a durable job. See [the service guide](p0/README.md)
+for optional dependencies and [the development plan](DEVELOPMENT_PLAN.md)
+for model validation and release status.

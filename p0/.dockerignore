@@ -7,3 +7,7 @@
 !migrations/script.py.mako
 test_*.py
 benchmark.py
+!dashboard/
+!dashboard/*.html
+!dashboard/*.css
+!dashboard/*.js

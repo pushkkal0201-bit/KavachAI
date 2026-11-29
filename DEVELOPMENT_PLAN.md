@@ -36,10 +36,10 @@ validation for the actual deployment.
 | P9 MLOps | In development | Integration verified | Pending | Pending | Integrity, approval and lifecycle evidence |
 | P10 Inference | In development | Integration verified | Pending | Pending | Queue, worker and controlled saturation tests |
 | P11 Reliability | In development | Integration verified | Pending | Pending | Live dashboards, alerts and recovery |
-| P12 Dashboard | Pending | Pending | Pending | Pending | Backend-connected pages and browser tests |
+| P12 Dashboard | In development | Blocked | — | Pending | Backend-connected pages and browser tests |
 | P13 Governance | In development | Integration verified | Pending | Pending | Tenant, identity and signed audit verification |
-| P14 Integrations | Pending | Pending | Pending | Pending | SDK contracts, delivery and demo |
-| P15 Release | Pending | Pending | Pending | Pending | Release criteria and deployment evidence |
+| P14 Integrations | In development | Integration verified | — | Pending | SDK contracts, delivery and demo |
+| P15 Release | In development | Integration verified | — | Pending | Release criteria and deployment evidence |
 
 ## Evidence and blockers
 
@@ -49,9 +49,11 @@ validation for the actual deployment.
   tests, concurrent admission tests and live Redis expiration and recovery tests
   passed locally. The current change has no live Kubernetes rollout evidence.
 - P1 retains ordered batches, model token limits, inference deadlines and bounded
-  in-flight work. The prior branch verification ran the pinned English
-  `unitary/toxic-bert` checkpoint on CPU, returned all six expected scores and
-  routed to REVIEW without calibration. It reported no accuracy or throughput.
+  in-flight work. The pinned English `unitary/toxic-bert` checkpoint was
+  rechecked against the recorded SHA-256 and rerun on CPU. It returned all six
+  expected scores and routed to REVIEW. This was a smoke test for runtime and
+  response shape. Locally configured models remain REVIEW under candidate
+  policy files until enforcement approval is available.
 - P1 and P8 now have a CPU context endpoint, persistent human review, optional
   language and ONNX adapters, and versioned offline evaluation. Tests exercised
   the actual local language detector and ONNX runtime with benign fixtures and
@@ -72,6 +74,15 @@ validation for the actual deployment.
   operator-scoped access, and verify signed lifecycle events. A tampered
   signature is rejected. Identity federation, tenants and release promotion
   remain pending.
+- P12 serves an operations dashboard connected to readiness, reviews and
+  job status. HTTP asset checks and JavaScript parsing passed. Browser
+  verification is blocked by the managed Sites relay timing out on port 4173.
+  A working preview relay is required to exercise review actions and job
+  lookup in the browser.
+- P14 and P15 provide a buildable Python wheel, an HTTP client and a synthetic
+  release smoke command. The command passed against the read-only CPU
+  container with migrated SQLite and a running worker. An external release
+  and enterprise integration verification remain pending.
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact
@@ -83,12 +94,13 @@ validation for the actual deployment.
 
 ### Deployment verification
 
-- The Python 3.11 CPU image built successfully. Alembic upgraded SQLite
-  inside a read-only container with a writable temporary database mount.
-- The PostgreSQL and Redis Compose profile started and returned HTTP 200
-  from `/ready` with both dependency checks healthy. The test profile was
-  stopped and its disposable volumes removed.
-- Compose validated the combined base, PostgreSQL and observability
-  configuration. Live Grafana scraping and Kubernetes rollout remain pending.
-- The local suite passed 24 tests on Python 3.12. Ruff's E4, E7, E9 and F
-  checks passed. CI runs Linux and Windows separately.
+- The Python 3.11 image built, migrated SQLite on a writable temporary mount
+  with a read-only root, served the dashboard and passed the SDK smoke test.
+- PostgreSQL 17 upgraded and downgraded the schema on a disposable instance.
+  Live PostgreSQL and Redis readiness, persisted reviews and successful
+  processing of a queued job were verified. Redis expiration, fallback,
+  recovery and API cache hits passed against Redis 7.4.
+- The local service and SDK suites passed 46 tests on Python 3.12, including
+  the real optional ONNX and language dependencies. Ruff, mypy and dashboard
+  JavaScript syntax checks passed. The CI workflow covers Linux and Windows.
+  Grafana browser verification and a live Kubernetes rollout remain open.

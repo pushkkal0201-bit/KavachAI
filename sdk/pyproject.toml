@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kavachai"
+version = "0.1.0"
+description = "Python client for the KavachAI local moderation API"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.28,<1"]
+
+[project.scripts]
+kavachai-smoke = "kavachai.smoke:main"
