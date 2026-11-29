@@ -9,7 +9,7 @@ from typing import TypeVar
 
 from config import Settings
 from core import ModerationResult, TextClassifier
-from text_routing import TextRouter
+from text_routing import ContextAssessment, TextRouter
 
 T = TypeVar("T")
 INFERENCE_LIMITS = Counter("kavach_inference_limits_total", "Inference limits reached", ["reason"])
@@ -36,12 +36,14 @@ class Inference:
             return self.classifier.review(text, str(exc))
 
     async def contextual(
-        self, router: TextRouter, text: str, context: list[str],
-    ) -> tuple[str | None, ModerationResult]:
+        self, router: TextRouter, text: str, context: list[str], *, score_context: bool = False,
+    ) -> ContextAssessment:
         try:
-            return await self.dispatch(lambda: router.classify(text, context))
-        except InferenceUnavailable:
-            return TextRouter(None, {}).classify(text, context)
+            return await self.dispatch(lambda: router.classify(text, context, score_context=score_context))
+        except InferenceUnavailable as exc:
+            assessment = TextRouter(None, {}).classify(text, context)
+            assessment.moderation["reason"] = str(exc)
+            return assessment
 
     async def dispatch(self, run: Callable[[], T]) -> T:
         if self.active >= self.capacity:

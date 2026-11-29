@@ -41,3 +41,33 @@ def test_configured_languages_load_separate_advisory_models(tmp_path, monkeypatc
     assert set(routes) == {"en", "es", "fr"}
     assert routes["es"].classify("Una frase de ejemplo")["scores"] == {"model-es": 0.25}
     assert routes["fr"].classify("Une phrase de test")["scores"] == {"model-fr": 0.25}
+
+
+def test_context_scoring_preserves_order_and_does_not_echo_messages():
+    class Detector:
+        def detect(self, content):
+            return "es" if content == "Ejemplo español" else "en"
+
+    calls = []
+
+    def model(content):
+        calls.append(content)
+        return [{"label": "risk", "score": 0.25}]
+
+    with TestClient(app) as client:
+        app.state.router = TextRouter(Detector(), {"en": TextClassifier(model)})
+        response = client.post("/v1/moderate/context", json={
+            "text": "English target",
+            "context": ["Benign prior message", "Ejemplo español"],
+            "score_context": True,
+        })
+        assert response.status_code == 200
+        result = response.json()
+        assert result["decision"] == "REVIEW"
+        assert result["scores"] == {"risk": 0.25}
+        assert [(item["language"], item["scores"]) for item in result["context_messages"]] == [
+            ("en", {"risk": 0.25}), ("es", {}),
+        ]
+        assert result["context_messages"][1]["reason"] == "No model route for detected language"
+        assert calls == ["English target", "Benign prior message"]
+        assert "Benign prior message" not in response.text

@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, TypeAdapter, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 from artifacts import router as artifacts_router
+from artifacts import verify_file
 from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
@@ -29,7 +30,7 @@ from privacy import router as privacy_router
 from reviews import router as review_router
 from runtime import configure_runtime
 from storage import Storage
-from text_routing import LinguaDetector, TextRouter
+from text_routing import ContextMessage, LinguaDetector, TextRouter
 
 logger = logging.getLogger(__name__)
 decisions = Counter("kavach_moderation_decisions_total", "Moderation decisions", ["decision"])
@@ -39,6 +40,14 @@ latency = Histogram("kavach_moderation_duration_seconds", "Moderation latency")
 def load_classifier(settings: Settings) -> TextClassifier:
     if settings.model_path:
         try:
+            if settings.model_sha256:
+                artifact = (
+                    Path(settings.onnx_graph) if settings.onnx_graph
+                    else Path(settings.model_path) / "model.safetensors"
+                )
+                if not verify_file(artifact, settings.model_sha256):
+                    log_event(logger, logging.WARNING, "classifier_artifact_digest_mismatch")
+                    return TextClassifier()
             if settings.onnx_graph:
                 return TextClassifier(load_onnx_classifier(
                     settings.model_path, settings.onnx_graph, settings.onnx_activation,
@@ -72,7 +81,7 @@ def language_routes(settings: Settings, primary: TextClassifier) -> dict[str, Te
         for language, path in model_paths.items():
             if language not in routes:
                 classifier = load_classifier(settings.model_copy(update={
-                    "model_path": path, "onnx_graph": None, "policy_path": None,
+                    "model_path": path, "model_sha256": None, "onnx_graph": None, "policy_path": None,
                 }))
                 if classifier.pipeline is not None:
                     routes[language] = classifier
@@ -84,10 +93,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
     logger.setLevel(settings.log_level)
     storage = Storage(settings)
+    cache_version = settings.model_version
+    if cache_version and settings.model_sha256:
+        cache_version = f"{cache_version}:sha256:{settings.model_sha256}"
     cache = (
-        ModerationCache(storage.redis, settings.model_version, settings.cache_secret.get_secret_value(),
+        ModerationCache(storage.redis, cache_version, settings.cache_secret.get_secret_value(),
                         settings.cache_ttl)
-        if storage.redis is not None and settings.model_version and settings.cache_secret
+        if storage.redis is not None and cache_version and settings.cache_secret
         else None
     )
     inference = Inference(load_classifier(settings), settings, cache)
@@ -279,10 +291,12 @@ def check_guardrail(body: GuardrailRequest) -> GuardrailAssessment:
 
 class ContextRequest(ModerationRequest):
     context: list[Text] = Field(default_factory=list, max_length=4)
+    score_context: bool = False
 
 
 class ContextResponse(ModerationResponse):
     language: str | None
+    context_messages: list[ContextMessage]
 
 
 @app.post("/v1/moderate/context", response_model=ContextResponse)
@@ -291,8 +305,9 @@ async def moderate_context(
 ) -> ContextResponse:
     router = getattr(request.app.state, "router", None)
     if inference is None or router is None:
-        result = TextRouter(None, {}).classify(body.text, body.context)
+        result = TextRouter(None, {}).classify(body.text, body.context, score_context=body.score_context)
     else:
-        result = await inference.contextual(router, body.text, body.context)
-    language, assessment = result
-    return ContextResponse(language=language, **assessment)
+        result = await inference.contextual(router, body.text, body.context, score_context=body.score_context)
+    return ContextResponse(
+        language=result.language, context_messages=result.context_messages, **result.moderation,
+    )

@@ -57,8 +57,13 @@ Install `p0/requirements-language.txt` for local language detection.
 `context` strings. `KAVACH_MODEL_LANGUAGE` identifies the configured route
 (default `en`). Optionally set `KAVACH_LANGUAGE_MODELS_PATH` to a JSON object
 with up to four ISO 639-1 codes mapped to separate local Transformers model
-directories. These are additional advisory routes. Unknown and unconfigured languages receive REVIEW, and
-adjacent messages currently contribute contact-information signals only.
+directories. These are additional advisory routes. Unknown and unconfigured languages receive REVIEW.
+By default, adjacent messages contribute contact-information signals. Set
+`score_context: true` to request separate language-routed scores and status
+for each prior message in input order. The target keeps its own scores. This
+runs up to five independent classifications within the request's existing
+inference deadline and keeps the overall assessment advisory. Joint
+conversation-model inference remains open.
 This interface uses the same bounded executor as ordinary moderation.
 
 For ONNX, install `p0/requirements-onnx.txt` and point `KAVACH_ONNX_GRAPH` and
@@ -127,3 +132,15 @@ scores, a digest mismatch or a tolerance failure. The measured maximum
 difference was about 1.28e-9. The evidence covers numerical parity on the
 included inputs. Representative accuracy, Hindi support and deployment
 approval remain open. [Measured JSON report](evidence/toxic-bert-cpu-parity.json)
+
+### Pin a primary model at startup
+
+Set `KAVACH_MODEL_SHA256` to the trusted lowercase SHA-256 of the configured
+primary `model.safetensors` file or the file named by `KAVACH_ONNX_GRAPH`.
+With this setting, an unreadable or mismatched file leaves the primary model
+unavailable and moderation falls back to REVIEW. The digest also scopes the
+Redis cache namespace when a model version and cache are configured.
+Transformers digest pinning currently supports a single weights file. Pinning
+covers the selected file only. Store tokenizer and configuration files, any
+external ONNX data, and supplementary language routes in trusted read-only
+directories. Existing configurations can omit the digest.

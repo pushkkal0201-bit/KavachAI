@@ -62,6 +62,12 @@ validation for the actual deployment.
   five benign fixtures. The largest absolute difference across all six labels
   was 1.28e-9 against a 1e-5 tolerance. Representative calibration remains open.
   [Measured parity report](docs/evidence/toxic-bert-cpu-parity.json)
+- P1 verifies an optional primary weights or ONNX graph digest before loading
+  and scopes Redis entries by that digest. Both real CPU adapters passed the
+  API smoke test with digest pinning. The context API can score each prior
+  message on its own detected route, and a real English checkpoint returned all
+  six labels for both the target and a prior message. Joint conversation
+  inference and representative multilingual validation remain open.
 - P2 provides a stage-aware local guardrail provider and a verified HTTP endpoint.
   Heuristic signals and provider failure route to REVIEW. Validation and
   broader guardrail coverage are pending.
@@ -106,3 +112,8 @@ validation for the actual deployment.
   the real optional ONNX and language dependencies. Ruff, mypy and dashboard
   JavaScript syntax checks passed. The CI workflow covers Linux and Windows.
   Grafana browser verification and a live Kubernetes rollout remain open.
+- The latest local regression run passed 50 tests on Python 3.12, including
+  live Redis 7.4, headless Chromium, the SDK and optional language and ONNX
+  runtime tests. PostgreSQL 17 Alpine passed upgrade, downgrade and re-upgrade
+  on a disposable instance. Live readiness, review persistence and completed
+  job persistence passed across application restarts.

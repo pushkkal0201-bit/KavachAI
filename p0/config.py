@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     onnx_graph: str | None = None
     onnx_activation: Literal["sigmoid", "softmax"] = "sigmoid"
     model_path: str | None = None
+    model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     policy_path: str | None = None
     model_device: Literal["cpu", "cuda"] = "cpu"
     inference_timeout: float = Field(default=5, gt=0, le=120)
@@ -42,6 +43,8 @@ class Settings(BaseSettings):
             raise ValueError("Expected sqlite or postgresql+psycopg database URL")
         if self.redis_url and not self.redis_url.get_secret_value().startswith(("redis://", "rediss://")):
             raise ValueError("Expected redis or rediss URL")
+        if self.model_sha256 and not self.model_path:
+            raise ValueError("Model digest requires a configured model path")
         return self
 
 

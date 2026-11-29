@@ -85,3 +85,33 @@ def test_local_checkpoint_with_candidate_policy_stays_advisory(tmp_path, monkeyp
     result = classifier.classify("Benign synthetic fixture")
     assert result["decision"] == "REVIEW"
     assert result["reason"] == "Model enforcement approval required"
+
+
+def test_configured_checkpoint_digest_gates_api_inference(tmp_path, monkeypatch):
+    import hashlib
+
+    import main
+
+    artifact = tmp_path / "model.safetensors"
+    artifact.write_bytes(b"synthetic checkpoint fixture")
+    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    monkeypatch.setenv("KAVACH_MODEL_PATH", str(tmp_path))
+    monkeypatch.setenv("KAVACH_MODEL_SHA256", digest)
+    loaded = []
+
+    def load(path, device):
+        loaded.append(path)
+        return lambda _: [{"label": "risk", "score": 0.25}]
+
+    monkeypatch.setattr(main, "load_local_classifier", load)
+    with TestClient(main.app) as client:
+        assert client.get("/v1/status").json()["model_loaded"]
+        assert client.post("/v1/moderate", json={"text": "Hello"}).json()["scores"] == {"risk": 0.25}
+
+    artifact.write_bytes(b"changed fixture")
+    with TestClient(main.app) as client:
+        assert not client.get("/v1/status").json()["model_loaded"]
+        result = client.post("/v1/moderate", json={"text": "Hello"}).json()
+        assert result["decision"] == "REVIEW"
+        assert result["scores"] == {}
+    assert loaded == [str(tmp_path)]

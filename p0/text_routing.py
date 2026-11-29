@@ -1,7 +1,8 @@
 """Advisory contextual moderation with explicit language routes."""
+from dataclasses import dataclass
 from typing import Protocol
 
-from core import ModerationResult, TextClassifier
+from core import ModerationResult, TextClassifier, privacy_signals
 
 
 class LanguageDetector(Protocol):
@@ -26,27 +27,54 @@ class LinguaDetector:
         return language.iso_code_639_1.name.lower() if language else None
 
 
+@dataclass(frozen=True)
+class ContextMessage:
+    language: str | None
+    scores: dict[str, float]
+    signals: list[str]
+    reason: str
+
+
+@dataclass(frozen=True)
+class ContextAssessment:
+    language: str | None
+    moderation: ModerationResult
+    context_messages: list[ContextMessage]
+
+
 class TextRouter:
     def __init__(self, detector: LanguageDetector | None, routes: dict[str, TextClassifier]) -> None:
         self.detector = detector
         self.routes = routes
 
-    def classify(self, content: str, context: list[str]) -> tuple[str | None, ModerationResult]:
+    def route(self, content: str) -> tuple[str | None, ModerationResult]:
         try:
             language = self.detector.detect(content) if self.detector else None
         except Exception:
             language = None
         classifier = self.routes.get(language) if language else None
-        if classifier:
-            result = classifier.classify(content)
-            result["decision"] = "REVIEW"
+        if classifier is None:
+            return language, TextClassifier.review(content, "No model route for detected language")
+        return language, classifier.classify(content)
+
+    def classify(
+        self, content: str, context: list[str], *, score_context: bool = False,
+    ) -> ContextAssessment:
+        language, result = self.route(content)
+        if self.routes.get(language or ""):
             result["reason"] = "Contextual moderation requires validation"
-            result["matched_labels"] = []
-        else:
-            result = TextClassifier.review(content, "No model route for detected language")
+        result["decision"] = "REVIEW"
+        result["matched_labels"] = []
+        messages = []
+        signals = set(result["signals"])
         for item in context:
-            result["signals"].extend(
-                TextClassifier.review(item, "")["signals"]
-            )
-        result["signals"] = sorted(set(result["signals"]))
-        return language, result
+            if score_context:
+                item_language, assessment = self.route(item)
+                messages.append(ContextMessage(
+                    item_language, assessment["scores"], assessment["signals"], assessment["reason"],
+                ))
+                signals.update(assessment["signals"])
+            else:
+                signals.update(privacy_signals(item))
+        result["signals"] = sorted(signals)
+        return ContextAssessment(language, result, messages)

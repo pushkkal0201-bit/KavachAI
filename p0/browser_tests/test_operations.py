@@ -83,4 +83,6 @@ def test_authenticated_operations(api):
         page.get_by_role("button", name="Look up").click()
         playwright.expect(page.locator("#job-status")).to_have_text("succeeded · 1 attempts · decision REVIEW")
         assert not errors
+        if screenshot := os.environ.get("KAVACH_BROWSER_SCREENSHOT"):
+            page.screenshot(path=screenshot, full_page=True)
         browser.close()
