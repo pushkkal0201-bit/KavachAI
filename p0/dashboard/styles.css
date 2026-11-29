@@ -107,8 +107,8 @@ meter::-moz-meter-bar { background: var(--accent); }
 #benchmark-summary, #benchmark-chart-panel, #benchmark-table, #benchmark-missing { margin-top: 1rem; }
 #benchmark-metric { max-width: 100%; }
 
-#safety-graph-nodes { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
-#safety-graph-nodes > li { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.75rem; }
+.graph-nodes { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.graph-nodes > li { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.75rem; }
 #safety-graph summary { cursor: pointer; font-weight: 650; }
 #safety-graph dl { overflow-wrap: anywhere; }
 

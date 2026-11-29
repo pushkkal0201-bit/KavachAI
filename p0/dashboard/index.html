@@ -38,6 +38,7 @@
         <p>Governance</p>
         <a href="#reviews" data-view="reviews">Review queue</a>
         <a href="#decisions" data-view="decisions">Decision explorer</a>
+        <a href="#graph" data-view="graph">Safety graph</a>
         <a href="#provenance" data-view="provenance">Decision provenance</a>
         <a href="#policy" data-view="policy">Policy studio</a>
         <a href="#models" data-view="models">Model registry</a>
@@ -209,8 +210,23 @@
           <p id="safety-graph-status" role="status"></p>
           <section id="safety-graph" aria-labelledby="safety-graph-title" hidden>
             <h2 id="safety-graph-title">Safety graph</h2>
-            <ul id="safety-graph-nodes"></ul>
+            <ul id="safety-graph-nodes" class="graph-nodes"></ul>
           </section><ul id="passport-chart" class="chart" hidden aria-label="Category scores"></ul><pre id="passport-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="graph" hidden>
+        <h1>Safety graph</h1>
+        <section>
+          <form id="graph-form">
+            <label for="graph-id">Passport identifier</label>
+            <div class="controls">
+              <input id="graph-id" required pattern="[a-f0-9]{32}" maxlength="32" autocomplete="off">
+              <button type="submit">Load safety graph</button>
+              <button id="graph-export" class="secondary" type="button" disabled>Export graph JSON</button>
+            </div>
+          </form>
+          <p id="graph-status" role="status"></p>
+          <ul id="graph-nodes" class="graph-nodes"></ul>
         </section>
       </article>
       <article data-views="policy" hidden>

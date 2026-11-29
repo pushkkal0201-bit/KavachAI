@@ -26,7 +26,7 @@ where the table does not name it.
 | Privacy Studio | Inspect, save and delete stored summaries | Paginated report inventory and retention administration | Desktop inspect/delete. Add role and failure coverage |
 | Human Review Queue | Pending list and approve/reject | History and reason-code controls for existing APIs, sorting | Desktop resolution. Verify conflicting resolution, mobile rows and keyboard focus |
 | Decision Explorer | Decision creation and persisted list | Cross-page search, comparison and audit export endpoints | Desktop decision submission. Verify empty and error states on mobile |
-| Safety Graph | Expand stored evidence and provenance from Decision Explorer | Standalone navigation and explicit JSON export control | Desktop expansion, outcome and replay. Verify mobile long identifiers and keyboard |
+| Safety Graph | Standalone and Passport views of stored graph, keyboard-expandable evidence and JSON export | Historical resource links from individual graph nodes | Desktop and mobile keyboard expansion and export, Passport replay |
 | Policy Studio | List, save, activate and simulate | Connect existing version diff and independent approval APIs | Desktop save/activate. Add authorization and optimistic conflict cases |
 | Policy Simulation | Existing simulation control in Policy Studio | Separate comparison workspace and scenario history | Desktop single simulation. Add missing-policy and accessible result announcements |
 | Model Registry | Artifact registration, card submission, lifecycle history and shadow statistics | Review actions, filters and pagination | Mobile submission/history. Add expired approval and role-denied cases |

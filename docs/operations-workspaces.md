@@ -29,3 +29,9 @@ the destination and signing key as service settings. Use the existing
 idempotent delivery. The dashboard links to OpenAPI and both SDKs.
 
 These endpoints reuse existing tables and add no migrations.
+
+The standalone **Safety graph** workspace loads a Passport identifier
+through the existing authorized graph endpoint. Expand evidence and review
+nodes with Enter or Space. Export writes the exact returned graph as JSON.
+The embedded graph and Passport replay remain available in Decision
+provenance.

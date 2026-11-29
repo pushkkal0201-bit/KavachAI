@@ -422,6 +422,15 @@ def test_activity_audit_and_integrations(api, width):
         assert downloaded.value.suggested_filename == "kavach-activity.json"
         page.get_by_role("link", name=record["id"]).click()
         playwright.expect(page.locator("#passport-result")).to_contain_text(record["id"])
+        page.get_by_role("link", name="Safety graph", exact=True).click()
+        page.get_by_label("Passport identifier").fill(record["id"])
+        page.get_by_role("button", name="Load safety graph").click()
+        playwright.expect(page.locator("#graph-status")).to_have_text("Passport signature unsigned")
+        page.locator("#graph-nodes").get_by_text("Review outcome", exact=True).press("Enter")
+        playwright.expect(page.locator("#graph-nodes").get_by_text("policy_applies", exact=True)).to_be_visible()
+        with page.expect_download() as graph_download:
+            page.get_by_role("button", name="Export graph JSON").click()
+        assert graph_download.value.suggested_filename == f"kavach-graph-{record['id']}.json"
         page.get_by_role("link", name="Audit timeline").click()
         page.get_by_label("Audit event type").select_option("review")
         page.locator("#audit-form").get_by_role("button", name="Apply filters").click()

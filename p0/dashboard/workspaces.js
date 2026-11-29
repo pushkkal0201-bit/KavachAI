@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations",
+  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -218,8 +218,7 @@ submit("decision-form", "decision-status", async () => {
   refreshReviews();
   return "Decision saved and routed to review.";
 });
-function renderSafetyGraph(graph) {
-  const items = element("safety-graph-nodes");
+function renderSafetyGraph(graph, items) {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   items.replaceChildren();
   for (const node of graph.nodes) {
@@ -246,8 +245,7 @@ function renderSafetyGraph(graph) {
     item.append(detail);
     items.append(item);
   }
-  element("safety-graph").hidden = false;
-  element("safety-graph-status").textContent = `Passport signature ${graph.signature_status.replaceAll("_", " ")}`;
+
 }
 
 submit("passport-form", "passport-status", async (event) => {
@@ -265,7 +263,10 @@ submit("passport-form", "passport-status", async (event) => {
   const record = await request(path);
   show("passport-result", record);
   try {
-    renderSafetyGraph(await request(`${path}/graph`));
+    const graph = await request(`${path}/graph`);
+    renderSafetyGraph(graph, element("safety-graph-nodes"));
+    element("safety-graph").hidden = false;
+    element("safety-graph-status").textContent = graphStatus(graph);
   } catch (error) {
     element("safety-graph-status").textContent = error.message;
   }
@@ -716,12 +717,7 @@ for (const [view, resource] of [["activity", "activity"], ["audit", "audit-timel
   });
   exportButton.addEventListener("click", () => {
     if (!current) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(current.items, null, 2)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `kavach-${view}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    exportJson(`kavach-${view}.json`, current.items);
   });
 }
 
@@ -741,4 +737,35 @@ submit("integrations-form", "integrations-status", async () => {
     }
   }
   return status.deliveries.length ? "Delivery history loaded." : "No delivery records visible.";
+});
+
+
+function graphStatus(graph) {
+  return `Passport signature ${graph.signature_status.replaceAll("_", " ")}`;
+}
+
+function exportJson(filename, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+let exportedGraph;
+submit("graph-form", "graph-status", async () => {
+  const nodes = element("graph-nodes");
+  nodes.replaceChildren();
+  exportedGraph = null;
+  element("graph-export").disabled = true;
+  const id = encodeURIComponent(value("graph-id"));
+  const graph = await request(`/v1/decisions/${id}/graph`);
+  renderSafetyGraph(graph, nodes);
+  exportedGraph = graph;
+  element("graph-export").disabled = false;
+  return graphStatus(graph);
+});
+element("graph-export").addEventListener("click", () => {
+  if (exportedGraph) exportJson(`kavach-graph-${exportedGraph.decision_id}.json`, exportedGraph);
 });

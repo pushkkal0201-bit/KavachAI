@@ -418,3 +418,6 @@ validation for the actual deployment.
 - Credential lifecycle events, standalone-job activity, webhook destination
   administration, several remaining dashboard connections and shared-process
   isolation remain open. No production promotion was enabled.
+- Added a dedicated Safety Graph workspace with keyboard-expandable nodes
+  and authorized JSON export. Extended the desktop and mobile Chromium
+  operation flow to verify review-outcome expansion and downloads.
