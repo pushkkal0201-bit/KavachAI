@@ -85,6 +85,14 @@ def summarize(scan, sbom, runtime=None):
         "no_fix_listed": sum(not v["fix_available"] for v in findings),
         "release_blockers": sum(v["release_blocking"] for v in findings),
         "findings": findings,
+        "blocking_packages": [
+            {"package": package, "version": version, "ecosystem": ecosystem,
+             "runtime_attribution": attribution, "count": count}
+            for (package, version, ecosystem, attribution), count in sorted(Counter(
+                (v["package"], v["installed"], v["ecosystem"] or "unknown", v["runtime_attribution"])
+                for v in findings if v["release_blocking"]
+            ).items())
+        ],
         "approval": "not_assessed",
     }
 

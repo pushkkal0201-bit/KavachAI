@@ -453,3 +453,9 @@ validation for the actual deployment.
   covers cross-tenant decision lookup, graph, replay, activity, reviews
   and job lookup. Shared PostgreSQL, Redis and identity lifecycle remain
   open. [Shared API profile](docs/tenant-authorization.md#optional-shared-api-process)
+- The staged image passed all eight Foundation jobs. Its fresh scan reported
+  53 release blockers (all HIGH), down from 56. There were 226 total findings
+  without a listed fix, zero with a listed fix, and 140 SBOM components.
+  Direct artifact download returned HTTP 403, so the comparison relies on
+  CI-generated summaries. TypeScript production dependency audit reported
+  zero vulnerabilities. [Staged image CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46306018100)

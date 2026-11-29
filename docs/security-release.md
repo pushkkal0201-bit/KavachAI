@@ -93,3 +93,11 @@ before copying it to the runtime. Final image evidence includes the dpkg
 inventory and Python packaging metadata. A scanner attribution discrepancy
 retains its original release-blocking status. See the
 [release blocker register](RELEASE_BLOCKERS.md).
+
+The staged image scan reduced the release-blocking count from 56 to 53.
+The remaining 53 findings are HIGH. Unlike the baseline, the staged scan
+has no entries with a listed fix. The CI-generated summaries support the
+before-and-after comparison. The raw artifact storage endpoint denied
+direct download in the development environment, so individual current
+vendor dispositions still require independent review.
+[Staged scan and runtime evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46306018100/artifacts/15328200966)
