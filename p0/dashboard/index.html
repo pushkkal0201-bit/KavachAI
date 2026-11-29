@@ -28,6 +28,7 @@
       <nav aria-label="Operations">
         <a href="#overview" data-view="overview">Overview</a>
         <p>Moderation</p>
+        <a href="#activity" data-view="activity">Moderation activity</a>
         <a href="#text" data-view="text">Text</a>
         <a href="#image" data-view="image">Image</a>
         <a href="#audio" data-view="audio">Audio</a>
@@ -44,6 +45,8 @@
         <a href="#benchmarks" data-view="benchmarks">Benchmark comparison</a>
         <p>System</p>
         <a href="#deployments" data-view="deployments">Deployment Guardian</a>
+        <a href="#audit" data-view="audit">Audit timeline</a>
+        <a href="#integrations" data-view="integrations">Developer integrations</a>
         <a href="#monitoring" data-view="monitoring">Monitoring</a>
         <a href="#jobs" data-view="jobs">Text job lookup</a>
       </nav>
@@ -350,6 +353,70 @@
               <tbody id="deployment-history"></tbody></table>
             </div>
           </div>
+        </section>
+      </article>
+      <article data-views="activity" hidden>
+        <h1>Moderation activity</h1>
+        <section>
+          <form id="activity-form">
+            <div class="fields">
+              <div><label for="activity-modality">Modality</label><select id="activity-modality" name="modality"><option value="">All</option><option>text</option><option>image</option><option>audio</option><option>video</option><option>guardrail</option><option>privacy</option></select></div>
+<div><label for="activity-decision">Decision filter</label><select id="activity-decision" name="decision"><option value="">All</option><option>REVIEW</option><option>ALLOW</option><option>BLOCK</option></select></div>
+<div><label for="activity-policy">Policy identifier</label><input id="activity-policy" name="policy_id" pattern="[a-f0-9]{32}"></div>
+<div><label for="activity-id">Decision identifier</label><input id="activity-id" name="decision_id" pattern="[a-f0-9]{32}"></div>
+              <div><label for="activity-start">From date</label><input id="activity-start" name="start" type="date"></div>
+              <div><label for="activity-end">Through date</label><input id="activity-end" name="end" type="date"></div>
+            </div>
+            <div class="button-row">
+              <button type="submit">Apply filters</button>
+              <button type="button" id="activity-next" class="secondary" disabled>Next page</button>
+              <button type="button" id="activity-export" class="secondary" disabled>Export displayed page</button>
+            </div>
+          </form>
+          <p id="activity-status" role="status"></p>
+          <div class="table-wrap" tabindex="0" aria-label="Moderation activity results">
+            <table><thead><tr><th scope="col">Recorded</th><th scope="col">Decision Passport</th><th scope="col">Modalities</th><th scope="col">Decision</th><th scope="col">Signature</th></tr></thead><tbody id="activity-rows"></tbody></table>
+          </div>
+        </section>
+      </article>
+      <article data-views="audit" hidden>
+        <h1>Audit timeline</h1>
+        <section>
+          <form id="audit-form">
+            <div class="fields">
+              <div><label for="audit-kind">Audit event type</label><select id="audit-kind" name="kind"><option value="">All</option><option value="artifact">Artifact</option><option value="model">Model lifecycle</option><option value="deployment">Deployment</option><option value="policy_version">Policy version</option><option value="policy_approval">Policy approval</option><option value="review">Review</option></select></div>
+              <div><label for="audit-start">From date</label><input id="audit-start" name="start" type="date"></div>
+              <div><label for="audit-end">Through date</label><input id="audit-end" name="end" type="date"></div>
+            </div>
+            <div class="button-row">
+              <button type="submit">Apply filters</button>
+              <button type="button" id="audit-next" class="secondary" disabled>Next page</button>
+              <button type="button" id="audit-export" class="secondary" disabled>Export displayed page</button>
+            </div>
+          </form>
+          <p id="audit-status" role="status"></p>
+          <div class="table-wrap" tabindex="0" aria-label="Audit timeline results">
+            <table><thead><tr><th scope="col">Recorded</th><th scope="col">Event</th><th scope="col">Resource</th><th scope="col">Actor</th><th scope="col">Tenant</th><th scope="col">Integrity</th></tr></thead><tbody id="audit-rows"></tbody></table>
+          </div>
+        </section>
+      </article>
+      <article data-views="integrations" hidden>
+        <h1>Developer integrations</h1>
+        <section>
+          <div class="button-row">
+            <a href="/docs">Interactive API documentation</a>
+            <a href="/openapi.json">OpenAPI schema</a>
+            <a href="https://github.com/pushkkal0201-bit/KavachAI/tree/codex/kavachai-development/sdk">Python SDK</a>
+            <a href="https://github.com/pushkkal0201-bit/KavachAI/tree/codex/kavachai-development/sdk-typescript">TypeScript SDK</a>
+          </div>
+          <form id="integrations-form"><button type="submit">Read integration status</button></form>
+          <p id="integrations-status" role="status"></p>
+          <dl id="integrations-stats" class="stats"></dl>
+          <h2>Recent webhook deliveries</h2>
+          <div class="table-wrap" tabindex="0" aria-label="Webhook deliveries">
+            <table><thead><tr><th scope="col">Delivery</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Available</th></tr></thead><tbody id="integrations-rows"></tbody></table>
+          </div>
+          <p>Webhook destinations are configured by the service operator. Verify signatures over the timestamp, event ID and original request body.</p>
         </section>
       </article>
       <article data-views="monitoring" hidden>

@@ -17,7 +17,7 @@ where the table does not name it.
 | Page | Connected functionality | Missing functions and API work | Browser and usability gaps |
 | --- | --- | --- | --- |
 | Command Center | Readiness, service status, open reviews and job lookup | Combined release and deployment status, activity trends | Desktop service/review path. Verify degraded, loading and mobile overflow |
-| Moderation Activity | Decision list and opaque job lookup in other pages | Unified paginated activity feed, filter API and export | Dedicated page and browser coverage pending |
+| Moderation Activity | Persisted Decision Passport feed with cursor, modality, decision, policy, date and identifier filters, JSON page export | Unified feed for unpersisted moderation and standalone durable jobs | Desktop and mobile filter, export and Passport navigation |
 | Text Playground | Text moderation, scores and advisory decision | Batch controls and comparison across versions | Desktop happy path. Add keyboard submit and transport failure cases |
 | Image Playground | Upload, analyze and show dimensions and result | Observation history and native confidence/coverage view | Desktop upload. Verify mobile selector, large image and decode errors |
 | Audio Playground | Upload, inspect, poll and cancel audio jobs | Transcript coverage and job history controls | Desktop workflow, pinned audio fixture locally. Verify cancellation and mobile file picker |
@@ -34,8 +34,8 @@ where the table does not name it.
 | Model Arena | Compare persisted reports, metrics and language groups | Compatible model picker, uncertainty intervals and resource data where available | Desktop and mobile comparison. Add keyboard chart and inconclusive cases |
 | Deployment Guardian | Create, inspect, show health and signed history, submit available transitions | Inline model selection and richer monitoring evidence | Desktop and mobile create/abort. Advisory lifecycle and role separation verified through API integration |
 | System Observability | Prometheus link, runtime snapshot and drift reports | Deployment links, time-window controls and per-tenant dashboards | Desktop reads. Test missing metrics, time controls and accessible charts |
-| Audit Timeline | Model, deployment and review histories through individual APIs | Combined paginated event API and interface | Dedicated page and browser coverage pending |
-| Developer Integrations | SDKs and OpenAPI available outside dashboard | Integration discovery and webhook management controls | Dedicated page and browser coverage pending |
+| Audit Timeline | Artifact, model, deployment, policy and named review history with cursor, date and event filters and JSON page export | Credential lifecycle and policy activation audit events need durable sources | Desktop and mobile review-event rendering. API covers signed and modified events |
+| Developer Integrations | OpenAPI and SDK links, webhook configuration and worker status, minimized delivery history | Authorized destination changes and runtime dependency diagnostics | Desktop and mobile status and empty history. API verifies role-filtered history |
 | Tenant Administration | Named roles and deployment-per-tenant profile | Shared-process isolation, tenant/user directory and rotation APIs | Dedicated page and cross-tenant browser coverage pending |
 | Settings | Theme control and operator credential entry | Scoped account, preferences and credential lifecycle APIs | Cover theme restoration, keyboard navigation and credential expiry |
 

@@ -401,3 +401,20 @@ validation for the actual deployment.
   choices and explicit revision confirmation. Playwright exercised real
   create-and-abort operations in desktop light mode and mobile dark mode
   and captured both screenshots. [Dashboard verification matrix](docs/dashboard-verification.md)
+
+### Enterprise operations workspaces
+
+- Verified the branch at 5b1dfd9 and preserved the earlier dirty worktree.
+  Added Moderation Activity, Audit Timeline and Developer Integrations.
+  The feeds read persisted evidence, use bounded SQL pagination, and export
+  minimized displayed summaries. The integration status API excludes
+  webhook destinations, credentials and payloads.
+  [API and dashboard contracts](docs/operations-workspaces.md)
+- Verified the authenticated feed contract on SQLite and PostgreSQL 17.
+  The local suite passed 137 tests with two optional PyTorch skips. Chromium
+  verified filtering, export, Passport navigation, audit attribution and
+  integration status at desktop and mobile widths. Ruff and mypy passed.
+  [Synthetic API timing samples](docs/evidence/workspaces-synthetic-api.json)
+- Credential lifecycle events, standalone-job activity, webhook destination
+  administration, several remaining dashboard connections and shared-process
+  isolation remain open. No production promotion was enabled.

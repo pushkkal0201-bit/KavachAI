@@ -400,3 +400,36 @@ def test_deployment_guardian_create_and_abort(api, tmp_path, width):
         if prefix := os.environ.get("KAVACH_BROWSER_GUARDIAN_SCREENSHOT_PREFIX"):
             page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
         browser.close()
+
+
+@pytest.mark.parametrize("api", ["guardian"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_activity_audit_and_integrations(api, width):
+    record = api.post("/v1/decisions", json={"text": "The library opens at eight."}).raise_for_status().json()
+    api.post(f"/v1/reviews/{record['review_id']}/resolve",
+             json={"status": "approved", "reason_code": "policy_applies"}).raise_for_status()
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900}, accept_downloads=True)
+        page.goto(str(api.base_url.join("/dashboard/#activity")))
+        page.get_by_label("API key").fill(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Modality", exact=True).select_option("text")
+        page.locator("#activity-form").get_by_role("button", name="Apply filters").click()
+        playwright.expect(page.locator("#activity-status")).to_have_text("1 records displayed.")
+        with page.expect_download() as downloaded:
+            page.locator("#activity-export").click()
+        assert downloaded.value.suggested_filename == "kavach-activity.json"
+        page.get_by_role("link", name=record["id"]).click()
+        playwright.expect(page.locator("#passport-result")).to_contain_text(record["id"])
+        page.get_by_role("link", name="Audit timeline").click()
+        page.get_by_label("Audit event type").select_option("review")
+        page.locator("#audit-form").get_by_role("button", name="Apply filters").click()
+        playwright.expect(page.locator("#audit-rows")).to_contain_text("administrator-fixture")
+        if prefix := os.environ.get("KAVACH_BROWSER_ACTIVITY_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
+        page.get_by_role("link", name="Developer integrations").click()
+        page.get_by_role("button", name="Read integration status").click()
+        playwright.expect(page.locator("#integrations-status")).to_have_text("No delivery records visible.")
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        browser.close()

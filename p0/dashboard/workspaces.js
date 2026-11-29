@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs",
+  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -642,4 +642,103 @@ submit("deployment-action-form", "deployment-status", async () => {
   element("deployment-action-form").reset();
   await displayDeployment(item.id, headers);
   return "Transition recorded.";
+});
+
+function decisionLink(id) {
+  const link = document.createElement("a");
+  link.href = "#provenance";
+  link.textContent = id;
+  link.addEventListener("click", () => {
+    element("passport-id").value = id;
+    element("passport-form").requestSubmit(element("passport-load"));
+  });
+  return link;
+}
+
+for (const [view, resource] of [["activity", "activity"], ["audit", "audit-timeline"]]) {
+  let filters;
+  let current;
+  const next = element(`${view}-next`);
+  const exportButton = element(`${view}-export`);
+  const body = element(`${view}-rows`);
+  const status = element(`${view}-status`);
+  async function load(cursor) {
+    const query = new URLSearchParams(filters);
+    if (cursor) query.set("before", cursor);
+    current = null;
+    next.disabled = exportButton.disabled = true;
+    body.replaceChildren();
+    const result = await request(`/v1/${resource}?${query}`);
+    for (const item of result.items) {
+      const row = body.insertRow();
+      addText(row, new Date(item.at * 1000).toLocaleString());
+      if (view === "activity") {
+        row.insertCell().append(decisionLink(item.id));
+        addText(row, item.modalities.join(", "));
+        addText(row, item.decision);
+        addText(row, item.signature_status.replaceAll("_", " "));
+      } else {
+        addText(row, `${item.kind.replaceAll("_", " ")} · ${item.action.replaceAll("_", " ")}`);
+        addText(row, item.resource);
+        addText(row, item.actor ?? "Unavailable");
+        addText(row, item.tenant ?? "Unavailable");
+        addText(row, item.integrity.replaceAll("_", " "));
+      }
+    }
+    current = result;
+    next.disabled = !current.next_cursor;
+    exportButton.disabled = !current.items.length;
+    return result.items.length ? `${result.items.length} records displayed.` : "No matching records.";
+  }
+  submit(`${view}-form`, `${view}-status`, async (event) => {
+    filters = new URLSearchParams();
+    for (const [key, value] of new FormData(event.currentTarget)) {
+      if (!value) continue;
+      const dateOnly = key === "start" || key === "end";
+      if (dateOnly) {
+        const boundary = new Date(`${value}T00:00:00`);
+        if (key === "end") boundary.setDate(boundary.getDate() + 1);
+        filters.set(key, String((boundary.getTime() - (key === "end" ? 1 : 0)) / 1000));
+      } else {
+        filters.set(key, value);
+      }
+    }
+    return load();
+  });
+  next.addEventListener("click", async () => {
+    if (!current?.next_cursor) return;
+    status.textContent = "Working…";
+    try {
+      status.textContent = await load(current.next_cursor);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+  exportButton.addEventListener("click", () => {
+    if (!current) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(current.items, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavach-${view}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+}
+
+submit("integrations-form", "integrations-status", async () => {
+  element("integrations-stats").replaceChildren();
+  const rows = element("integrations-rows");
+  rows.replaceChildren();
+  const status = await request("/v1/integrations");
+  displayFields("integrations-stats", [
+    ["Decision webhook", status.webhook_configured ? "Configured" : "Unavailable"],
+    ["Delivery worker", status.webhook_worker_enabled ? "Enabled" : "Unavailable"],
+  ]);
+  for (const item of status.deliveries) {
+    const row = rows.insertRow();
+    for (const entry of [item.id, item.status, item.attempts, new Date(item.available_at * 1000).toLocaleString()]) {
+      addText(row, entry);
+    }
+  }
+  return status.deliveries.length ? "Delivery history loaded." : "No delivery records visible.";
 });

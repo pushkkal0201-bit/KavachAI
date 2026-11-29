@@ -97,6 +97,13 @@ def permitted(role: Role, method: str, path: str) -> bool:
     resource = parts[1]
     if role == "administrator" or (method == "GET" and path in {"/v1/status", "/v1/auth/whoami"}):
         return True
+    if resource in {"activity", "audit-timeline", "integrations"}:
+        readers = {
+            "activity": {"developer", "reviewer", "auditor"},
+            "audit-timeline": {"auditor"},
+            "integrations": {"developer", "auditor"},
+        }
+        return method == "GET" and role in readers[resource]
     if role == "auditor":
         return method == "GET" and resource in {
             "decisions", "models", "model-lifecycle", "deployments", "reviews", "guardrails", "evaluations", "drift", "operations", "policies",
