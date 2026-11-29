@@ -80,3 +80,18 @@ policies = Table(
     Column("spec", JSON, nullable=False),
     Column("created_at", Float, nullable=False),
 )
+
+
+artifacts = Table(
+    "model_artifacts", metadata,
+    Column("sha256", String(64), primary_key=True),
+    Column("manifest", JSON, nullable=False),
+    Column("status", String(16), nullable=False),
+)
+artifact_audit = Table(
+    "model_artifact_audit", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("sha256", String(64), nullable=False, index=True),
+    Column("event", JSON, nullable=False),
+    Column("signature", String(64), nullable=False),
+)

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from artifacts import router as artifacts_router
 from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
@@ -72,6 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     router = TextRouter(detector, {settings.model_language: inference.classifier})
     app.state.router = router
     app.state.queue = queue
+    app.state.settings = settings
     app.state.storage = storage
     app.state.inference = inference
     log_event(logger, logging.INFO, "service_started")
@@ -91,6 +93,7 @@ app.include_router(review_router)
 app.include_router(media_router)
 app.include_router(policy_router)
 app.include_router(privacy_router)
+app.include_router(artifacts_router)
 app.mount("/metrics", make_asgi_app())
 
 

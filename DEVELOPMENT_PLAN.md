@@ -33,11 +33,11 @@ validation for the actual deployment.
 | P6 Policies | In development | Integration verified | Pending | Pending | Versioning, rollback and deterministic replay |
 | P7 Risk | In development | Integration verified | Pending | Pending | Signal aggregation and decision provenance tests |
 | P8 Evaluation | In development | Integration verified | Pending | Pending | Reproducible datasets, metrics and reports |
-| P9 MLOps | Pending | Pending | Pending | Pending | Integrity, approval and lifecycle evidence |
+| P9 MLOps | In development | Integration verified | Pending | Pending | Integrity, approval and lifecycle evidence |
 | P10 Inference | In development | Integration verified | Pending | Pending | Queue, worker and controlled saturation tests |
 | P11 Reliability | In development | Integration verified | Pending | Pending | Live dashboards, alerts and recovery |
 | P12 Dashboard | Pending | Pending | Pending | Pending | Backend-connected pages and browser tests |
-| P13 Governance | Pending | Pending | Pending | Pending | Tenant, identity and signed audit verification |
+| P13 Governance | In development | Integration verified | Pending | Pending | Tenant, identity and signed audit verification |
 | P14 Integrations | Pending | Pending | Pending | Pending | SDK contracts, delivery and demo |
 | P15 Release | Pending | Pending | Pending | Pending | Release criteria and deployment evidence |
 
@@ -68,6 +68,10 @@ validation for the actual deployment.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation
   and recovery coverage, and finite-label cache, queue and executor metrics.
   Deployment load testing and live alert delivery remain pending.
+- P9 and P13 persist model provenance, expose registration and retirement with
+  operator-scoped access, and verify signed lifecycle events. A tampered
+  signature is rejected. Identity federation, tenants and release promotion
+  remain pending.
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact
