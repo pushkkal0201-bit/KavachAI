@@ -132,10 +132,12 @@ def evaluate_dataset(
     for sample in dataset.samples:
         splits[sample.split].append((sample, classifier.classify(sample.text)["scores"]))
     results = {}
+    thresholds_by_label: dict[str, dict[str, float] | None] = {}
     for label in sorted(dataset.categories):
         validation, validation_missing = labeled_scores(splits["validation"], label)
         test, test_missing = labeled_scores(splits["test"], label)
         thresholds = None if validation_missing else calibrate(validation)
+        thresholds_by_label[label] = thresholds
         results[label] = {
             "candidate_thresholds": thresholds,
             "validation_missing": validation_missing,
@@ -156,7 +158,7 @@ def evaluate_dataset(
         by_category = {}
         for label in sorted(dataset.categories):
             rows, missing = labeled_scores(group, label)
-            thresholds = results[label]["candidate_thresholds"]
+            thresholds = thresholds_by_label[label]
             by_category[label] = {
                 "test_rows": len(rows), "test_missing": missing,
                 "held_out_ranking": ranking_metrics(rows) if rows and not missing else None,

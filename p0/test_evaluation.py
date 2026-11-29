@@ -83,6 +83,10 @@ def test_evaluation_api_persists_summary(tmp_path, monkeypatch):
     with TestClient(main.app) as client:
         assert client.get(f"/v1/evaluations/{data['id']}").json() == data
         assert client.get("/v1/evaluations").json() == [data]
+        comparison = client.get(f"/v1/evaluations/{data['id']}/compare/{data['id']}")
+        assert comparison.status_code == 200
+        assert comparison.json()["regressions"] == 0
+        assert comparison.json()["production_approved"] is False
         for extension in ("json", "csv", "md", "html"):
             exported = client.get(f"/v1/evaluations/{data['id']}/export/{extension}")
             assert exported.status_code == 200

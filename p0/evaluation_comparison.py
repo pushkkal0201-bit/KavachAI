@@ -52,6 +52,24 @@ def compare_reports(baseline: dict, candidate: dict, tolerance: float = 0.02) ->
         for decision in ("review", "block"):
             compare_group(decision, (first.get("held_out_metrics") or {}).get(decision),
                           (second.get("held_out_metrics") or {}).get(decision), CLASSIFICATION)
+    # Annotated language groups use the same global validation thresholds.
+    left_groups = baseline.get("language_groups", {})
+    right_groups = candidate.get("language_groups", {})
+    if left_groups.keys() != right_groups.keys():
+        raise ValueError("Reports must use the same language groups")
+    for language in sorted(left_groups):
+        if left_groups[language].keys() != right_groups[language].keys():
+            raise ValueError("Reports must use the same language categories")
+        for label in sorted(left_groups[language]):
+            first, second = left_groups[language][label], right_groups[language][label]
+            if (first.get("test_missing") != 0 or second.get("test_missing") != 0
+                    or first.get("test_rows") != second.get("test_rows") or not first.get("test_rows")):
+                incomplete.append(f"{language}:{label}:coverage")
+                continue
+            compare_group(f"{language}:ranking", first.get("held_out_ranking"), second.get("held_out_ranking"), RANKING)
+            for decision in ("review", "block"):
+                compare_group(f"{language}:{decision}", (first.get("held_out_metrics") or {}).get(decision),
+                              (second.get("held_out_metrics") or {}).get(decision), CLASSIFICATION)
     regressions = sum(change["regression"] for change in changes)
     return {
         "dataset_sha256": baseline["dataset_sha256"],

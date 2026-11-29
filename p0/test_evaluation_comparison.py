@@ -43,6 +43,7 @@ def test_language_reporting_and_comparison():
     result = compare_reports(baseline, candidate)
     assert result["status"] == "regression"
     assert result["regressions"] > 0
+    assert any(item["group"] == "hi:ranking" and item["regression"] for item in result["changes"])
     assert result["production_approved"] is False
     assert compare_reports(baseline, baseline)["status"] == "no_detected_regression"
 
