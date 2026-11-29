@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     job_attempts: int = Field(default=3, ge=1, le=10)
     job_retention: int = Field(default=3600, ge=60, le=86400)
     job_worker: bool = True
+    model_language: str = Field(default="en", pattern=r"^[a-z]{2}$")
+    onnx_graph: str | None = None
+    onnx_activation: Literal["sigmoid", "softmax"] = "sigmoid"
     model_path: str | None = None
     policy_path: str | None = None
     model_device: Literal["cpu", "cuda"] = "cpu"

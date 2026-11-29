@@ -49,3 +49,46 @@ The observed SHA-256 of the English safetensors artifact was
 The CPU smoke test used Python 3.12, PyTorch 2.15.0+cpu and Transformers 4.57.6.
 It exercises inference and routing. Accuracy, subgroup performance, load
 latency and deployment thresholds require separate evaluation.
+
+## Context, alternate runtime and evaluation
+
+Install `p0/requirements-language.txt` for local language detection.
+`POST /v1/moderate/context` accepts a target `text` and up to four preceding
+`context` strings. `KAVACH_MODEL_LANGUAGE` identifies the configured route
+(default `en`). Unknown and unconfigured languages receive REVIEW, and
+adjacent messages currently contribute contact-information signals only.
+This interface uses the same bounded executor as ordinary moderation.
+
+For ONNX, install `p0/requirements-onnx.txt` and point `KAVACH_ONNX_GRAPH` and
+`KAVACH_MODEL_PATH` at a locally sourced classifier graph and tokenizer/config
+directory. Set `KAVACH_ONNX_ACTIVATION` to `sigmoid` for independent scores
+or `softmax` for exclusive labels as documented by the exporter. The graph
+must accept dynamic-length int64 token inputs and expose a single batch of
+class logits. The adapter runs on CPU and routes to REVIEW. Export parity and
+candidate dataset performance require validation for each checkpoint.
+
+From `p0`, run `python evaluation.py DATASET.json MODEL_DIRECTORY MODEL_REVISION`
+with the optional local Transformers dependencies. Dataset schema version 1
+requires `version`, `source`, `license`, `kind` (`synthetic` or
+`representative`), `categories` and a `samples` array containing `text`,
+`split` (`validation` or `test`), and complete boolean `labels` per sample.
+The report identifies the exact dataset bytes by SHA-256 and the supplied model
+revision. Calibration uses validation rows only, and reports held-out counts,
+precision and recall. Missing scores and unsupported thresholds are explicit.
+Candidate thresholds are advisory and the CLI does not write a deployable
+policy. Use pinned dependencies and identical model bytes for repeat runs.
+
+The English SMS spam candidate
+[`mrm8488/bert-tiny-finetuned-sms-spam-detection`](https://huggingface.co/mrm8488/bert-tiny-finetuned-sms-spam-detection/tree/012e2681d92fa3f9be2ea08bd31cfa1db14599d2)
+publishes safetensors and names the SMS Spam dataset. Its model card does not
+declare a checkpoint license, so the artifact is excluded from integration.
+The existing toxic-bert insult output covers a subset of harassment signals
+and has no validated harassment category.
+
+`POST /v1/reviews` accepts a UUID `content_ref` and a category of
+`moderation`, `guardrail`, `privacy` or `appeal`. The client retains the
+content and its mapping to the UUID. `GET /v1/reviews` returns up to 100 open
+records in arrival order. `GET /v1/reviews/{id}` retrieves a record.
+`POST /v1/reviews/{id}/resolve` records `approved` or `rejected`.
+The existing shared API key protects the routes. Reviewer identity, tenant
+isolation and retention controls are pending.

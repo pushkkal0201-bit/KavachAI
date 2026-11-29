@@ -1,9 +1,15 @@
 import asyncio
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from cache import ModerationCache
+from typing import TypeVar
+
 from config import Settings
 from core import ModerationResult, TextClassifier
+from text_routing import TextRouter
+
+T = TypeVar("T")
 
 
 class Inference:
@@ -21,11 +27,25 @@ class Inference:
         return self.classifier.classify(text)
 
     async def classify(self, text: str, *, use_cache: bool = True) -> ModerationResult:
+        try:
+            return await self.dispatch(lambda: self.run(text, use_cache))
+        except InferenceUnavailable as exc:
+            return self.classifier.review(text, str(exc))
+
+    async def contextual(
+        self, router: TextRouter, text: str, context: list[str],
+    ) -> tuple[str | None, ModerationResult]:
+        try:
+            return await self.dispatch(lambda: router.classify(text, context))
+        except InferenceUnavailable:
+            return TextRouter(None, {}).classify(text, context)
+
+    async def dispatch(self, run: Callable[[], T]) -> T:
         if self.active >= self.capacity:
-            return self.classifier.review(text, "Inference capacity unavailable")
+            raise InferenceUnavailable("Inference capacity unavailable")
         loop = asyncio.get_running_loop()
         self.active += 1
-        job = loop.run_in_executor(self.pool, self.run, text, use_cache)
+        job = loop.run_in_executor(self.pool, run)
 
         def release(finished: asyncio.Future) -> None:
             self.active -= 1
@@ -36,7 +56,11 @@ class Inference:
         try:
             return await asyncio.wait_for(asyncio.shield(job), self.timeout)
         except TimeoutError:
-            return self.classifier.review(text, "Inference timed out")
+            raise InferenceUnavailable("Inference timed out") from None
 
     def close(self) -> None:
         self.pool.shutdown(wait=False, cancel_futures=True)
+
+
+class InferenceUnavailable(Exception):
+    pass

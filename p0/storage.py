@@ -60,3 +60,15 @@ jobs = Table(
     Index("ix_jobs_available", "status", "available_at"),
     Index("ix_jobs_expiry", "expires_at"),
 )
+
+
+reviews = Table(
+    "human_reviews", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("content_ref", String(36), nullable=False),
+    Column("category", String(32), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("created_at", Float, nullable=False),
+    Column("resolved_at", Float),
+    Index("ix_reviews_open", "status", "created_at"),
+)

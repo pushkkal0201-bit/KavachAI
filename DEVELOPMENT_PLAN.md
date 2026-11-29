@@ -25,14 +25,14 @@ validation for the actual deployment.
 | Phase | Implementation | Integration | Model | Release | Verification target |
 | --- | --- | --- | --- | --- | --- |
 | P0 Foundation | Implemented | Integration verified | — | Pending | Compatibility, health probes, migration and deployment checks |
-| P1 Text | In development | In development | Blocked | Pending | Bounded local inference, policy tests and real-model evaluation evidence |
+| P1 Text | In development | Integration verified | Blocked | Pending | Bounded local inference, policy tests and real-model evaluation evidence |
 | P2 Guardrails | In development | Integration verified | Pending | Pending | Defensive fixture tests and provider contracts |
 | P3 Images | Pending | Pending | Pending | Pending | Validated image pipeline and licensed evaluation |
 | P4 Audio/video | Pending | Pending | Pending | Pending | Bounded processing and timeline fixtures |
 | P5 Privacy | Pending | Pending | Pending | Pending | Synthetic entity, redaction and retention tests |
 | P6 Policies | Pending | Pending | Pending | Pending | Versioning, rollback and deterministic replay |
 | P7 Risk | Pending | Pending | Pending | Pending | Signal aggregation and decision provenance tests |
-| P8 Evaluation | Pending | Pending | Pending | Pending | Reproducible datasets, metrics and reports |
+| P8 Evaluation | In development | Integration verified | Pending | Pending | Reproducible datasets, metrics and reports |
 | P9 MLOps | Pending | Pending | Pending | Pending | Integrity, approval and lifecycle evidence |
 | P10 Inference | Pending | Pending | Pending | Pending | Queue, worker and controlled saturation tests |
 | P11 Reliability | Pending | Pending | Pending | Pending | Live dashboards, alerts and recovery |
@@ -52,6 +52,11 @@ validation for the actual deployment.
   in-flight work. The prior branch verification ran the pinned English
   `unitary/toxic-bert` checkpoint on CPU, returned all six expected scores and
   routed to REVIEW without calibration. It reported no accuracy or throughput.
+- P1 and P8 now have a CPU context endpoint, persistent human review, optional
+  language and ONNX adapters, and versioned offline evaluation. Tests exercised
+  the actual local language detector and ONNX runtime with benign fixtures and
+  verified held-out calculation without using the test split to set thresholds.
+  Real ONNX checkpoint parity and representative calibration remain outstanding.
 - P2 provides a stage-aware local guardrail provider and a verified HTTP endpoint.
   Heuristic signals and provider failure route to REVIEW. Validation and
   broader guardrail coverage are pending.

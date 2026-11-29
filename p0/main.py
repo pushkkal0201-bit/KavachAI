@@ -14,14 +14,16 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 from cache import ModerationCache
-from advanced import load_local_classifier
+from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
+from reviews import router as review_router
 from runtime import configure_runtime
 from storage import Storage
+from text_routing import LinguaDetector, TextRouter
 
 logger = logging.getLogger(__name__)
 decisions = Counter("kavach_moderation_decisions_total", "Moderation decisions", ["decision"])
@@ -31,6 +33,10 @@ latency = Histogram("kavach_moderation_duration_seconds", "Moderation latency")
 def load_classifier(settings: Settings) -> TextClassifier:
     if settings.model_path:
         try:
+            if settings.onnx_graph:
+                return TextClassifier(load_onnx_classifier(
+                    settings.model_path, settings.onnx_graph, settings.onnx_activation,
+                ))
             policy = None
             if settings.policy_path:
                 with open(settings.policy_path, encoding="utf-8") as file:
@@ -56,6 +62,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     queue = JobQueue(storage.engine, settings)
     stop = asyncio.Event()
     worker = asyncio.create_task(run_worker(queue, inference, stop)) if settings.job_worker else None
+    try:
+        detector = LinguaDetector()
+    except ImportError:
+        detector = None
+    router = TextRouter(detector, {settings.model_language: inference.classifier})
+    app.state.router = router
     app.state.queue = queue
     app.state.storage = storage
     app.state.inference = inference
@@ -72,6 +84,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
+app.include_router(review_router)
 app.mount("/metrics", make_asgi_app())
 
 
@@ -219,3 +232,24 @@ class GuardrailRequest(ModerationRequest):
 @app.post("/v1/guardrails/check", response_model=GuardrailAssessment)
 def check_guardrail(body: GuardrailRequest) -> GuardrailAssessment:
     return assess(LocalGuardrailProvider(), body.text, body.stage)
+
+
+class ContextRequest(ModerationRequest):
+    context: list[Text] = Field(default_factory=list, max_length=4)
+
+
+class ContextResponse(ModerationResponse):
+    language: str | None
+
+
+@app.post("/v1/moderate/context", response_model=ContextResponse)
+async def moderate_context(
+    body: ContextRequest, request: Request, inference: InferenceDependency,
+) -> ContextResponse:
+    router = getattr(request.app.state, "router", None)
+    if inference is None or router is None:
+        result = TextRouter(None, {}).classify(body.text, body.context)
+    else:
+        result = await inference.contextual(router, body.text, body.context)
+    language, assessment = result
+    return ContextResponse(language=language, **assessment)

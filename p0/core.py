@@ -1,8 +1,7 @@
 """Text moderation with conservative fallback and no raw input in results."""
 import re
 
-from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from typing_extensions import TypedDict
 
@@ -44,8 +43,12 @@ def normalize_scores(output: Any, mapping: dict[str, str]) -> dict[str, float]:
     return scores
 
 
+class ModelAdapter(Protocol):
+    def __call__(self, content: str, /) -> object: ...
+
+
 class TextClassifier:
-    def __init__(self, pipeline: Callable[[str], Any] | None = None, policy: dict | None = None):
+    def __init__(self, pipeline: ModelAdapter | None = None, policy: dict | None = None):
         self.pipeline = pipeline
         self.policy = policy
         if policy is not None:
