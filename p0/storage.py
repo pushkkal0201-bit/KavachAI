@@ -39,6 +39,7 @@ class Storage:
         try:
             with self.engine.connect() as connection:
                 connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(image_observations.c.id).limit(0))
                 connection.execute(select(decisions.c.id).limit(0))
                 connection.execute(select(artifact_audit.c.id).limit(0))
         except SQLAlchemyError:
@@ -115,4 +116,14 @@ decisions = Table(
     Column("created_at", Float, nullable=False),
     Column("record", JSON, nullable=False),
     Index("ix_decisions_created", "created_at", "id"),
+)
+
+
+image_observations = Table(
+    "image_observations", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("created_at", Float, nullable=False),
+    Column("perceptual_hash", String(16), nullable=False),
+    Column("report", JSON, nullable=False),
+    Index("ix_image_observations_created", "created_at", "id"),
 )

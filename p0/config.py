@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     audio_cpu_threads: int = Field(default=2, ge=1, le=4)
     video_timeout: float = Field(default=90, ge=1, le=180)
     video_sample_seconds: int = Field(default=5, ge=1, le=30)
+    image_ocr_language: str = Field(default="eng", pattern=r"^[a-z_]{2,12}(?:\+[a-z_]{2,12}){0,2}$")
+    image_duplicate_distance: int = Field(default=5, ge=0, le=16)
     image_model_path: str | None = None
     image_model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")

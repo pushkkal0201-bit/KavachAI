@@ -90,7 +90,20 @@ Place `config.json`, `preprocessor_config.json` and `model.safetensors` from
 that revision in the configured directory. Set `KAVACH_IMAGE_MODEL_SHA256` to
 `97b2ce64ec146884b37f98ee7944ca4891aa72f6827dc0cb10684a1cbecd5830` and run
 `python image_smoke.py` from `p0`. This checks the real checkpoint on an
-in-code landscape fixture. Accuracy, calibration and OCR remain open.
+in-code landscape fixture. Representative accuracy and calibration remain open.
+
+`POST /v1/media/image/analyze` and `/analyze/batch` extend the existing image
+classifier with advisory OCR checks, descriptive metadata, perceptual
+fingerprints and linked reviews. The batch accepts up to eight items within
+the shared HTTP body limit. Install Tesseract and the required local language
+data to enable OCR, and configure `KAVACH_IMAGE_OCR_LANGUAGE` (default `eng`).
+The database retains analysis summaries available at
+`GET /v1/media/image/observations/{id}`. Summaries omit original images,
+raw OCR text and metadata values. The duplicate candidate uses Hamming
+distance across the most recent 1,000 fingerprints (default distance 5,
+configured by `KAVACH_IMAGE_DUPLICATE_DISTANCE`). Simple images can share a
+fingerprint and resizing or cropping can change it. Duplicate candidates
+remain advisory.
 
 For durable speech transcription and timestamped moderation, see the
 [local audio guide](../docs/audio-moderation.md). See the

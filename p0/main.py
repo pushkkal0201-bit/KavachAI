@@ -29,6 +29,7 @@ from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
+from image_analysis import router as image_analysis_router
 from image_inference import load_image_scorer
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
@@ -192,6 +193,7 @@ app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
 app.include_router(review_router)
 app.include_router(media_router)
+app.include_router(image_analysis_router)
 app.include_router(audio_router)
 app.include_router(video_router)
 app.include_router(unified_router)

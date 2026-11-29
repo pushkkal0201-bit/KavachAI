@@ -79,8 +79,13 @@ validation for the actual deployment.
   coverage is pending. P3 also has a
   separate CPU Transformers classification route with optional digest pinning
   and explicit coverage. The pinned Falconsai model returned both configured
-  labels through the API on a synthetic landscape. OCR, batching and
-  representative image model validation are pending.
+  labels through the API on a synthetic landscape. Image analysis now includes
+  ordered batches, Tesseract OCR, EXIF/ICC presence, perceptual duplicate
+  candidates and persistent reviews. A two-image synthetic batch using actual
+  Tesseract 5.5.0, FalconSai and Toxic-BERT completed in 1.106 seconds on Linux
+  CPU, recognized 27 characters, found the synthetic email and confirmed the
+  duplicate fingerprint. The 64-case combined suite passed. Representative
+  image and OCR validation and release approval remain pending.
 - P4 audio jobs now verify a pinned CTranslate2 checkpoint, transcribe bounded
   PCM in a cancellable CPU process and moderate timestamped segments through the
   text pipeline. The actual Whisper Tiny checkpoint completed the 4.28-second
