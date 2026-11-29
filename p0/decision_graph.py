@@ -13,12 +13,12 @@ from storage import policy_approvals, reviews
 from unified import DecisionId, Passport, read_raw_decision, verify_record
 
 router = APIRouter(prefix="/v1/decisions")
-MetadataValue = str | float | bool | None
+MetadataValue = str | int | float | bool | None
 
 
 class GraphNode(BaseModel):
     id: str
-    kind: Literal["decision", "evidence", "model_reference", "category", "policy", "review", "actor", "approval", "reviewer", "review_outcome"]
+    kind: Literal["decision", "evidence", "model_reference", "category", "policy", "review", "actor", "approval", "reviewer", "review_outcome", "deployment"]
     label: str
     origin: Literal["passport", "linked_record"] = "passport"
     attributes: dict[str, MetadataValue] = Field(default_factory=dict)
@@ -78,6 +78,14 @@ def read_graph(ident: DecisionId, request: Request, engine: Database) -> Decisio
                 nodes.append(GraphNode(id=model_id, kind="model_reference", label="Recorded model reference",
                                        attributes={"type": label, "reference": value}))
             edges.append(GraphEdge(source=model_nodes[reference], target=node_id, relation="recorded_by"))
+
+    if passport.text_deployment is not None and "text" in sources:
+        deployment = passport.text_deployment
+        nodes.append(GraphNode(
+            id="text-deployment", kind="deployment", label="Text deployment revision",
+            attributes=deployment.model_dump(),
+        ))
+        edges.append(GraphEdge(source="text-deployment", target=sources["text"], relation="provided_champion"))
 
     for index, (name, category) in enumerate(sorted(passport.assessment.categories.items())):
         node_id = f"category-{index}"

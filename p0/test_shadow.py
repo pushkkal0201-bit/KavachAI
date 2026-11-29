@@ -30,6 +30,16 @@ def test_real_onnx_shadow_cannot_change_primary_result(tmp_path, monkeypatch, ma
     monkeypatch.setenv("KAVACH_AUDIT_KEY", "synthetic-audit")
     for headers in tokens.values():
         headers["X-Operator-Key"] = "synthetic-operator"
+    if managed:
+        pytest.importorskip("cryptography.hazmat.primitives.asymmetric.ed25519")
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        signing = tmp_path / "signing.pem"
+        signing.write_bytes(Ed25519PrivateKey.generate().private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+        ))
+        monkeypatch.setenv("KAVACH_DECISION_SIGNING_KEY_PATH", str(signing))
     primary_dir, candidate_dir = tmp_path / "primary", tmp_path / "candidate"
     primary_dir.mkdir()
     candidate_dir.mkdir()
@@ -192,6 +202,15 @@ def start_deployment(client, tokens, primary, candidate):
     item = change("prepare_canary").raise_for_status().json()
     item = change("advance").raise_for_status().json()
     assert item["stage"] == 0 and item["serving_changed"] is False
+    passport = client.post("/v1/decisions", headers=tokens["developer"], json={
+        "text": "A quiet afternoon in the orchard.",
+    }).raise_for_status().json()
+    passport_path = f"/v1/decisions/{passport['id']}"
+    reference = passport["text_deployment"]
+    assert reference["revision"] == item["revision"] and reference["state"] == "CANARY_ACTIVE"
+    assert reference["champion_sha256"] == primary and reference["candidate_sha256"] == candidate
+    assert reference["approval_id"] == approval and reference["assignment"] == "champion_only"
+    assert client.get(f"{passport_path}/verify", headers=tokens["auditor"]).json()["status"] == "verified"
     moderate("An orchard beside the road.")
     # Stage recording starts at zero, independent of previous shadow measurements.
     canary = wait_health(client, path, tokens, "healthy")
@@ -220,6 +239,10 @@ def start_deployment(client, tokens, primary, candidate):
     assert rolled_back["state"] == "ROLLED_BACK" and rolled_back["rollback_target"] == primary
     assert client.post(f"{path}/transitions", headers=admin, json=rollback).json() == rolled_back
     moderate("The orchard is open.")
+    graph = client.get(f"{passport_path}/graph", headers=tokens["auditor"]).raise_for_status().json()
+    historical = next(node for node in graph["nodes"] if node["kind"] == "deployment")
+    assert historical["attributes"] == reference
+    assert client.post(f"{passport_path}/replay", headers=tokens["reviewer"]).json() == passport["assessment"]
     events = client.get(f"{path}/events", headers=tokens["auditor"]).raise_for_status().json()
     assert all(row["verified"] for row in events)
     assert [row["event"]["snapshot"]["state"] for row in events][-3:] == ["PAUSED", "ROLLBACK_PENDING", "ROLLED_BACK"]

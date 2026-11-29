@@ -86,3 +86,12 @@ outcome and reviewer in the Safety Graph. Legacy or local credentials
 cannot establish a named reviewer. Existing resolutions remain readable
 without adding inferred attribution. The outcome is a separate persisted
 event and leaves the passport signature unchanged.
+
+A new passport with verified text inference from a configured Guardian
+champion can also include the signed `text_deployment` reference. It captures
+the revision observed when the passport is saved, model digests, approval
+and evaluation identifiers, and the runtime. The `champion_only` assignment
+records that the Decision Passport endpoint used the primary classifier.
+Advisory candidate samples from the text moderation endpoint never affect
+passport scores. The Safety Graph reads the stored reference, so later
+rollout changes cannot rewrite the earlier graph or its assessment replay.

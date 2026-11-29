@@ -384,3 +384,9 @@ validation for the actual deployment.
   and re-upgrade on SQLite and PostgreSQL 17. Seven targeted tests covered
   history, signature compatibility and tenant-scoped reads, and Chromium
   verified that the linked outcome appears in the graph.
+- New Decision Passports can capture the matching Guardian revision, verified
+  champion digest, configured candidate digest, approval and evaluation
+  references, and actual champion-only execution. A signed ONNX integration
+  verifies the historical graph and assessment replay after rollback.
+- A fresh dependency audit passed all 13 profiles with the Guardian and
+  reviewer changes. [Dependency CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46302359391)

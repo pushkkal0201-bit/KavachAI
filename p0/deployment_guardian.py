@@ -360,10 +360,14 @@ def transition(ident: RunId, body: Transition, request: Request, engine: Databas
         return item
 
 
-def sampling_config(conn: Connection, champion: str, candidate: str, key: bytes | None) -> tuple[bool, Deployment | None]:
-    row = conn.execute(select(deployments).where(
+def runtime_pair(conn: Connection, champion: str, candidate: str) -> RowMapping | None:
+    return conn.execute(select(deployments).where(
         deployments.c.champion == champion, deployments.c.candidate == candidate,
     )).mappings().first()
+
+
+def sampling_config(conn: Connection, champion: str, candidate: str, key: bytes | None) -> tuple[bool, Deployment | None]:
+    row = runtime_pair(conn, champion, candidate)
     if row is None:
         return False, None
     if key is None:

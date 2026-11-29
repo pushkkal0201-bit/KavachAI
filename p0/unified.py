@@ -12,12 +12,16 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
+from artifacts import Digest
 from audio import AudioAssessment, Finding, JobId
 from authorization import Principal
 from config import Settings
 from core import TextClassifier
 from decision_delivery import RETENTION, enqueue, lock_delivery, serialize
 from decision_signing import DecisionSigner, Signature, VerificationStatus
+from deployment_guardian import State as DeploymentState
+from deployment_guardian import read_current, runtime_pair
+from evaluation_api import RunId
 from guardrails import SIGNALS, LocalGuardrailProvider, Signal, Stage, assess
 from inference import Inference
 from jobs import JobKind, JobQueue
@@ -109,6 +113,19 @@ class DecisionAssessment(BaseModel):
     policy: RiskAssessment
 
 
+class TextDeploymentReference(BaseModel):
+    id: RunId
+    revision: int
+    state: DeploymentState
+    champion_sha256: Digest
+    candidate_sha256: Digest
+    approval_id: RunId | None
+    champion_evaluation_id: RunId | None
+    candidate_evaluation_id: RunId | None
+    runtime: Literal["onnxruntime"]
+    assignment: Literal["champion_only"] = "champion_only"
+
+
 class Passport(BaseModel):
     id: DecisionId
     created_at: float
@@ -120,6 +137,7 @@ class Passport(BaseModel):
     assessment: DecisionAssessment
     signature: Signature | None = None
     actor: Principal | None = None
+    text_deployment: TextDeploymentReference | None = None
 
 
 def known_signals(values: list[str]) -> list[Signal]:
@@ -311,9 +329,29 @@ def existing_decision(conn: Connection, token: str, digest: str) -> dict | None:
     return public_record(row.record)
 
 
+def text_deployment_reference(
+    conn: Connection, evidence: list[Evidence], settings: Settings, principal: Principal | None,
+) -> TextDeploymentReference | None:
+    champion, candidate = settings.model_sha256, settings.shadow_candidate_sha256
+    if principal is None or not (champion and candidate and settings.onnx_graph and settings.audit_key):
+        return None
+    if not any(item.source == "text" and item.models.get("sha256") == champion for item in evidence):
+        return None
+    row = runtime_pair(conn, champion, candidate)
+    if row is None or row["tenant"] != principal.tenant:
+        return None
+    item = read_current(conn, row, settings.audit_key.get_secret_value().encode())
+    return TextDeploymentReference(
+        id=item.id, revision=item.revision, state=item.state,
+        champion_sha256=champion, candidate_sha256=candidate, approval_id=item.approval,
+        champion_evaluation_id=item.champion_evaluation, candidate_evaluation_id=item.candidate_evaluation,
+        runtime="onnxruntime",
+    )
+
+
 def persist(
     body: DecisionRequest, evidence: list[Evidence], engine: Database, signer: DecisionSigner | None,
-    webhook: str | None, idempotency: tuple[str, str] | None, principal: Principal | None,
+    settings: Settings, idempotency: tuple[str, str] | None, principal: Principal | None,
 ) -> dict:
     ident = uuid4()
     with engine.begin() as conn:
@@ -328,6 +366,7 @@ def persist(
             id=ident.hex, created_at=time(), review_id=review.id, evidence=evidence,
             aggregation=body.aggregation, policy_snapshot=policy,
             assessment=calculate(evidence, body.aggregation, policy), actor=principal,
+            text_deployment=text_deployment_reference(conn, evidence, settings, principal),
         )
         if signer:
             record.signature = signer.sign(record.model_dump(mode="json"))
@@ -341,8 +380,8 @@ def persist(
             conn.execute(decision_idempotency.insert().values(
                 key=token, payload_digest=digest, decision_id=record.id, expires_at=record.created_at + RETENTION,
             ))
-        if webhook:
-            enqueue(conn, webhook, record.id, record.review_id, record.created_at)
+        if settings.decision_webhook_url:
+            enqueue(conn, settings.decision_webhook_url, record.id, record.review_id, record.created_at)
     return document
 
 
@@ -374,7 +413,7 @@ async def create_decision(
     evidence = await collect(body, request)
     signer: DecisionSigner | None = request.app.state.decision_signer
     result = await asyncio.to_thread(
-        persist, body, evidence, engine, signer, settings.decision_webhook_url, idempotency, principal,
+        persist, body, evidence, engine, signer, settings, idempotency, principal,
     )
     return JSONResponse(result, status_code=201)
 
