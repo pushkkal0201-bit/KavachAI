@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "monitoring", "jobs",
+  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "benchmarks", "monitoring", "jobs",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -291,6 +291,65 @@ submit("evaluation-form", "evaluation-status", async (event) => {
   const report = await post("/v1/evaluations", dataset);
   show("evaluation-result", report);
   return "Evaluation saved.";
+});
+
+submit("benchmark-form", "benchmark-status", async () => {
+  for (const id of ["benchmark-summary", "benchmark-chart-panel", "benchmark-table", "benchmark-missing"]) {
+    element(id).hidden = true;
+  }
+  const baseline = encodeURIComponent(value("baseline-run"));
+  const candidate = encodeURIComponent(value("candidate-run"));
+  const report = await request(`/v1/evaluations/${baseline}/compare/${candidate}`);
+  const summary = element("benchmark-summary");
+  summary.replaceChildren();
+  for (const [label, text] of [
+    ["Dataset type", report.dataset_kind],
+    ["Compared metrics", report.changes.length],
+    ["Regressions", report.regressions],
+  ]) {
+    const box = document.createElement("div");
+    const title = document.createElement("dt");
+    title.textContent = label;
+    const count = document.createElement("dd");
+    count.textContent = text;
+    box.append(title, count);
+    summary.append(box);
+  }
+  summary.hidden = false;
+  const rows = element("benchmark-rows");
+  const metric = element("benchmark-metric");
+  rows.replaceChildren();
+  metric.replaceChildren();
+  for (const [index, measure] of report.changes.entries()) {
+    const row = rows.insertRow();
+    addText(row, measure.category);
+    addText(row, measure.group);
+    addText(row, measure.metric);
+    addText(row, measure.baseline.toFixed(3));
+    addText(row, measure.candidate.toFixed(3));
+    addText(row, `${measure.delta.toFixed(3)}${measure.regression ? " · regression" : ""}`);
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = `${measure.category} / ${measure.group} / ${measure.metric}`;
+    metric.append(option);
+  }
+  function selectMetric() {
+    const measure = report.changes[Number(metric.value)];
+    if (measure) chart("benchmark-chart", { Baseline: measure.baseline, Candidate: measure.candidate });
+  }
+  metric.onchange = selectMetric;
+  selectMetric();
+  element("benchmark-chart-panel").hidden = !report.changes.length;
+  element("benchmark-table").hidden = !report.changes.length;
+  const missing = element("benchmark-missing-list");
+  missing.replaceChildren();
+  for (const label of report.incomplete) {
+    const item = document.createElement("li");
+    item.textContent = label;
+    missing.append(item);
+  }
+  element("benchmark-missing").hidden = !report.incomplete.length;
+  return report.changes.length ? "Comparison loaded." : "No comparable measurements.";
 });
 
 const monitored = {

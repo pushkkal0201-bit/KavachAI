@@ -1,10 +1,12 @@
 """Exercise the operations dashboard against a live, migrated local API."""
 import io
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import time
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -23,6 +25,11 @@ def api(tmp_path):
         API_KEY=API_KEY,
         KAVACH_JOB_WORKER="true",
     )
+    if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
+        env.update(
+            KAVACH_AUDIO_MODEL_PATH=snapshot,
+            KAVACH_AUDIO_MODEL_MANIFEST=str(Path("models/whisper-tiny.json").resolve()),
+        )
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env, check=True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -161,4 +168,98 @@ def test_connected_moderation_and_provenance(api):
         assert page.locator("html").get_attribute("data-theme") != before
         assert page.evaluate("document.documentElement.scrollWidth") == 390
         assert not errors
+        browser.close()
+
+
+@pytest.mark.parametrize("medium", ["video", "audio"])
+def test_media_upload_through_live_browser(api, tmp_path, medium):
+    from video_smoke import synthetic_video
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg is optional")
+    filters = subprocess.run([ffmpeg, "-filters"], capture_output=True, timeout=5, check=True)
+    if b"flite" not in filters.stdout:
+        pytest.skip("Fixture needs FFmpeg libflite")
+    if medium == "audio" and not os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
+        pytest.skip("Configure the local pinned audio snapshot for this browser smoke")
+    if medium == "video":
+        clip = synthetic_video(tmp_path, ffmpeg)
+    else:
+        clip = tmp_path / "garden.wav"
+        subprocess.run([
+            ffmpeg, "-v", "error", "-f", "lavfi", "-i",
+            "flite=text='The garden has yellow flowers. We will water the plants tomorrow.':voice=slt",
+            "-ar", "16000", "-ac", "1", str(clip),
+        ], timeout=15, check=True)
+
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page()
+        page.goto(str(api.base_url.join("/dashboard/")))
+        page.get_by_label("API key").fill(API_KEY)
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_role("link", name=medium.capitalize(), exact=True).click()
+        page.locator(f"#{medium}-file").set_input_files(str(clip))
+        page.get_by_role("button", name=f"Submit {medium} job").click()
+        playwright.expect(page.locator(f"#{medium}-status")).to_have_text("succeeded", timeout=25000)
+        text = '"language": "en"' if medium == "audio" else "possible_email"
+        playwright.expect(page.locator(f"#{medium}-result")).to_contain_text(text)
+        browser.close()
+
+
+def test_benchmark_comparison_from_persisted_reports(api, tmp_path):
+    from sqlalchemy import create_engine
+
+    from core import TextClassifier
+    from evaluation import Dataset, evaluate_dataset
+    from evaluation_api import EvaluationRun, save_evaluation
+
+    dataset = Dataset.model_validate({
+        "schema_version": 1, "version": "browser-fixture", "source": "Synthetic garden fixtures",
+        "license": "CC0-1.0", "kind": "synthetic", "categories": ["sample"],
+        "samples": [
+            {"text": "Blue garden", "split": "validation", "labels": {"sample": True}},
+            {"text": "Red garden", "split": "validation", "labels": {"sample": False}},
+            {"text": "Blue park", "split": "test", "labels": {"sample": True}},
+            {"text": "Red park", "split": "test", "labels": {"sample": False}},
+        ],
+    })
+    engine = create_engine(f"sqlite:///{(tmp_path / 'dashboard.db').as_posix()}")
+    records = []
+    try:
+        for revision, flip in (("fixture-baseline", False), ("fixture-candidate", True)):
+            classifier = TextClassifier(lambda text: [{
+                "label": "sample", "score": 0.9 if (text.startswith("Blue") != (flip and "park" in text)) else 0.1,
+            }])
+            record = EvaluationRun(
+                id=uuid4().hex, created_at=time.time(), elapsed_seconds=0.0, sample_count=4,
+                model_sha256=None, report=evaluate_dataset(dataset, "a" * 64, classifier, revision),
+            )
+            save_evaluation(engine, record)
+            records.append(record.id)
+    finally:
+        engine.dispose()
+
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844}, color_scheme="light")
+        page.goto(str(api.base_url.join("/dashboard/#benchmarks")))
+        page.get_by_label("API key").fill(API_KEY)
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Baseline run ID").fill(records[0])
+        page.get_by_label("Candidate run ID").fill(records[1])
+        page.get_by_role("button", name="Compare evaluations").click()
+        playwright.expect(page.locator("#benchmark-status")).to_have_text("Comparison loaded.")
+        row = page.get_by_role("row").filter(has_text="auroc")
+        playwright.expect(row).to_contain_text("1.000")
+        playwright.expect(row).to_contain_text("0.000")
+        playwright.expect(row).to_contain_text("regression")
+        playwright.expect(page.locator("#benchmark-summary")).to_contain_text("synthetic")
+        page.get_by_label("Chart metric").select_option(label="sample / ranking / auroc")
+        playwright.expect(page.get_by_label("Baseline", exact=True)).to_have_attribute("value", "1")
+        playwright.expect(page.get_by_label("Candidate", exact=True)).to_have_attribute("value", "0")
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
+        if screenshot := os.environ.get("KAVACH_BROWSER_BENCHMARK_SCREENSHOT"):
+            page.screenshot(path=screenshot, full_page=True)
         browser.close()

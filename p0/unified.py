@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
@@ -291,7 +292,13 @@ async def collect(body: DecisionRequest, request: Request) -> list[Evidence]:
     return evidence
 
 
-def existing_decision(conn: Connection, token: str, digest: str) -> Passport | None:
+def public_record(stored: dict) -> dict:
+    passport = Passport.model_validate(stored)
+    # Preserve the exact signed field set across schema extensions.
+    return stored if passport.signature else passport.model_dump(mode="json")
+
+
+def existing_decision(conn: Connection, token: str, digest: str) -> dict | None:
     row = conn.execute(select(decision_idempotency.c.payload_digest, decisions.c.record).join(
         decisions, decisions.c.id == decision_idempotency.c.decision_id,
     ).where(
@@ -301,13 +308,13 @@ def existing_decision(conn: Connection, token: str, digest: str) -> Passport | N
         return None
     if not hmac.compare_digest(row.payload_digest, digest):
         raise HTTPException(409, "Idempotency key already used for a different request")
-    return Passport.model_validate(row.record)
+    return public_record(row.record)
 
 
 def persist(
     body: DecisionRequest, evidence: list[Evidence], engine: Database, signer: DecisionSigner | None,
     webhook: str | None, idempotency: tuple[str, str] | None, principal: Principal | None,
-) -> Passport:
+) -> dict:
     ident = uuid4()
     with engine.begin() as conn:
         if idempotency is not None:
@@ -324,8 +331,9 @@ def persist(
         )
         if signer:
             record.signature = signer.sign(record.model_dump(mode="json"))
+        document = record.model_dump(mode="json")
         conn.execute(decisions.insert().values(
-            id=record.id, created_at=record.created_at, record=record.model_dump(mode="json"),
+            id=record.id, created_at=record.created_at, record=document,
         ))
         if idempotency is not None:
             token, digest = idempotency
@@ -335,14 +343,14 @@ def persist(
             ))
         if webhook:
             enqueue(conn, webhook, record.id, record.review_id, record.created_at)
-    return record
+    return document
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=Passport)
 async def create_decision(
     body: DecisionRequest, request: Request, engine: Database,
     idempotency_key: Annotated[str | None, Header(pattern=r"^[a-zA-Z0-9_.-]{8,128}$")] = None,
-) -> Passport:
+) -> JSONResponse:
     settings: Settings = request.app.state.settings
     principal: Principal | None = getattr(request.state, "principal", None)
     idempotency = None
@@ -355,28 +363,29 @@ async def create_decision(
         digest = hmac.digest(secret, b"body:" + serialize(body.model_dump(mode="json")), "sha256").hex()
         idempotency = (token, digest)
 
-        def cached() -> Passport | None:
+        def cached() -> dict | None:
             with engine.connect() as conn:
                 return existing_decision(conn, token, digest)
 
         existing = await asyncio.to_thread(cached)
         if existing is not None:
-            return existing
+            return JSONResponse(existing, status_code=201)
 
     evidence = await collect(body, request)
     signer: DecisionSigner | None = request.app.state.decision_signer
-    return await asyncio.to_thread(
+    result = await asyncio.to_thread(
         persist, body, evidence, engine, signer, settings.decision_webhook_url, idempotency, principal,
     )
+    return JSONResponse(result, status_code=201)
 
 
 @router.get("", response_model=list[Passport])
-def list_decisions(engine: Database) -> list[Passport]:
+def list_decisions(engine: Database) -> JSONResponse:
     with engine.connect() as conn:
         rows = conn.scalars(select(decisions.c.record).order_by(
             decisions.c.created_at.desc(), decisions.c.id.desc(),
         ).limit(100))
-        return [Passport.model_validate(row) for row in rows]
+        return JSONResponse([public_record(row) for row in rows])
 
 
 def read_raw_decision(ident: str, engine: Database) -> dict:
@@ -387,9 +396,9 @@ def read_raw_decision(ident: str, engine: Database) -> dict:
     return row
 
 
-@router.get("/{ident}")
-def read_decision(ident: DecisionId, engine: Database) -> Passport:
-    return Passport.model_validate(read_raw_decision(ident, engine))
+@router.get("/{ident}", response_model=Passport)
+def read_decision(ident: DecisionId, engine: Database) -> JSONResponse:
+    return JSONResponse(public_record(read_raw_decision(ident, engine)))
 
 
 class Verification(BaseModel):
@@ -415,5 +424,5 @@ def verify_decision(ident: DecisionId, request: Request, engine: Database) -> Ve
 
 @router.post("/{ident}/replay")
 def replay(ident: DecisionId, engine: Database) -> DecisionAssessment:
-    record = read_decision(ident, engine)
+    record = Passport.model_validate(read_raw_decision(ident, engine))
     return calculate(record.evidence, record.aggregation, record.policy_snapshot)

@@ -66,3 +66,8 @@ The support floor applies to each interval's denominator. For example, a
 large group with too few negative examples still has no false-positive
 interval. The estimates assume independent observations and do not provide
 a significance test for differences between groups.
+
+To create an accessible offline HTML visualization alongside the JSON, add
+`--fairlearn-html /private/new-report.html` to the evaluator command. Use a
+new destination. The HTML shows held-out language group rates, support and
+intervals using native meters and tables.

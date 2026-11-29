@@ -122,6 +122,12 @@ def test_ed25519_rotation_and_tamper_detection(tmp_path, monkeypatch):
         record = client.post("/v1/decisions", json={"text": "Synthetic garden"}).json()
         path = f"/v1/decisions/{record['id']}/verify"
         assert client.get(path).json()["status"] == "verified"
+        # Simulate an older passport produced before actor provenance was added.
+        record.pop("actor")
+        record["signature"] = main.app.state.decision_signer.sign(record).model_dump(mode="json")
+        with main.app.state.storage.engine.begin() as conn:
+            conn.execute(decisions.update().where(decisions.c.id == record["id"]).values(record=record))
+        assert client.get(f"/v1/decisions/{record['id']}").json() == record
     monkeypatch.setenv("KAVACH_DECISION_SIGNING_KEY_PATH", str(second))
     with TestClient(main.app) as client:
         rotated = client.post("/v1/decisions", json={"text": "Synthetic river"}).json()

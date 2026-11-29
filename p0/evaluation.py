@@ -221,7 +221,10 @@ def main() -> None:
     parser.add_argument("model_path")
     parser.add_argument("model_revision", help="Immutable upstream revision or local artifact ID")
     parser.add_argument("--fairlearn", action="store_true", help="Optional offline language-group diagnostics")
+    parser.add_argument("--fairlearn-html", type=Path, help="Create a new language-group HTML report")
     args = parser.parse_args()
+    if args.fairlearn_html and not args.fairlearn:
+        parser.error("--fairlearn-html requires --fairlearn")
     try:
         dataset, digest = load_dataset(args.dataset)
         classifier = TextClassifier(load_local_classifier(args.model_path))
@@ -231,6 +234,18 @@ def main() -> None:
         report = evaluate_dataset(dataset, digest, classifier, args.model_revision, fairlearn=args.fairlearn)
     except (ValueError, ImportError):
         parser.exit(2, "Evaluation profile unavailable or invalid. Check optional dependencies and input.\n")
+    if args.fairlearn_html:
+        from fairness_audit import render_language_audit
+
+        try:
+            audit = report["fairlearn_language_audit"]
+            if not isinstance(audit, dict):
+                raise ValueError("Expected language audit metrics")
+            output = render_language_audit(audit)
+            with args.fairlearn_html.open("x", encoding="utf-8") as target:
+                target.write(output)
+        except (OSError, ValueError):
+            parser.exit(2, "Could not create a new HTML report. Choose a new destination.\n")
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

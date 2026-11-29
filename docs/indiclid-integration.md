@@ -49,3 +49,9 @@ adapter. Tests with digest mismatches or abstention remain separate.
 The CI matrix probes the official package on Linux and Windows. Results
 for the upstream release weights still require independently verified
 artifacts and license review.
+
+The first Windows runtime job reached MSVC but the upstream build omitted
+the C++17 switch, so compilation stopped at std::string_view. The CI
+profile now sets `CL=/std:c++17 /utf-8` for this source build. In Windows
+PowerShell, set `$env:CL = '/std:c++17 /utf-8'` before installing the optional
+profile with Microsoft C++ Build Tools available.

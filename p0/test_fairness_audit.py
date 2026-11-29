@@ -89,3 +89,16 @@ def test_group_confusion_counts_and_denominator_specific_intervals():
     assert group["intervals"]["false_negative_rate"] is None
     assert group["intervals"]["false_positive_rate"] == pytest.approx([0.11186, 0.46870], abs=1e-5)
     assert result["interval_method"] == "wilson_95_descriptive"
+
+
+
+def test_html_language_report_only_renders_aggregate_metrics():
+    pytest.importorskip("fairlearn")
+    from fairness_audit import render_language_audit
+
+    audit = language_group_metrics(fixture_rows() * 15, 0.5)
+    report = render_language_audit({"<check>": {"review": audit}})
+    assert "<h2>&lt;check&gt;</h2>" in report
+    assert "<meter" in report
+    assert '<th scope="row">hi</th>' in report
+    assert "False-positive rate" in report

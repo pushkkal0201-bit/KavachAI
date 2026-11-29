@@ -3,6 +3,7 @@
 Uses only numeric held-out observations; does not infer sensitive traits,
 make enforcement decisions, or claim demographic fairness.
 """
+import html
 import math
 import re
 from collections import Counter
@@ -110,3 +111,49 @@ def language_group_metrics(
         "max_minus_min": differences, "status": status,
         "production_approved": False,
     }
+
+
+def render_language_audit(audits: dict) -> str:
+    """Render the existing aggregate report without source text or external assets."""
+    def rate_cell(value: float | None, interval: list[float] | None, name: str) -> str:
+        if value is None:
+            return "<td>Unavailable</td>"
+        bounds = f" ({interval[0]:.1%}–{interval[1]:.1%})" if interval else ""
+        return f'<td><meter min="0" max="1" value="{value:.6f}" aria-label="{name}"></meter> {value:.1%}{bounds}</td>'
+
+    sections = []
+    for category, thresholds in sorted(audits.items()):
+        sections.append(f"<h2>{html.escape(category)}</h2>")
+        for stage in ("review", "block"):
+            audit = thresholds.get(stage)
+            if not audit or not audit["groups"]:
+                sections.append(f"<p>{stage.capitalize()} metrics unavailable.</p>")
+                continue
+            sections.append(
+                f'<table><caption>{stage.capitalize()} threshold {audit["threshold"]:.2f}</caption>'
+                '<thead><tr><th scope="col">Language</th><th scope="col">Rows</th>'
+                '<th scope="col">Selection rate</th><th scope="col">False-positive rate</th>'
+                '<th scope="col">False-negative rate</th></tr></thead><tbody>'
+            )
+            for language, group in sorted(audit["groups"].items()):
+                cells = "".join(
+                    rate_cell(group[metric], group["intervals"][metric], label)
+                    for metric, label in (
+                        ("selection_rate", "Selection rate"), ("false_positive_rate", "False-positive rate"),
+                        ("false_negative_rate", "False-negative rate"),
+                    )
+                )
+                sections.append(
+                    f'<tr><th scope="row">{html.escape(language)}</th><td>{group["rows"]}</td>{cells}</tr>'
+                )
+            sections.append("</tbody></table>")
+            if audit["suppressed_groups"]:
+                sections.append(f'<p>Groups below the support floor: {audit["suppressed_groups"]}</p>')
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Language-group evaluation</title>'
+        '<style>body{font-family:system-ui;margin:2rem;color:#102034}table{border-collapse:collapse}'
+        'th,td{padding:.6rem;text-align:left;border-bottom:1px solid #d2dce7}'
+        'meter{width:6rem;accent-color:#0b6b58}</style>'
+        '<h1>Language-group evaluation</h1><p>Held-out rates with descriptive 95% Wilson intervals where supported.</p>'
+        + "".join(sections) + "</html>"
+    )

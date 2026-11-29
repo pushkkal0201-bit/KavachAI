@@ -268,3 +268,14 @@ validation for the actual deployment.
 - The repaired local environment passed 103 combined tests, with the two
   optional PyTorch smoke cases skipped. Ruff and mypy passed. PyTorch
   serving smoke remains covered by the independent foundation CI job.
+- At 7090d95 the foundation, Fairlearn and both MLflow/Evidently platform
+  jobs passed. IndicLID passed on Linux. Windows source compilation reported
+  that MSVC could not resolve std::string_view. The native Windows job now
+  explicitly selects C++17 and UTF-8.
+- The dashboard benchmark comparison uses persisted evaluation reports with
+  matching protocols and datasets, rendered in the existing Figma-backed
+  semantic color system. Verified on mobile Chromium with actual API reads,
+  missing-metric states and selectable metric bars. Desktop and mobile media
+  uploads ran against FFmpeg and the optional pinned Whisper checkpoint.
+  Offline Fairlearn reports now have an HTML visualization. Signed passports
+  preserve the original signed field set when retrieved after schema extensions.

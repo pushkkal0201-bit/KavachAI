@@ -41,6 +41,7 @@
         <a href="#policy" data-view="policy">Policy studio</a>
         <a href="#models" data-view="models">Model registry</a>
         <a href="#evaluation" data-view="evaluation">Evaluation laboratory</a>
+        <a href="#benchmarks" data-view="benchmarks">Benchmark comparison</a>
         <p>System</p>
         <a href="#monitoring" data-view="monitoring">Monitoring</a>
         <a href="#jobs" data-view="jobs">Text job lookup</a>
@@ -256,6 +257,35 @@
             </div>
           </form>
 <p id="evaluation-status" role="status"></p><pre id="evaluation-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="benchmarks" hidden>
+        <h1>Benchmark comparison</h1>
+        <section>
+          <form id="benchmark-form">
+            <div class="fields">
+              <div><label for="baseline-run">Baseline run ID</label><input id="baseline-run" required maxlength="32" pattern="[a-f0-9]{32}"></div>
+              <div><label for="candidate-run">Candidate run ID</label><input id="candidate-run" required maxlength="32" pattern="[a-f0-9]{32}"></div>
+            </div>
+            <button>Compare evaluations</button>
+          </form>
+          <p id="benchmark-status" role="status"></p>
+          <dl id="benchmark-summary" class="stats" hidden></dl>
+          <div id="benchmark-chart-panel" hidden>
+            <label for="benchmark-metric">Chart metric</label>
+            <select id="benchmark-metric"></select>
+            <ul id="benchmark-chart" class="chart" aria-label="Baseline and candidate scores"></ul>
+          </div>
+          <div id="benchmark-table" class="table-wrap" tabindex="0" role="region" aria-label="Evaluation comparisons" hidden>
+            <table>
+              <thead><tr><th scope="col">Category</th><th scope="col">Group</th><th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">Candidate</th><th scope="col">Change</th></tr></thead>
+              <tbody id="benchmark-rows"></tbody>
+            </table>
+          </div>
+          <details id="benchmark-missing" hidden>
+            <summary>Missing metrics</summary>
+            <ul id="benchmark-missing-list"></ul>
+          </details>
         </section>
       </article>
       <article data-views="monitoring" hidden>
