@@ -1,0 +1,52 @@
+# Optional offline MLOps integrations
+
+[MLflow v3.18.0](https://github.com/mlflow/mlflow/tree/v3.18.0) and
+[Evidently v0.7.23](https://github.com/evidentlyai/evidently/tree/v0.7.23)
+are Apache-2.0 dependencies. Retain their applicable license/NOTICE
+materials when redistributing. No upstream source is vendored.
+
+Install in separate Python 3.11 environments from p0, not the serving image:
+
+```sh
+python -m pip install -r requirements.txt -r requirements-mlflow.txt
+python mlflow_export.py /private/evaluation.json /private/tracking
+```
+
+The input can be a native offline report or a saved API evaluation envelope.
+A local SQLite experiment receives only allowlisted numeric metrics, coverage
+counts, dataset digest, hashed model revision and hashed category identifiers.
+It never logs raw text, model files, dataset paths or arbitrary metadata.
+The operator must use a trusted private directory and reviewed reports.
+Re-export creates a new run. This is tracking, not deployment registration
+or approval. No artifact deserialization or remote tracking URI is supported.
+
+In a separate environment:
+
+```sh
+python -m pip install -r requirements.txt -r requirements-drift.txt
+python drift_audit.py /private/reference.json /private/current.json
+```
+
+Both files must be numeric JSON arrays of 100–20,000 finite probabilities.
+Use windows for the same category, model revision, sampling procedure and
+population; this operator responsibility is not verified by the adapter.
+The fixed Wasserstein threshold 0.05 is a candidate diagnostic convention,
+not a calibrated alert threshold. Evidently computes the distribution
+distance; only aggregate results leave the calculation. No drift does not
+prove stable accuracy. No live monitoring, approval or automatic rollback
+is enabled. Telemetry opt-outs are set; use network isolation if needed.
+
+No database migration to KavachAI is required. Omit these tools and remove
+their optional environments to roll back; keep tracking data separately.
+The existing registry, policy and approval workflow remain authoritative.
+
+```sh
+python -m pytest -q test_upstream_mlops.py
+python benchmark_upstream_mlops.py mlflow
+python benchmark_upstream_mlops.py drift
+```
+
+Run the matching benchmark in its own environment. CI exercises real local
+MLflow readback and Evidently same/shifted distributions on Linux and Windows,
+publishes actual timings and separately audits the dependency profiles.
+Results remain pending until CI is inspected. No representative data used.

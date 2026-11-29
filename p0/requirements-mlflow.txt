@@ -1,0 +1,2 @@
+# Optional offline tracking (Apache-2.0).
+mlflow==3.18.0

@@ -147,3 +147,5 @@ proposed new adapters remain pending. No upstream repository was cloned.
 First implementation: optional [Fairlearn adapter](fairlearn-integration.md) using MetricFrame in the offline evaluator; version 0.15.0 pinned, no base dependency or database migration. Unit tests, real-library tests, CPU benchmark and separate cross-platform CI/audit added. Actual integration verification and benchmarks pending CI.
 
 Observed Fairlearn Linux and Windows integration tests, all nine dependency audits and measured numeric benchmarks are documented in [Fairlearn integration evidence](fairlearn-integration.md#observed-verification-at-6301d69). Other new upstream adapters are pending.
+
+U2/U3 increment: [MLflow and Evidently offline adapters](upstream-mlops.md) implemented with separate optional dependencies and cross-platform CI. Native serving and approval unchanged; real-library verification pending. Live lifecycle and monitoring still pending.

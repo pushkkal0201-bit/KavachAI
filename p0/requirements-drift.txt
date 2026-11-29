@@ -1,0 +1,2 @@
+# Optional offline numeric drift (Apache-2.0).
+evidently==0.7.23
