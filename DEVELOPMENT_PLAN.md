@@ -48,3 +48,15 @@ No real-model evaluation evidence or approved model artifacts were present.
 - P2–P15 remain pending under the requested phase gates. Existing Kubernetes
   and Grafana files from PR #1 are foundation work. Later phase verification
   remains pending.
+
+### Deployment verification
+
+- The Python 3.11 CPU image built successfully. Alembic upgraded SQLite
+  inside a read-only container with a writable temporary database mount.
+- The PostgreSQL and Redis Compose profile started and returned HTTP 200
+  from `/ready` with both dependency checks healthy. The test profile was
+  stopped and its disposable volumes removed.
+- Compose validated the combined base, PostgreSQL and observability
+  configuration. Live Grafana scraping and Kubernetes rollout remain pending.
+- The local suite passed 24 tests on Python 3.12. Ruff's E4, E7, E9 and F
+  checks passed. CI runs Linux and Windows separately.
