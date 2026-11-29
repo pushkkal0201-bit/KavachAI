@@ -1,0 +1,29 @@
+name: Optional dataset quality
+on:
+  push:
+    paths:
+      - 'p0/dataset_quality.py'
+      - 'p0/test_dataset_quality.py'
+      - 'p0/requirements-quality.txt'
+      - '.github/workflows/upstream-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cleanlab:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: p0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt -r requirements-quality.txt
+      - run: python -c "import cleanlab; print(cleanlab.__version__)"
+      - run: python -m pytest -q test_dataset_quality.py

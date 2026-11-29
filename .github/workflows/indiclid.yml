@@ -6,6 +6,7 @@ on:
       - 'p0/test_indiclid_adapter.py'
       - 'p0/requirements-indiclid.txt'
       - '.github/workflows/indiclid.yml'
+      - 'scripts/install-indiclid-windows.ps1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,9 +26,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Set the C++ standard for the upstream MSVC build
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements-indiclid.txt
+        if: runner.os != 'Windows'
+      - name: Build upstream fastText with MSVC compatibility options
         if: runner.os == 'Windows'
-        run: '"CL=/std:c++17 /utf-8" >> $env:GITHUB_ENV'
-      - run: python -m pip install -r requirements.txt -r requirements-indiclid.txt
+        run: ../scripts/install-indiclid-windows.ps1 -Python python -CacheDirectory "$env:RUNNER_TEMP"
       - run: python -c "import fasttext"
       - run: python -m pytest -q test_indiclid_adapter.py

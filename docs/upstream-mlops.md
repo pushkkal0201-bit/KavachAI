@@ -69,3 +69,8 @@ On local Linux with Python 3.12.14, Evidently 0.7.23, pandas 2.3.3 and NumPy
 2.5.5, the median was 28.706 ms for five comparisons of two 5,000-score
 synthetic windows. Fairlearn 0.15.0 measured 50.178 ms for five 5,000-row
 numeric runs with the new group diagnostics on the same environment.
+
+Downloaded Evidently CI benchmarks at 7090d95 measured 39.561 ms on Linux
+and 33.354 ms on Windows with Evidently 0.7.23, pandas 2.3.3 and NumPy 2.4.6.
+Both ran the same 5,000-score synthetic comparison on CPU with five measured
+repetitions. [Cross-platform results](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46297061161)

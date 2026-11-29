@@ -55,3 +55,12 @@ the C++17 switch, so compilation stopped at std::string_view. The CI
 profile now sets `CL=/std:c++17 /utf-8` for this source build. In Windows
 PowerShell, set `$env:CL = '/std:c++17 /utf-8'` before installing the optional
 profile with Microsoft C++ Build Tools available.
+
+The C++17 setting advanced the Windows build to a separate upstream use of
+the POSIX `ssize_t` name. The optional installer uses a small, temporary
+MSVC compatibility header mapping that name to Python's native signed
+size type. It leaves the published fastText source archive unchanged and
+checks the actual installed runtime in CI. To keep caches on the development
+drive, run the installer with your virtual-environment Python and
+`-CacheDirectory D:\DevCache`. Native verification is tracked separately
+from verification of the IndicLID release weights.

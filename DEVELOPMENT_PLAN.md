@@ -279,3 +279,15 @@ validation for the actual deployment.
   uploads ran against FFmpeg and the optional pinned Whisper checkpoint.
   Offline Fairlearn reports now have an HTML visualization. Signed passports
   preserve the original signed field set when retrieved after schema extensions.
+- U6 now has an offline Cleanlab diagnostic for declared out-of-fold
+  probabilities, exact duplicate references, numerical outliers and
+  versioned human correction proposals. Synthetic real-library tests passed
+  locally. The tool excludes held-out rows and leaves original labels intact.
+  [Dataset quality workflow](docs/dataset-quality.md)
+- Downloaded the Linux and Windows Evidently benchmarks at 7090d95 and
+  recorded exact runtime versions and medians. Windows IndicLID compilation
+  progressed from the missing C++17 flag to an upstream POSIX type name.
+  Added an isolated MSVC compatibility header. Fresh CI is required.
+- The combined local run passed 109 cases with two optional PyTorch skips.
+  It included real Cleanlab, browser media uploads, signing, Redis and the
+  optional evaluation profiles. Ruff, mypy and JavaScript syntax passed.
