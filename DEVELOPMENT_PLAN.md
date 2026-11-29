@@ -26,7 +26,7 @@ validation for the actual deployment.
 | --- | --- | --- | --- | --- | --- |
 | P0 Foundation | Implemented | Integration verified | — | Pending | Compatibility, health probes, migration and deployment checks |
 | P1 Text | In development | In development | Blocked | Pending | Bounded local inference, policy tests and real-model evaluation evidence |
-| P2 Guardrails | Pending | Pending | Pending | Pending | Defensive fixture tests and provider contracts |
+| P2 Guardrails | In development | Integration verified | Pending | Pending | Defensive fixture tests and provider contracts |
 | P3 Images | Pending | Pending | Pending | Pending | Validated image pipeline and licensed evaluation |
 | P4 Audio/video | Pending | Pending | Pending | Pending | Bounded processing and timeline fixtures |
 | P5 Privacy | Pending | Pending | Pending | Pending | Synthetic entity, redaction and retention tests |
@@ -52,6 +52,9 @@ validation for the actual deployment.
   in-flight work. The prior branch verification ran the pinned English
   `unitary/toxic-bert` checkpoint on CPU, returned all six expected scores and
   routed to REVIEW without calibration. It reported no accuracy or throughput.
+- P2 provides a stage-aware local guardrail provider and a verified HTTP endpoint.
+  Heuristic signals and provider failure route to REVIEW. Validation and
+  broader guardrail coverage are pending.
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact

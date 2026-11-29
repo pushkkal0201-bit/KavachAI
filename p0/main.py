@@ -17,6 +17,7 @@ from cache import ModerationCache
 from advanced import load_local_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
+from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
 from runtime import configure_runtime
@@ -209,3 +210,12 @@ def change_job(ident: JobId, action: Literal["cancel", "retry"], queue: QueueDep
     if not found:
         raise HTTPException(404, "Job not found")
     return Response(status_code=204)
+
+
+class GuardrailRequest(ModerationRequest):
+    stage: Stage
+
+
+@app.post("/v1/guardrails/check", response_model=GuardrailAssessment)
+def check_guardrail(body: GuardrailRequest) -> GuardrailAssessment:
+    return assess(LocalGuardrailProvider(), body.text, body.stage)

@@ -43,3 +43,13 @@ trust boundary.
 The Redis integration tests require a disposable Redis instance with
 `CLIENT PAUSE` available. Set `KAVACH_TEST_REDIS_URL` before running pytest
 to verify cache hits, expiry, corruption fallback, timeout and recovery.
+
+## LLM guardrails
+
+`POST /v1/guardrails/check` accepts `text` and a `stage` of `input` or
+`output`. The default local provider reports narrow heuristic signals for role
+markers, instruction overrides and possible contact information. The response
+omits the submitted text. All responses are advisory REVIEW, including empty
+signal sets and provider errors. The provider contract accepts stage-scoped
+signals from optional adapters. The local endpoint works on CPU without an
+external model or API.
