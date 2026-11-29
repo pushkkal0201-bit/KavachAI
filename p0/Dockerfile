@@ -11,7 +11,7 @@ RUN apt-get update && apt-get upgrade -y && \
     fi && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=secret,id=pip_ca \
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi; \
-    pip install --no-cache-dir --upgrade setuptools && \
+    python -m pip install --no-cache-dir --upgrade 'pip>=26.2.0' setuptools && \
     pip install --no-cache-dir -r requirements.txt && \
     if [ "$INSTALL_MODEL" = "true" ]; then \
         pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3' && \

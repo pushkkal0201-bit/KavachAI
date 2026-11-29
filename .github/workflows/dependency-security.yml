@@ -1,0 +1,44 @@
+name: Python dependency security
+on:
+  push:
+    paths:
+      - 'p0/requirements*.txt'
+      - '.github/workflows/dependency-security.yml'
+  pull_request:
+    paths:
+      - 'p0/requirements*.txt'
+      - '.github/workflows/dependency-security.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [base, model, audio, onnx, language, privacy, guardrails, signing]
+    defaults:
+      run:
+        working-directory: p0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pip-audit
+      - name: Audit resolved dependencies
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          args=(-r requirements.txt)
+          if [ "$PROFILE" != base ]; then args+=(-r "requirements-$PROFILE.txt"); fi
+          python -m pip_audit --strict --timeout 120 --progress-spinner off -f json -o "audit-$PROFILE.json" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit-${{ matrix.profile }}
+          path: p0/audit-${{ matrix.profile }}.json
+          if-no-files-found: warn

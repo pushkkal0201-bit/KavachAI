@@ -213,3 +213,8 @@ validation for the actual deployment.
   KEDA trigger uses a read-only backlog query. The local environment has no
   Kubernetes context. Rollout, scaling and production release approval remain
   pending. [Deployment profile](deploy/postgres/README.md)
+
+### Security continuation at 315fc29
+
+- Downloaded the latest image scan and SBOM from run 46292180209. The scan reported 53 HIGH and no CRITICAL findings, all HIGH entries in Debian with no listed fix; six pip advisories had listed fixes. See [security evidence](docs/security-release.md).
+- Added candidate pip remediation, fresh base-image build, automated scan/SBOM consistency checks and separate dependency-audit matrix. Fresh CI and security scan results must be recorded before release. Production approval remains pending.

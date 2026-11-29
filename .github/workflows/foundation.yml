@@ -1,5 +1,13 @@
 name: Foundation tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      enforce_release:
+        description: 'Fail the image security gate when findings remain'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -36,7 +44,7 @@ jobs:
         working-directory: p0
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t foundation:test .
+      - run: docker build --pull -t foundation:test .
       - run: docker run --rm --read-only --tmpfs /data:uid=10001,gid=10001 foundation:test alembic upgrade head
       - uses: actions/setup-python@v5
         with:
@@ -66,13 +74,20 @@ jobs:
           format: cyclonedx
           output: p0/container-sbom.cdx.json
           exit-code: '0'
+      - name: Inspect scan and SBOM identity
+        run: python3 security_report.py container-scan.json container-sbom.cdx.json --output container-security-summary.json
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: container-security
           path: |
             p0/container-scan.json
             p0/container-sbom.cdx.json
+            p0/container-security-summary.json
           if-no-files-found: error
+      - name: Enforce image release security gate
+        if: github.event_name == 'workflow_dispatch' && inputs.enforce_release
+        run: python3 security_report.py container-scan.json container-sbom.cdx.json --output container-security-summary.json --enforce
 
 
   redis:
