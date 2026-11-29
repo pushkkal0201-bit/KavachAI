@@ -46,3 +46,14 @@ a metrics-computation benchmark, not moderation throughput or accuracy.
 The dedicated Linux/Windows workflow imports the real library, runs tests and
 uploads benchmark JSON. The separate dependency audit includes the fairness
 profile. No benchmark numbers are claimed until artifacts are reviewed.
+
+## Observed verification at 6301d69
+
+- [Foundation CI for the regression fix](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294772339): eight of eight jobs passed.
+- [Optional evaluation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294889760): both Linux and Windows passed; each ran eight tests using the real Fairlearn package.
+- [Dependency security CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294889611): all nine profiles passed, including fairness. This is not container security clearance.
+- [Linux benchmark](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294889760/artifacts/15323348465): 5,000 synthetic numeric rows, five repetitions, median 0.065298717 seconds, Python 3.11.18, Fairlearn 0.15.0.
+- [Windows benchmark](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294889760/artifacts/15323143267): same synthetic workload, median 0.0791079 seconds, Python 3.11.9, Fairlearn 0.15.0.
+- [Foundation CI for the adapter](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46294889652): seven jobs had passed at inspection; the base Windows job was still running. Do not claim final success without rechecking.
+
+These downloaded benchmark artifacts measure aggregate metric calculation only, not inference throughput, fairness, real-world accuracy or release readiness. No external datasets were used.

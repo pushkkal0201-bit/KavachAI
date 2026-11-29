@@ -145,3 +145,5 @@ already present. First new integration selected: Fairlearn. All other
 proposed new adapters remain pending. No upstream repository was cloned.
 
 First implementation: optional [Fairlearn adapter](fairlearn-integration.md) using MetricFrame in the offline evaluator; version 0.15.0 pinned, no base dependency or database migration. Unit tests, real-library tests, CPU benchmark and separate cross-platform CI/audit added. Actual integration verification and benchmarks pending CI.
+
+Observed Fairlearn Linux and Windows integration tests, all nine dependency audits and measured numeric benchmarks are documented in [Fairlearn integration evidence](fairlearn-integration.md#observed-verification-at-6301d69). Other new upstream adapters are pending.
