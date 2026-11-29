@@ -183,8 +183,9 @@ export class KavachClient {
     return this.send("POST", `${this.jobPath(kind, id)}/retry`, undefined, signal);
   }
 
-  createDecision(input: DecisionInput, signal?: AbortSignal): Promise<Passport> {
-    return this.send("POST", "/v1/decisions", input, signal);
+  createDecision(input: DecisionInput, signal?: AbortSignal, idempotencyKey?: string): Promise<Passport> {
+    const headers = idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined;
+    return this.send("POST", "/v1/decisions", input, signal, headers);
   }
 
   getDecision(id: string, signal?: AbortSignal): Promise<Passport> {
@@ -204,8 +205,11 @@ export class KavachClient {
     return `${collection}/${resourceId(id)}`;
   }
 
-  private async send<T>(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-    const headers = new Headers({ Accept: "application/json" });
+  private async send<T>(
+    method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal, requestHeaders?: HeadersInit,
+  ): Promise<T> {
+    const headers = new Headers(requestHeaders);
+    headers.set("Accept", "application/json");
     if (this.apiKey) headers.set("X-API-Key", this.apiKey);
     const payload = body === undefined ? undefined : JSON.stringify(body);
     if (payload !== undefined) headers.set("Content-Type", "application/json");

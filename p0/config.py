@@ -1,5 +1,6 @@
 import logging
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +18,9 @@ class Settings(BaseSettings):
     audit_key: SecretStr | None = None
     decision_signing_key_path: str | None = None
     decision_verification_keys_path: str | None = None
+    decision_idempotency_key: SecretStr | None = None
+    decision_webhook_url: str | None = None
+    decision_webhook_secret: SecretStr | None = None
     cache_ttl: int = Field(default=300, ge=1, le=3600)
     model_version: str | None = None
     job_capacity: int = Field(default=100, ge=1, le=10000)
@@ -72,6 +76,19 @@ class Settings(BaseSettings):
             raise ValueError("Audio model requires a local path and pinned manifest")
         if self.privacy_pseudonym_key and len(self.privacy_pseudonym_key.get_secret_value()) < 32:
             raise ValueError("Privacy pseudonym key must contain at least 32 characters")
+        if self.decision_idempotency_key and len(self.decision_idempotency_key.get_secret_value()) < 32:
+            raise ValueError("Decision idempotency key must contain at least 32 characters")
+        if bool(self.decision_webhook_url) != bool(self.decision_webhook_secret):
+            raise ValueError("Decision webhook requires a URL and signing secret")
+        if self.decision_webhook_url and self.decision_webhook_secret:
+            url = urlsplit(self.decision_webhook_url)
+            if (not url.hostname or url.username or url.password or url.query or url.fragment
+                    or (url.scheme != "https" and not (
+                        url.scheme == "http" and url.hostname in {"127.0.0.1", "::1", "localhost"}
+                    ))):
+                raise ValueError("Decision webhook requires HTTPS or HTTP loopback")
+            if len(self.decision_webhook_secret.get_secret_value()) < 32:
+                raise ValueError("Decision webhook secret must contain at least 32 characters")
         return self
 
 

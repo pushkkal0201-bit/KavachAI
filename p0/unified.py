@@ -1,17 +1,20 @@
 """Advisory multimodal decisions with persistent signal provenance."""
 
 import asyncio
+import hmac
 from time import time
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
+from sqlalchemy.engine import Connection
 
 from audio import AudioAssessment, Finding, JobId
 from config import Settings
 from core import TextClassifier
+from decision_delivery import RETENTION, enqueue, lock_delivery, serialize
 from decision_signing import DecisionSigner, Signature, VerificationStatus
 from guardrails import SIGNALS, LocalGuardrailProvider, Signal, Stage, assess
 from inference import Inference
@@ -20,7 +23,7 @@ from media import MediaRequest, moderate_image
 from privacy_engine import CATEGORIES, inspect_entities
 from policies import PolicyId, PolicyVersion, RiskAssessment, evaluate_risk, select_policy
 from reviews import Database, ReviewSubmission, create_review
-from storage import decisions
+from storage import decision_idempotency, decisions
 from video import VideoAssessment
 
 router = APIRouter(prefix="/v1/decisions")
@@ -286,11 +289,30 @@ async def collect(body: DecisionRequest, request: Request) -> list[Evidence]:
     return evidence
 
 
+def existing_decision(conn: Connection, token: str, digest: str) -> Passport | None:
+    row = conn.execute(select(decision_idempotency.c.payload_digest, decisions.c.record).join(
+        decisions, decisions.c.id == decision_idempotency.c.decision_id,
+    ).where(
+        decision_idempotency.c.key == token, decision_idempotency.c.expires_at > time(),
+    )).first()
+    if row is None:
+        return None
+    if not hmac.compare_digest(row.payload_digest, digest):
+        raise HTTPException(409, "Idempotency key already used for a different request")
+    return Passport.model_validate(row.record)
+
+
 def persist(
     body: DecisionRequest, evidence: list[Evidence], engine: Database, signer: DecisionSigner | None,
+    webhook: str | None, idempotency: tuple[str, str] | None,
 ) -> Passport:
     ident = uuid4()
     with engine.begin() as conn:
+        if idempotency is not None:
+            lock_delivery(conn)
+            existing = existing_decision(conn, *idempotency)
+            if existing is not None:
+                return existing
         policy = select_policy(conn, body.policy_id)
         review = create_review(ReviewSubmission(content_ref=ident, category="moderation"), conn)
         record = Passport(
@@ -303,14 +325,45 @@ def persist(
         conn.execute(decisions.insert().values(
             id=record.id, created_at=record.created_at, record=record.model_dump(mode="json"),
         ))
+        if idempotency is not None:
+            token, digest = idempotency
+            conn.execute(decision_idempotency.delete().where(decision_idempotency.c.key == token))
+            conn.execute(decision_idempotency.insert().values(
+                key=token, payload_digest=digest, decision_id=record.id, expires_at=record.created_at + RETENTION,
+            ))
+        if webhook:
+            enqueue(conn, webhook, record.id, record.review_id, record.created_at)
     return record
 
 
 @router.post("", status_code=201)
-async def create_decision(body: DecisionRequest, request: Request, engine: Database) -> Passport:
+async def create_decision(
+    body: DecisionRequest, request: Request, engine: Database,
+    idempotency_key: Annotated[str | None, Header(pattern=r"^[a-zA-Z0-9_.-]{8,128}$")] = None,
+) -> Passport:
+    settings: Settings = request.app.state.settings
+    idempotency = None
+    if idempotency_key:
+        if settings.decision_idempotency_key is None:
+            raise HTTPException(503, "Idempotent decision submission unavailable")
+        secret = settings.decision_idempotency_key.get_secret_value().encode()
+        token = hmac.digest(secret, b"key:" + idempotency_key.encode(), "sha256").hex()
+        digest = hmac.digest(secret, b"body:" + serialize(body.model_dump(mode="json")), "sha256").hex()
+        idempotency = (token, digest)
+
+        def cached() -> Passport | None:
+            with engine.connect() as conn:
+                return existing_decision(conn, token, digest)
+
+        existing = await asyncio.to_thread(cached)
+        if existing is not None:
+            return existing
+
     evidence = await collect(body, request)
     signer: DecisionSigner | None = request.app.state.decision_signer
-    return await asyncio.to_thread(persist, body, evidence, engine, signer)
+    return await asyncio.to_thread(
+        persist, body, evidence, engine, signer, settings.decision_webhook_url, idempotency,
+    )
 
 
 @router.get("", response_model=list[Passport])

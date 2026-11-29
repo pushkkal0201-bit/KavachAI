@@ -39,6 +39,8 @@ class Storage:
         try:
             with self.engine.connect() as connection:
                 connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(decision_idempotency.c.key).limit(0))
+                connection.execute(select(webhook_deliveries.c.id).limit(0))
                 connection.execute(select(evaluation_runs.c.id).limit(0))
                 connection.execute(select(guardrail_events.c.id).limit(0))
                 connection.execute(select(privacy_reports.c.id).limit(0))
@@ -156,4 +158,26 @@ evaluation_runs = Table(
     Column("created_at", Float, nullable=False),
     Column("report", JSON, nullable=False),
     Index("ix_evaluation_runs_created", "created_at", "id"),
+)
+
+
+decision_idempotency = Table(
+    "decision_idempotency", metadata,
+    Column("key", String(64), primary_key=True),
+    Column("payload_digest", String(64), nullable=False),
+    Column("decision_id", String(32), nullable=False),
+    Column("expires_at", Float, nullable=False, index=True),
+)
+
+webhook_deliveries = Table(
+    "webhook_deliveries", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("destination", String(64), nullable=False),
+    Column("payload", JSON, nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("attempts", Integer, nullable=False),
+    Column("available_at", Float, nullable=False),
+    Column("expires_at", Float, nullable=False, index=True),
+    Column("lease_token", String(32)),
+    Index("ix_webhook_available", "status", "available_at"),
 )

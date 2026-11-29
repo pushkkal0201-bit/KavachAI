@@ -146,7 +146,11 @@ validation for the actual deployment.
   and enterprise integration verification remain pending. The TypeScript SDK
   built with declarations and passed five tests, including a live migrated
   API covering moderation, durable jobs and replay. The npm package contents
-  were inspected with a dry-run pack. Registry publication remains pending.
+  were inspected with a dry-run pack. Decision idempotency and durable,
+  signed webhook retries passed a live loopback receiver test, including
+  concurrent submission, 503 recovery and stable event identity. Registry
+  publication and external receiver verification remain pending.
+  [Decision delivery contract](docs/decision-delivery.md)
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact
@@ -178,4 +182,6 @@ validation for the actual deployment.
   upgrade, downgrade and re-upgrade on a disposable database. The evaluation
   and dashboard increment passed 77 combined pytest cases, Ruff, mypy and
   JavaScript syntax checks. PostgreSQL 17 also passed upgrade to 0011,
-  downgrade to 0006 and re-upgrade.
+  downgrade to 0006 and re-upgrade. The signing, SDK and delivery increments
+  passed 79 combined Python cases, Ruff, mypy and TypeScript checks. The
+  signed decision and SDK commit passed all seven Actions jobs.

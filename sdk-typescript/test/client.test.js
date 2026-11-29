@@ -43,6 +43,14 @@ test("cancellation uses the modality route and accepts an empty 204 response", a
   assert.equal(await client.cancelJob("audio", "a".repeat(32)), undefined);
 });
 
+test("decision idempotency sends the caller's key", async () => {
+  const client = new KavachClient({ fetch: async (_url, options) => {
+    assert.equal(options.headers.get("Idempotency-Key"), "synthetic-request-1");
+    return Response.json({id: "a".repeat(32)});
+  }});
+  assert.equal((await client.createDecision({text: "Garden"}, undefined, "synthetic-request-1")).id, "a".repeat(32));
+});
+
 test("abort prevents an outgoing request", async () => {
   const signal = AbortSignal.abort();
   const client = new KavachClient({fetch: async () => assert.fail("unexpected request")});

@@ -28,6 +28,7 @@ from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
+from decision_delivery import run_delivery_worker
 from decision_signing import load_decision_signer
 from evaluation_api import router as evaluation_router
 from guardrail_pipeline import EnterprisePolicy
@@ -184,6 +185,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.privacy_recognizer = None
         log_event(logger, logging.WARNING, "privacy_ner_unavailable")
     privacy_worker = asyncio.create_task(expire_reports(storage.engine, stop)) if settings.job_worker else None
+    webhook_secret = settings.decision_webhook_secret
+    delivery_worker = asyncio.create_task(run_delivery_worker(
+        storage.engine, stop, settings.decision_webhook_url,
+        webhook_secret.get_secret_value().encode() if webhook_secret else b"",
+    )) if settings.job_worker else None
     app.state.image_scorer = image_scorer
     app.state.output_schema = output_schema
     app.state.router = router
@@ -204,6 +210,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await video_worker
         if privacy_worker is not None:
             await privacy_worker
+        if delivery_worker is not None:
+            await delivery_worker
         app.state.privacy_recognizer = None
         app.state.video_available = False
         app.state.audio_available = False
