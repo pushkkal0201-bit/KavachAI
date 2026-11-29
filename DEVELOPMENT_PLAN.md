@@ -472,3 +472,11 @@ validation for the actual deployment.
   Redis support with distinct server identity checks and tenant-derived
   cache namespaces. Two-tenant local fixtures exercise the PostgreSQL
   HTTP flow and separate Redis servers. [Tenant setup](docs/tenant-authorization.md)
+- Both pinned profiles passed the build, hardening, migration and SDK
+  smoke checks in Foundation run 46307452885. The local regression passed
+  141 tests with two PyTorch skips and one Redis fixture skip. The
+  separate paired Redis run passed, and all six TypeScript tests passed
+  against a live API. The PostgreSQL fixture also verified that one
+  tenant's login cannot connect to the other's database.
+- The matrix job names now use just the distribution name so CI logs can
+  be retrieved when direct artifact access returns HTTP 403.

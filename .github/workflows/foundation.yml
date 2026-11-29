@@ -38,6 +38,7 @@ jobs:
       - run: npm ci && npm test
         working-directory: sdk-typescript
   container:
+    name: container (${{ matrix.profile }})
     strategy:
       fail-fast: false
       matrix:
