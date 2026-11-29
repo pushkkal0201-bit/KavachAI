@@ -1,0 +1,45 @@
+# Dashboard implementation and verification
+
+This inventory maps the master specification to the existing static
+dashboard and its live API browser suite. Shared layout uses the Figma
+Foundations & Components navigation, buttons, summary cards and semantic
+colors. The reference contains these components and a dashboard specimen.
+A dedicated design for Deployment Guardian is unavailable in that file.
+The frontend uses the current HTML, JavaScript and CSS.
+
+Responsive and accessibility observations are based on source inspection
+unless the browser coverage column names a tested viewport. The shared
+navigation and native inputs support keyboard operation. Dashboards with
+long data use scrollable tables or preformatted output. Per-page zoom,
+screen reader, keyboard-only and error recovery coverage is still open
+where the table does not name it.
+
+| Page | Connected functionality | Missing functions and API work | Browser and usability gaps |
+| --- | --- | --- | --- |
+| Command Center | Readiness, service status, open reviews and job lookup | Combined release and deployment status, activity trends | Desktop service/review path. Verify degraded, loading and mobile overflow |
+| Moderation Activity | Decision list and opaque job lookup in other pages | Unified paginated activity feed, filter API and export | Dedicated page and browser coverage pending |
+| Text Playground | Text moderation, scores and advisory decision | Batch controls and comparison across versions | Desktop happy path. Add keyboard submit and transport failure cases |
+| Image Playground | Upload, analyze and show dimensions and result | Observation history and native confidence/coverage view | Desktop upload. Verify mobile selector, large image and decode errors |
+| Audio Playground | Upload, inspect, poll and cancel audio jobs | Transcript coverage and job history controls | Desktop workflow, pinned audio fixture locally. Verify cancellation and mobile file picker |
+| Video Playground | Upload, inspect, poll and cancel video jobs | Timeline navigation, partial evidence explanation | Desktop workflow. Verify invalid media and mobile controls |
+| LLM Guardrails Studio | Input/output event inspection and results | Pipeline management and approval controls for existing APIs | Desktop happy path. Add validation feedback and keyboard tests |
+| Privacy Studio | Inspect, save and delete stored summaries | Paginated report inventory and retention administration | Desktop inspect/delete. Add role and failure coverage |
+| Human Review Queue | Pending list and approve/reject | History and reason-code controls for existing APIs, sorting | Desktop resolution. Verify conflicting resolution, mobile rows and keyboard focus |
+| Decision Explorer | Decision creation and persisted list | Cross-page search, comparison and audit export endpoints | Desktop decision submission. Verify empty and error states on mobile |
+| Safety Graph | Expand stored evidence and provenance from Decision Explorer | Standalone navigation and explicit JSON export control | Desktop expansion, outcome and replay. Verify mobile long identifiers and keyboard |
+| Policy Studio | List, save, activate and simulate | Connect existing version diff and independent approval APIs | Desktop save/activate. Add authorization and optimistic conflict cases |
+| Policy Simulation | Existing simulation control in Policy Studio | Separate comparison workspace and scenario history | Desktop single simulation. Add missing-policy and accessible result announcements |
+| Model Registry | Artifact registration, card submission, lifecycle history and shadow statistics | Review actions, filters and pagination | Mobile submission/history. Add expired approval and role-denied cases |
+| Evaluation Laboratory | Submit synthetic input and read saved evaluation history | Dataset provenance management UI and reviewed dataset execution workflow | Desktop synthetic path. Verify validation, loading and mobile sized inputs |
+| Model Arena | Compare persisted reports, metrics and language groups | Compatible model picker, uncertainty intervals and resource data where available | Desktop and mobile comparison. Add keyboard chart and inconclusive cases |
+| Deployment Guardian | Create, inspect, show health and signed history, submit available transitions | Inline model selection and richer monitoring evidence | Desktop and mobile create/abort. Advisory lifecycle and role separation verified through API integration |
+| System Observability | Prometheus link, runtime snapshot and drift reports | Deployment links, time-window controls and per-tenant dashboards | Desktop reads. Test missing metrics, time controls and accessible charts |
+| Audit Timeline | Model, deployment and review histories through individual APIs | Combined paginated event API and interface | Dedicated page and browser coverage pending |
+| Developer Integrations | SDKs and OpenAPI available outside dashboard | Integration discovery and webhook management controls | Dedicated page and browser coverage pending |
+| Tenant Administration | Named roles and deployment-per-tenant profile | Shared-process isolation, tenant/user directory and rotation APIs | Dedicated page and cross-tenant browser coverage pending |
+| Settings | Theme control and operator credential entry | Scoped account, preferences and credential lifecycle APIs | Cover theme restoration, keyboard navigation and credential expiry |
+
+The relevant browser coverage lives in
+[`p0/browser_tests/test_operations.py`](../p0/browser_tests/test_operations.py).
+Backend role coverage does not establish browser accessibility or responsive
+behavior.

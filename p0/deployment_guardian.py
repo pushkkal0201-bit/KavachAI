@@ -109,6 +109,8 @@ class Health(BaseModel):
     status: Literal["missing", "insufficient", "degraded", "healthy"]
     observations: Metrics
     reasons: list[str]
+    revision: int | None = None
+    available_actions: list[Action] = Field(default_factory=list)
 
 
 def assess(config: Config, metrics: Metrics) -> Health:
@@ -244,8 +246,26 @@ def health(ident: RunId, request: Request, engine: Database, key: AuditKey) -> H
         if item.state in RUNNING:
             candidate = load_version(conn, item.config.candidate)
             if candidate.status != "advisory_approved" or not runtime_matches(request, item):
-                return Health(status="degraded", observations=metrics, reasons=["Advisory runtime or approval unavailable"])
-        return assess(item.config, metrics)
+                observed = Health(status="degraded", observations=metrics,
+                                  reasons=["Advisory runtime or approval unavailable"])
+            else:
+                observed = assess(item.config, metrics)
+        else:
+            observed = assess(item.config, metrics)
+        observed.revision = item.revision
+        unavailable = set()
+        if observed.status != "healthy":
+            unavailable.add("prepare_canary")
+            if item.state == "CANARY_ACTIVE":
+                unavailable.add("advance")
+        if item.stage is not None and item.stage + 1 >= len(item.config.stages):
+            unavailable.add("advance")
+        observed.available_actions = [
+            action for action, states in SOURCES.items()
+            if item.state in states and action not in unavailable and current.role != "auditor"
+            and (action not in ADMIN_ACTIONS or current.role == "administrator")
+        ]
+        return observed
 
 
 @router.get("/{ident}/events")

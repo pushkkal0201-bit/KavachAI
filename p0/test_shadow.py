@@ -168,6 +168,8 @@ def start_deployment(client, tokens, primary, candidate):
     assert client.get(path, headers=tokens["developer"]).status_code == 403
     assert client.get(path, headers={"X-Operator-Key": admin["X-Operator-Key"]}).status_code == 401
     assert client.get("/v1/deployments", headers=tokens["auditor"]).json() == [item]
+    assert client.get(f"{path}/health", headers=tokens["auditor"]).json()["available_actions"] == []
+    assert client.get(f"{path}/health", headers=engineer).json()["available_actions"] == ["request_evaluation"]
     assert client.get("/v1/deployments/" + "f" * 32, headers=tokens["auditor"]).status_code == 404
     assert client.post("/v1/deployments", headers=engineer, json=config).status_code == 409
 

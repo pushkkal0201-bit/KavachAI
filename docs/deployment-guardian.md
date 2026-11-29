@@ -86,3 +86,17 @@ idempotent rollback and restart recovery. The
 [recorded local run](evidence/guardian-synthetic-cpu.json) contains one
 observation per stage and one rollback measurement. These timings are
 single observations of the test workload.
+
+## Dashboard
+
+Open **Deployment Guardian**, enter the deployment operator key, and
+refresh the list with a named API credential. Administrators and ML
+engineers can create a configuration. After selecting and inspecting one,
+the dashboard shows its revision, champion and candidate, advisory
+allocation, observations, missing evidence and signed history. Transition
+controls follow the caller's role and current state. Confirm the displayed
+revision before applying a transition. An administrator uses a signed
+model comparison or approval identifier when the transition requests it.
+
+See the [22-page dashboard audit](dashboard-verification.md) for connected
+features and browser coverage.

@@ -9,6 +9,10 @@ async function request(path, options = {}) {
   if (options.body) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { ...options, headers, cache: "no-store" });
   if (!response.ok && !options.allowDegraded) {
+    if (path.startsWith("/v1/deployments") && response.status !== 401) {
+      const error = await response.json().catch(() => ({}));
+      if (typeof error.detail === "string") throw new Error(error.detail);
+    }
     throw new Error(response.status === 401 ? "Enter a valid API key." : `Request failed (${response.status}).`);
   }
   return response.status === 204 ? null : response.json();

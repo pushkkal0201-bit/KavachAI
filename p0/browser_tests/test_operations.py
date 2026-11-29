@@ -26,13 +26,15 @@ def api(tmp_path, request):
         KAVACH_JOB_WORKER="true",
     )
     credentials = {"X-API-Key": API_KEY}
-    if getattr(request, "param", None) == "lifecycle":
+    mode = getattr(request, "param", None)
+    if mode in {"lifecycle", "guardian"}:
         from test_authorization import keyfile
 
         role_file, tokens, _ = keyfile(tmp_path, "browser-lifecycle")
         env.update(KAVACH_ROLE_KEYFILE=str(role_file), KAVACH_MODEL_ARTIFACT_DIRECTORY=str(tmp_path),
                    KAVACH_OPERATOR_KEY="browser-test-operator", KAVACH_AUDIT_KEY="browser-test-audit")
-        credentials = {**tokens["ml_engineer"], "X-Operator-Key": "browser-test-operator"}
+        role = "administrator" if mode == "guardian" else "ml_engineer"
+        credentials = {**tokens[role], "X-Operator-Key": "browser-test-operator"}
     if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
         env.update(
             KAVACH_AUDIO_MODEL_PATH=snapshot,
@@ -139,7 +141,7 @@ def test_connected_moderation_and_provenance(api):
         playwright.expect(page.locator("#privacy-status")).to_have_text("Stored report deleted.")
 
         page.get_by_role("link", name="Guardrails studio").click()
-        page.get_by_label("Stage").select_option("output")
+        page.get_by_label("Stage", exact=True).select_option("output")
         page.get_by_label("Text to check").fill("Contact person@example.test.")
         page.get_by_role("button", name="Check guardrails").click()
         playwright.expect(page.locator("#guard-result")).to_contain_text('"email": 1')
@@ -316,7 +318,7 @@ def test_model_card_submission_and_verified_history(api, tmp_path):
         page.goto(str(api.base_url.join("/dashboard/#models")))
         page.get_by_label("API key").fill(api.headers["X-API-Key"])
         page.get_by_role("button", name="Refresh", exact=True).click()
-        page.get_by_label("Operator key").fill(api.headers["X-Operator-Key"])
+        page.get_by_label("Operator key", exact=True).fill(api.headers["X-Operator-Key"])
         page.get_by_label("Model card (JSON)").fill(json.dumps({
             "family": "fixture", "sha256": digest, "summary": "Browser fixture",
             "limitations": "Synthetic only", "runtime": "transformers", "minimum_ram_mib": 64,
@@ -331,4 +333,70 @@ def test_model_card_submission_and_verified_history(api, tmp_path):
         assert page.evaluate("document.documentElement.scrollWidth") == 390
         if screenshot := os.environ.get("KAVACH_BROWSER_LIFECYCLE_SCREENSHOT"):
             page.screenshot(path=screenshot, full_page=True)
+        browser.close()
+
+
+@pytest.mark.parametrize("api", ["guardian"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_deployment_guardian_create_and_abort(api, tmp_path, width):
+    import hashlib
+
+    from sqlalchemy import create_engine
+
+    from evaluation_api import EvaluationRun, save_evaluation
+    from test_evaluation_comparison import run_report
+
+    database = create_engine(f"sqlite:///{(tmp_path / 'dashboard.db').as_posix()}")
+    digests = []
+    try:
+        for revision in ("champion", "candidate"):
+            artifact = f"synthetic guardian {revision}".encode()
+            digest = hashlib.sha256(artifact).hexdigest()
+            digests.append(digest)
+            (tmp_path / f"{digest}.safetensors").write_bytes(artifact)
+            api.post("/v1/models", json={
+                "sha256": digest, "source": "https://example.invalid/fixture", "revision": revision,
+                "license": "CC0-1.0", "format": "safetensors",
+            }).raise_for_status()
+            ident = uuid4().hex
+            save_evaluation(database, EvaluationRun(
+                id=ident, created_at=time.time(), elapsed_seconds=1, sample_count=6,
+                model_sha256=digest, report=run_report(revision),
+            ))
+            api.post("/v1/model-lifecycle/versions", json={
+                "family": "orchard-fixture", "sha256": digest, "summary": "Browser fixture",
+                "limitations": "Synthetic identity only", "runtime": "transformers", "minimum_ram_mib": 64,
+                "labels": {"risk": "risk"}, "evaluation_id": ident,
+            }).raise_for_status()
+    finally:
+        database.dispose()
+
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme="dark" if width == 390 else "light")
+        page.goto(str(api.base_url.join("/dashboard/#deployments")))
+        page.get_by_label("API key").fill(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Deployment operator key").fill(api.headers["X-Operator-Key"])
+        page.get_by_role("button", name="Refresh deployments").click()
+        status = page.locator("#deployment-status")
+        playwright.expect(status).to_have_text("No deployments configured.")
+        page.get_by_text("Create deployment", exact=True).click()
+        page.get_by_label("Champion SHA-256").fill(digests[0])
+        page.get_by_label("Candidate SHA-256").fill(digests[1])
+        page.get_by_role("button", name="Save deployment").click()
+        playwright.expect(status).to_have_text("Deployment saved.")
+        playwright.expect(page.locator("#deployment-stats")).to_contain_text("missing")
+        playwright.expect(page.locator("#deployment-provenance")).to_contain_text(digests[0])
+        page.get_by_label("Action", exact=True).select_option("abort")
+        page.get_by_label("Reason", exact=True).fill("Synthetic browser verification")
+        page.get_by_label("Confirm transition for the displayed revision").check()
+        page.get_by_role("button", name="Apply transition").click()
+        playwright.expect(status).to_have_text("Transition recorded.")
+        playwright.expect(page.locator("#deployment-history")).to_contain_text("ABORTED")
+        actual = api.get("/v1/deployments").raise_for_status().json()
+        assert len(actual) == 1 and actual[0]["state"] == "ABORTED" and not actual[0]["serving_changed"]
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        if prefix := os.environ.get("KAVACH_BROWSER_GUARDIAN_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
         browser.close()

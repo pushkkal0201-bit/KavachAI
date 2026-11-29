@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "benchmarks", "monitoring", "jobs",
+  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -495,3 +495,151 @@ element("connection").addEventListener("submit", () => {
   if (location.hash === "#decisions") refreshDecisions();
 });
 navigate();
+
+
+let displayedDeployment = null;
+let deploymentOperation = null;
+
+function deploymentHeaders() {
+  if (value("deployment-key")) operatorKey = value("deployment-key");
+  element("deployment-key").value = "";
+  return { "X-Operator-Key": operatorKey };
+}
+
+function displayFields(id, fields) {
+  const target = element(id);
+  target.replaceChildren();
+  for (const [label, value] of fields) {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const detail = document.createElement("dd");
+    detail.textContent = value ?? "Unavailable";
+    if (target.classList.contains("stats")) {
+      const tile = document.createElement("div");
+      tile.append(term, detail);
+      target.append(tile);
+    } else {
+      target.append(term, detail);
+    }
+  }
+}
+
+function referenceField() {
+  const required = ["bind_evaluation", "bind_approval"].includes(value("deployment-action"));
+  element("deployment-reference-field").hidden = !required;
+  element("deployment-reference").required = required;
+  element("deployment-reference").disabled = !required;
+  element("deployment-confirm").checked = false;
+}
+element("deployment-action").addEventListener("change", referenceField);
+
+async function displayDeployment(id, headers) {
+  displayedDeployment = null;
+  element("deployment-detail").hidden = true;
+  const path = `/v1/deployments/${encodeURIComponent(id)}`;
+  const [item, health, events] = await Promise.all([
+    request(path, { headers }), request(`${path}/health`, { headers }), request(`${path}/events`, { headers }),
+  ]);
+  if (health.revision !== item.revision || events.at(-1)?.event.revision !== item.revision) {
+    throw new Error("Deployment changed while loading. Inspect it again.");
+  }
+  const metrics = health.observations;
+  const total = metrics.scored + metrics.failed + metrics.inconclusive;
+  const allocation = item.state === "SHADOW_ACTIVE" ? item.config.shadow_percent
+    : item.state === "CANARY_ACTIVE" ? item.config.stages[item.stage] : 0;
+  displayFields("deployment-stats", [
+    ["State", item.state.replaceAll("_", " ")], ["Health", health.status], ["Advisory allocation", `${allocation}%`],
+    ["Comparable samples", metrics.scored], ["Disagreements", metrics.disagreed],
+    ["Mean candidate time", total ? `${(1000 * metrics.elapsed_seconds / total).toFixed(1)} ms` : null],
+  ]);
+  displayFields("deployment-provenance", [
+    ["Deployment", item.id], ["Champion SHA-256", item.config.champion], ["Candidate SHA-256", item.config.candidate],
+    ["Advisory approval", item.approval], ["Evaluation comparison", item.comparison], ["Revision", item.revision],
+  ]);
+  const reasons = element("deployment-health-reasons");
+  reasons.replaceChildren();
+  for (const reason of health.reasons) {
+    const li = document.createElement("li");
+    li.textContent = reason;
+    reasons.append(li);
+  }
+  const options = element("deployment-action");
+  options.replaceChildren(new Option("Choose an action", ""));
+  for (const action of health.available_actions) options.add(new Option(action.replaceAll("_", " "), action));
+  referenceField();
+  element("deployment-action-form").hidden = !health.available_actions.length;
+  const history = element("deployment-history");
+  history.replaceChildren();
+  for (const { event } of events) {
+    const row = history.insertRow();
+    addText(row, event.revision);
+    addText(row, event.snapshot.state.replaceAll("_", " "));
+    addText(row, event.transition.action.replaceAll("_", " "));
+    addText(row, event.actor.principal);
+  }
+  displayedDeployment = item;
+  element("deployment-detail").hidden = false;
+}
+
+async function listDeployments(headers, selected = "") {
+  element("deployment-create").hidden = true;
+  const [items, identity] = await Promise.all([
+    request("/v1/deployments", { headers }), request("/v1/auth/whoami"),
+  ]);
+  element("deployment-create").hidden = !["administrator", "ml_engineer"].includes(identity.role);
+  const select = element("deployment-id");
+  select.replaceChildren(new Option("Choose a deployment", ""));
+  for (const item of items) select.add(new Option(`${item.family} · ${item.config.environment} · ${item.id.slice(0, 8)}`, item.id));
+  select.value = selected;
+  return items.length;
+}
+
+submit("deployment-list-form", "deployment-status", async (event) => {
+  const headers = deploymentHeaders();
+  const id = value("deployment-id");
+  if (event.submitter === element("deployment-open")) {
+    if (!id) throw new Error("Choose a deployment.");
+    await displayDeployment(id, headers);
+    return "Deployment loaded.";
+  }
+  displayedDeployment = null;
+  element("deployment-detail").hidden = true;
+  const count = await listDeployments(headers, id);
+  return count ? `${count} deployments found.` : "No deployments configured.";
+});
+
+submit("deployment-create-form", "deployment-status", async () => {
+  const headers = deploymentHeaders();
+  const item = await post("/v1/deployments", {
+    champion: value("deployment-champion"), candidate: value("deployment-candidate"),
+    environment: value("deployment-environment"), stages: value("deployment-stages").split(",").map(Number),
+    shadow_percent: Number(value("deployment-shadow")), min_samples: Number(value("deployment-minimum")),
+  }, headers);
+  await listDeployments(headers, item.id);
+  await displayDeployment(item.id, headers);
+  element("deployment-create-form").reset();
+  element("deployment-create").open = false;
+  return "Deployment saved.";
+});
+
+submit("deployment-action-form", "deployment-status", async () => {
+  const item = displayedDeployment;
+  if (!item) throw new Error("Inspect a deployment first.");
+  const action = value("deployment-action");
+  const body = {
+    expected_revision: item.revision, action, reason: value("deployment-reason"),
+    reference: element("deployment-reference").required ? value("deployment-reference") : null,
+  };
+  const identity = JSON.stringify([item.id, body]);
+  if (deploymentOperation?.identity !== identity) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    deploymentOperation = { identity, id };
+  }
+  const headers = deploymentHeaders();
+  await post(`/v1/deployments/${item.id}/transitions`, { ...body, operation_id: deploymentOperation.id }, headers);
+  deploymentOperation = null;
+  element("deployment-action-form").reset();
+  await displayDeployment(item.id, headers);
+  return "Transition recorded.";
+});

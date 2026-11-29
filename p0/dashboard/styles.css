@@ -111,3 +111,16 @@ meter::-moz-meter-bar { background: var(--accent); }
 #safety-graph-nodes > li { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.75rem; }
 #safety-graph summary { cursor: pointer; font-weight: 650; }
 #safety-graph dl { overflow-wrap: anywhere; }
+
+#deployment-provenance { overflow-wrap: anywhere; }
+#deployment-provenance dd { margin-bottom: .65rem; }
+#deployment-key { display: block; width: 100%; margin-bottom: .85rem; }
+
+#deployment-create { margin-top: 1rem; }
+#deployment-create form { margin-top: .65rem; }
+#deployment-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#deployment-history td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  #deployment-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #deployment-history td { min-width: 4rem; }
+}

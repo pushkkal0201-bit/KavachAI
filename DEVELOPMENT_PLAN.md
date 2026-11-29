@@ -390,3 +390,14 @@ validation for the actual deployment.
   verifies the historical graph and assessment replay after rollback.
 - A fresh dependency audit passed all 13 profiles with the Guardian and
   reviewer changes. [Dependency CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46302359391)
+- The reviewer provenance and signed deployment passport increments each
+  passed all eight Foundation jobs. A full local regression of the signed
+  passport increment passed 132 tests with two optional PyTorch skips.
+  [Reviewer CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46302359111)
+  [Signed deployment passport CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46302592151)
+- Audited the 22 target pages against running dashboard workflows and
+  their API coverage. Added Deployment Guardian to the existing UI using
+  the shared Figma-aligned controls, including role-filtered transition
+  choices and explicit revision confirmation. Playwright exercised real
+  create-and-abort operations in desktop light mode and mobile dark mode
+  and captured both screenshots. [Dashboard verification matrix](docs/dashboard-verification.md)

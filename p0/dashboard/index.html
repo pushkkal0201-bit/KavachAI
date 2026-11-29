@@ -43,6 +43,7 @@
         <a href="#evaluation" data-view="evaluation">Evaluation laboratory</a>
         <a href="#benchmarks" data-view="benchmarks">Benchmark comparison</a>
         <p>System</p>
+        <a href="#deployments" data-view="deployments">Deployment Guardian</a>
         <a href="#monitoring" data-view="monitoring">Monitoring</a>
         <a href="#jobs" data-view="jobs">Text job lookup</a>
       </nav>
@@ -300,6 +301,55 @@
             <summary>Missing metrics</summary>
             <ul id="benchmark-missing-list"></ul>
           </details>
+        </section>
+      </article>
+      <article data-views="deployments" hidden>
+        <h1>Deployment Guardian</h1>
+        <section>
+          <label for="deployment-key">Deployment operator key</label>
+          <input id="deployment-key" type="password" autocomplete="off">
+          <form id="deployment-list-form">
+            <label for="deployment-id">Deployment</label>
+            <select id="deployment-id"><option value="">Choose a deployment</option></select>
+            <div class="button-row">
+              <button type="submit" id="deployment-refresh">Refresh deployments</button>
+              <button type="submit" id="deployment-open" class="secondary">Inspect deployment</button>
+            </div>
+          </form>
+          <details id="deployment-create" hidden>
+            <summary>Create deployment</summary>
+            <form id="deployment-create-form">
+              <div class="fields">
+                <div><label for="deployment-champion">Champion SHA-256</label><input id="deployment-champion" required pattern="[a-f0-9]{64}" maxlength="64"></div>
+                <div><label for="deployment-candidate">Candidate SHA-256</label><input id="deployment-candidate" required pattern="[a-f0-9]{64}" maxlength="64"></div>
+                <div><label for="deployment-environment">Environment</label><select id="deployment-environment"><option>local</option><option>staging</option></select></div>
+                <div><label for="deployment-stages">Canary stages (%)</label><input id="deployment-stages" required value="5, 25, 50"></div>
+                <div><label for="deployment-shadow">Shadow allocation (%)</label><input id="deployment-shadow" type="number" required value="1" min="1" max="100"></div>
+                <div><label for="deployment-minimum">Minimum comparable samples</label><input id="deployment-minimum" type="number" required value="20" min="1" max="100000"></div>
+              </div>
+              <button type="submit">Save deployment</button>
+            </form>
+          </details>
+          <p id="deployment-status" role="status"></p>
+          <div id="deployment-detail" hidden>
+            <dl class="stats" id="deployment-stats"></dl>
+            <ul id="deployment-health-reasons"></ul>
+            <dl id="deployment-provenance"></dl>
+            <form id="deployment-action-form" hidden>
+              <div class="fields">
+                <div><label for="deployment-action">Action</label><select id="deployment-action" required></select></div>
+                <div id="deployment-reference-field" hidden><label for="deployment-reference">Signed event reference</label><input id="deployment-reference" pattern="[a-f0-9]{32}" maxlength="32"></div>
+                <div><label for="deployment-reason">Reason</label><input id="deployment-reason" required maxlength="400"></div>
+              </div>
+              <label class="checkbox"><input type="checkbox" id="deployment-confirm" required> Confirm transition for the displayed revision</label>
+              <button type="submit">Apply transition</button>
+            </form>
+            <h2>Verified lifecycle history</h2>
+            <div class="table-wrap">
+              <table><thead><tr><th scope="col">Revision</th><th scope="col">State</th><th scope="col">Action</th><th scope="col">Actor</th></tr></thead>
+              <tbody id="deployment-history"></tbody></table>
+            </div>
+          </div>
         </section>
       </article>
       <article data-views="monitoring" hidden>
