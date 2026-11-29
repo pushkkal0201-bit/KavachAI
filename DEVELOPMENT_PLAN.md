@@ -302,3 +302,11 @@ validation for the actual deployment.
 - Drift migration 0014 upgraded, downgraded and re-upgraded on disposable
   PostgreSQL 17. The local regression passed 111 tests with two optional
   PyTorch skips. Static analysis and JavaScript syntax checks passed.
+- U7 includes an optional offline OPA comparison for a digest-pinned Rego
+  review-priority policy. Verified OPA 1.10.1 locally with native parity,
+  mismatch reporting and restricted builtins. Native policy authority
+  remains independent of OPA. [Rego parity workflow](docs/opa-parity.md)
+- OPA increment local verification passed 113 combined tests with two optional
+  PyTorch skips. Ruff and mypy passed. Foundation CI at 497d99f passed all
+  eight jobs and published desktop and mobile screenshot evidence.
+  [Foundation CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46298117443)
