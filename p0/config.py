@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     cache_secret: SecretStr | None = None
     operator_key: SecretStr | None = None
     audit_key: SecretStr | None = None
+    decision_signing_key_path: str | None = None
+    decision_verification_keys_path: str | None = None
     cache_ttl: int = Field(default=300, ge=1, le=3600)
     model_version: str | None = None
     job_capacity: int = Field(default=100, ge=1, le=10000)

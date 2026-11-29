@@ -37,3 +37,25 @@ six transcript text scores and six subtitle text scores. An ensuing decision
 returned seven normalized categories with linked review and exact assessment
 replay. This verifies integration on synthetic input. Model calibration,
 enforcement approval, passport signing and tenant isolation remain pending.
+
+## Ed25519 signing and rotation
+
+Install `p0/requirements-signing.txt` and configure
+`KAVACH_DECISION_SIGNING_KEY_PATH` with a protected Ed25519 PKCS#8 PEM
+private key. New passports then include a signature and a key identifier
+derived from the public key. `GET /v1/decisions/{id}/verify` checks the
+signature against the persisted passport and returns `verified`, `invalid`,
+`unsigned` or `unknown_key`.
+
+For rotation, archive the prior public key as a PEM file in the trusted
+`KAVACH_DECISION_VERIFICATION_KEYS_PATH` directory. Point the service to the
+new private key and restart. Retain old public keys to verify historical
+records. A verification-only instance can configure just the public directory.
+Configuration errors in the optional keyring prevent startup. Keep private
+keys outside the repository and restrict access to the signing process.
+
+Signatures cover the sorted, compact ASCII JSON form of the persisted record
+with the `signature` property excluded. Tests cover signing, restart with a
+new key, historical verification and modification detection. Signatures
+verify individual records. Detecting deleted records or a removed signature
+requires an independent ledger or signed external copy.

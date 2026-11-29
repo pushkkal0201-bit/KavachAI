@@ -6,12 +6,13 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 
 from audio import AudioAssessment, Finding, JobId
 from config import Settings
 from core import TextClassifier
+from decision_signing import DecisionSigner, Signature, VerificationStatus
 from guardrails import SIGNALS, LocalGuardrailProvider, Signal, Stage, assess
 from inference import Inference
 from jobs import JobKind, JobQueue
@@ -112,6 +113,7 @@ class Passport(BaseModel):
     aggregation: Aggregation
     policy_snapshot: PolicyVersion | None
     assessment: DecisionAssessment
+    signature: Signature | None = None
 
 
 def known_signals(values: list[str]) -> list[Signal]:
@@ -284,7 +286,9 @@ async def collect(body: DecisionRequest, request: Request) -> list[Evidence]:
     return evidence
 
 
-def persist(body: DecisionRequest, evidence: list[Evidence], engine: Database) -> Passport:
+def persist(
+    body: DecisionRequest, evidence: list[Evidence], engine: Database, signer: DecisionSigner | None,
+) -> Passport:
     ident = uuid4()
     with engine.begin() as conn:
         policy = select_policy(conn, body.policy_id)
@@ -294,6 +298,8 @@ def persist(body: DecisionRequest, evidence: list[Evidence], engine: Database) -
             aggregation=body.aggregation, policy_snapshot=policy,
             assessment=calculate(evidence, body.aggregation, policy),
         )
+        if signer:
+            record.signature = signer.sign(record.model_dump(mode="json"))
         conn.execute(decisions.insert().values(
             id=record.id, created_at=record.created_at, record=record.model_dump(mode="json"),
         ))
@@ -303,7 +309,8 @@ def persist(body: DecisionRequest, evidence: list[Evidence], engine: Database) -
 @router.post("", status_code=201)
 async def create_decision(body: DecisionRequest, request: Request, engine: Database) -> Passport:
     evidence = await collect(body, request)
-    return await asyncio.to_thread(persist, body, evidence, engine)
+    signer: DecisionSigner | None = request.app.state.decision_signer
+    return await asyncio.to_thread(persist, body, evidence, engine, signer)
 
 
 @router.get("", response_model=list[Passport])
@@ -315,13 +322,38 @@ def list_decisions(engine: Database) -> list[Passport]:
         return [Passport.model_validate(row) for row in rows]
 
 
-@router.get("/{ident}")
-def read_decision(ident: DecisionId, engine: Database) -> Passport:
+def read_raw_decision(ident: str, engine: Database) -> dict:
     with engine.connect() as conn:
         row = conn.scalar(select(decisions.c.record).where(decisions.c.id == ident))
     if row is None:
         raise HTTPException(404, "Decision not found")
-    return Passport.model_validate(row)
+    return row
+
+
+@router.get("/{ident}")
+def read_decision(ident: DecisionId, engine: Database) -> Passport:
+    return Passport.model_validate(read_raw_decision(ident, engine))
+
+
+class Verification(BaseModel):
+    status: VerificationStatus
+    key_id: str | None = None
+
+
+@router.get("/{ident}/verify")
+def verify_decision(ident: DecisionId, request: Request, engine: Database) -> Verification:
+    record = read_raw_decision(ident, engine)
+    if record.get("id") != ident:
+        return Verification(status="invalid")
+    if record.get("signature") is None:
+        return Verification(status="unsigned")
+    try:
+        signature = Signature.model_validate(record["signature"])
+    except ValidationError:
+        return Verification(status="invalid")
+    signer: DecisionSigner | None = request.app.state.decision_signer
+    status = signer.verify(record, signature) if signer else "unknown_key"
+    return Verification(status=status, key_id=signature.key_id)
 
 
 @router.post("/{ident}/replay")

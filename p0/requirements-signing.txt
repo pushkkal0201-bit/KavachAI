@@ -1,0 +1,2 @@
+# Optional signed decision passports.
+cryptography>=46,<48

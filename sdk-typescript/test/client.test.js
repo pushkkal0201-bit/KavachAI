@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { KavachClient, KavachHttpError } from "../dist/index.js";
+
+test("moderation uses the API key, ordered batch input, and JSON", async () => {
+  const client = new KavachClient({
+    baseUrl: "http://127.0.0.1:8000/",
+    apiKey: "synthetic-key",
+    fetch: async (url, options) => {
+      assert.equal(url, "http://127.0.0.1:8000/v1/moderate/batch");
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.get("X-API-Key"), "synthetic-key");
+      assert.deepEqual(JSON.parse(options.body), {items: [{text: "First"}, {text: "Second"}]});
+      return Response.json([{decision: "REVIEW"}, {decision: "REVIEW"}]);
+    },
+  });
+  assert.equal((await client.moderateBatch(["First", "Second"])).length, 2);
+});
+
+test("transient reads retry and write operations remain single attempt", async () => {
+  let attempts = 0;
+  const client = new KavachClient({
+    fetch: async (_url, options) => {
+      attempts += 1;
+      if (options.method === "GET" && attempts === 2) return Response.json({status: "queued"});
+      return new Response(null, {status: 503});
+    },
+  });
+  assert.equal((await client.getTextJob("a".repeat(32))).status, "queued");
+  await assert.rejects(client.submitTextJob("synthetic"), (error) => error instanceof KavachHttpError && error.status === 503);
+  assert.equal(attempts, 3);
+});
+
+test("cancellation uses the modality route and accepts an empty 204 response", async () => {
+  const client = new KavachClient({
+    fetch: async (url, options) => {
+      assert.match(url, /\/v1\/media\/audio\/jobs\/[a-f0-9]{32}\/cancel$/);
+      assert.equal(options.method, "POST");
+      return new Response(null, {status: 204});
+    },
+  });
+  assert.equal(await client.cancelJob("audio", "a".repeat(32)), undefined);
+});
+
+test("abort prevents an outgoing request", async () => {
+  const signal = AbortSignal.abort();
+  const client = new KavachClient({fetch: async () => assert.fail("unexpected request")});
+  await assert.rejects(client.getTextJob("a".repeat(32), signal), {name: "AbortError"});
+});
+
+
+test("live API supports text, durable jobs, and decision replay", { skip: !process.env.KAVACH_TS_TEST_URL }, async () => {
+  const client = new KavachClient({ baseUrl: process.env.KAVACH_TS_TEST_URL, apiKey: process.env.API_KEY });
+  assert.equal((await client.moderate("The garden is open.")).decision, "REVIEW");
+  const {id} = await client.submitTextJob("The garden is open.");
+  let job;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    job = await client.getTextJob(id);
+    if (job.status === "succeeded") break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(job.status, "succeeded");
+  assert.equal(job.result.decision, "REVIEW");
+  const passport = await client.createDecision({text: "The garden is open."});
+  assert.deepEqual(await client.getDecision(passport.id), passport);
+  assert.deepEqual(await client.replayDecision(passport.id), passport.assessment);
+});

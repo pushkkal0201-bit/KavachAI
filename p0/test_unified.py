@@ -89,3 +89,47 @@ def test_decision_requires_a_source_and_missing_jobs_route_to_review(tmp_path, m
         assert record["assessment"]["decision"] == "REVIEW"
         assert record["assessment"]["categories"] == {}
         assert record["evidence"][0]["coverage"] == "unavailable"
+
+
+def test_ed25519_rotation_and_tamper_detection(tmp_path, monkeypatch):
+    import pytest
+
+    keys = pytest.importorskip("cryptography.hazmat.primitives.asymmetric.ed25519")
+    serialization = pytest.importorskip("cryptography.hazmat.primitives.serialization")
+    from storage import decisions
+
+    trusted = tmp_path / "trusted"
+    trusted.mkdir()
+
+    def generate(name):
+        private = keys.Ed25519PrivateKey.generate()
+        path = tmp_path / f"{name}.pem"
+        path.write_bytes(private.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+        ))
+        (trusted / f"{name}.pem").write_bytes(private.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+        ))
+        return path
+
+    first, second = generate("first"), generate("second")
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'signed.db'}")
+    monkeypatch.setenv("KAVACH_DECISION_SIGNING_KEY_PATH", str(first))
+    monkeypatch.setenv("KAVACH_DECISION_VERIFICATION_KEYS_PATH", str(trusted))
+    command.upgrade(Config("alembic.ini"), "head")
+
+    with TestClient(main.app) as client:
+        record = client.post("/v1/decisions", json={"text": "Synthetic garden"}).json()
+        path = f"/v1/decisions/{record['id']}/verify"
+        assert client.get(path).json()["status"] == "verified"
+    monkeypatch.setenv("KAVACH_DECISION_SIGNING_KEY_PATH", str(second))
+    with TestClient(main.app) as client:
+        rotated = client.post("/v1/decisions", json={"text": "Synthetic river"}).json()
+        assert rotated["signature"]["key_id"] != record["signature"]["key_id"]
+        assert client.get(f"/v1/decisions/{rotated['id']}/verify").json()["status"] == "verified"
+        assert client.get(path).json()["status"] == "verified"
+
+        record["assessment"]["uncertainties"] = []
+        with main.app.state.storage.engine.begin() as conn:
+            conn.execute(decisions.update().where(decisions.c.id == record["id"]).values(record=record))
+        assert client.get(path).json()["status"] == "invalid"

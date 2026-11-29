@@ -28,6 +28,7 @@ from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
+from decision_signing import load_decision_signer
 from evaluation_api import router as evaluation_router
 from guardrail_pipeline import EnterprisePolicy
 from guardrail_pipeline import router as guardrail_pipeline_router
@@ -111,6 +112,7 @@ def language_routes(settings: Settings, primary: TextClassifier) -> dict[str, Te
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings()
     logger.setLevel(settings.log_level)
+    app.state.decision_signer = load_decision_signer(settings)
     storage = Storage(settings)
     cache_version = settings.model_version
     if cache_version and settings.model_sha256:
@@ -205,6 +207,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.privacy_recognizer = None
         app.state.video_available = False
         app.state.audio_available = False
+        app.state.decision_signer = None
         app.state.inference = None
         app.state.router = None
         app.state.input_schema = None

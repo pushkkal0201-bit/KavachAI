@@ -71,7 +71,8 @@ up to 32 items and requires a configured, versioned local text model. Fetch
 saved runs with `GET /v1/evaluations` and export summaries from
 `/v1/evaluations/{id}/export/{json,csv,md,html}`.
 
-Install the [Python SDK](sdk/README.md) with `python -m pip install ./sdk`.
+Install the [Python SDK](sdk/README.md) with `python -m pip install ./sdk`,
+or build the [TypeScript SDK](sdk-typescript/README.md) with `npm pack`.
 Run `kavachai-smoke` against a running local service to exercise readiness,
 text moderation and a durable job. See [the service guide](p0/README.md)
 for optional dependencies and [the development plan](DEVELOPMENT_PLAN.md)

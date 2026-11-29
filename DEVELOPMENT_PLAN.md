@@ -124,7 +124,10 @@ validation for the actual deployment.
 - P9 and P13 persist model provenance, expose registration and retirement with
   operator-scoped access, and verify signed lifecycle events. A tampered
   signature is rejected. Identity federation, tenants and release promotion
-  remain pending.
+  remain pending. Optional Ed25519 decision signatures now verify persisted
+  passports and retain public keys across private-key rotation. Tests verified
+  old and new records and rejected modified content. External audit anchoring
+  and identity and tenant governance remain pending.
 - P12 serves an operations dashboard connected to readiness, reviews and
   job status. Local headless Chromium passed the API-key error and recovery,
   persisted review approval and completed-job lookup flows against a migrated
@@ -140,7 +143,10 @@ validation for the actual deployment.
 - P14 and P15 provide a buildable Python wheel, an HTTP client and a synthetic
   release smoke command. The command passed against the read-only CPU
   container with migrated SQLite and a running worker. An external release
-  and enterprise integration verification remain pending.
+  and enterprise integration verification remain pending. The TypeScript SDK
+  built with declarations and passed five tests, including a live migrated
+  API covering moderation, durable jobs and replay. The npm package contents
+  were inspected with a dry-run pack. Registry publication remains pending.
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact
