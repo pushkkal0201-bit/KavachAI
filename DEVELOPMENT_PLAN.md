@@ -221,3 +221,8 @@ validation for the actual deployment.
 
 - Rescan at 2b4d39a passed all seven foundation jobs; the six previous pip findings disappeared. The new report contains 54 HIGH findings (53 Debian, one setuptools), no CRITICAL findings, and three entries with listed fixes. Optional profile audits passed for five of eight profiles; Transformers/ONNX and signing reported findings. See [observed rescan](docs/security-release.md#observed-rescan-at-2b4d39a).
 - Candidate optional dependency floors are updated to the audit's reported fix versions, with a new offline CPU text/image adapter smoke job. Fresh dependency audits, runtime regressions and pinned-checkpoint verification remain required. Release approval remains blocked.
+
+### Evaluation and runtime evidence continuation
+
+- At 283d278, all eight engineering jobs and eight dependency audits passed. The downloaded image report retained 54 HIGH and 56 release-blocking entries; production remains blocked. Added final runtime packaging inventory collection to investigate setuptools attribution.
+- P8: Added metadata-only immutable local dataset registration, language-annotated held-out diagnostics, and a comparison API that rejects mismatched datasets/protocols and reports missing metrics and regressions. Operator provenance declarations are not independent license verification. Representative data and validation are still outstanding. New regression tests and CI verification pending.

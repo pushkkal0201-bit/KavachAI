@@ -74,6 +74,8 @@ jobs:
           format: cyclonedx
           output: p0/container-sbom.cdx.json
           exit-code: '0'
+      - name: Capture final runtime packaging inventory
+        run: docker run --rm --read-only foundation:test python runtime_inventory.py > runtime-package-inventory.json
       - name: Inspect scan and SBOM identity
         run: python3 security_report.py container-scan.json container-sbom.cdx.json --output container-security-summary.json
       - uses: actions/upload-artifact@v4
@@ -84,6 +86,7 @@ jobs:
             p0/container-scan.json
             p0/container-sbom.cdx.json
             p0/container-security-summary.json
+            p0/runtime-package-inventory.json
           if-no-files-found: error
       - name: Enforce image release security gate
         if: github.event_name == 'workflow_dispatch' && inputs.enforce_release

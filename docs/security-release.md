@@ -56,3 +56,7 @@ and checks output labels and score contracts. The ONNX and signature regression
 tests continue on Linux and Windows. Re-run the pinned Toxic-BERT and FalconSai
 checkpoint evidence before promoting the updated runtime to a validated
 deployment. Random model outputs are not evidence of representative accuracy.
+
+## Verified at 283d278
+
+[Engineering CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46293260000) and [all eight dependency profiles](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46293259988) passed. The [image scan and inventory](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46293260000/artifacts/15322338576) still contain 229 findings, including 54 HIGH and 56 release-blocking entries. All three listed fixes concern setuptools 70.3.0. The SBOM contains setuptools 84.2.1 at its installed metadata path and an additional 70.3.0 component without a file path. No attribution exemption is justified yet. CI now also inventories final runtime package metadata and bundled wheels to support investigation. This is evidence gathering, not an automatic waiver or full reachability analysis.

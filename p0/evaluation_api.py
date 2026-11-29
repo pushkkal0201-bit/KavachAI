@@ -17,6 +17,7 @@ from sqlalchemy.engine import Engine
 
 from config import Settings
 from evaluation import Dataset, Sample, evaluate_dataset
+from evaluation_comparison import compare_reports
 from inference import Inference, InferenceUnavailable
 from reviews import Database
 from storage import evaluation_runs
@@ -53,7 +54,7 @@ async def run_evaluation(body: SyntheticDataset, request: Request, engine: Datab
     version = settings.model_version or settings.model_sha256
     if inference.classifier.pipeline is None or not version:
         raise HTTPException(503, "A versioned text model is required for evaluation")
-    canonical = json.dumps(body.model_dump(), sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(body.model_dump(exclude_none=True), sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode()).hexdigest()
     start = perf_counter()
     try:
@@ -84,6 +85,16 @@ def read_evaluation(ident: RunId, engine: Database) -> EvaluationRun:
     if row is None:
         raise HTTPException(404, "Evaluation run not found")
     return EvaluationRun.model_validate(row)
+
+
+@router.get("/{ident}/compare/{candidate}")
+def compare_evaluations(ident: RunId, candidate: RunId, engine: Database) -> dict:
+    baseline_run = read_evaluation(ident, engine)
+    candidate_run = read_evaluation(candidate, engine)
+    try:
+        return compare_reports(baseline_run.report, candidate_run.report)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
 
 
 @router.get("/{ident}/export/{file_format}")

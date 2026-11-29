@@ -21,6 +21,7 @@ class Sample(BaseModel):
     text: str = Field(min_length=1, max_length=4096)
     split: Literal["validation", "test"]
     labels: dict[Label, StrictBool]
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
 
 
 class Dataset(BaseModel):
@@ -146,13 +147,33 @@ def evaluate_dataset(
                 key: metrics(test, value) for key, value in thresholds.items()
             } if thresholds and test and not test_missing else None,
         }
+    languages = sorted({sample.language for sample in dataset.samples if sample.language})
+    language_groups = {}
+    for language in languages:
+        group = [item for item in splits["test"] if item[0].language == language]
+        if not group:
+            continue
+        by_category = {}
+        for label in sorted(dataset.categories):
+            rows, missing = labeled_scores(group, label)
+            thresholds = results[label]["candidate_thresholds"]
+            by_category[label] = {
+                "test_rows": len(rows), "test_missing": missing,
+                "held_out_ranking": ranking_metrics(rows) if rows and not missing else None,
+                "held_out_metrics": {key: metrics(rows, value) for key, value in thresholds.items()}
+                if thresholds and rows and not missing else None,
+            }
+        language_groups[language] = by_category
     return {
-        "report_version": 1, "dataset_version": dataset.version,
+        "report_version": 2, "dataset_version": dataset.version,
         "dataset_sha256": dataset_hash, "dataset_kind": dataset.kind,
         "dataset_source": dataset.source, "dataset_license": dataset.license,
         "model_revision": model_revision, "calibration_grid_step": 0.01,
         "review_recall_target": 0.95, "block_precision_target": 0.95,
         "production_approved": False, "categories": results,
+        "language_groups": language_groups,
+        "language_annotation": "dataset_supplied",
+        "unannotated_test_rows": sum(sample.language is None for sample, _ in splits["test"]),
     }
 
 
