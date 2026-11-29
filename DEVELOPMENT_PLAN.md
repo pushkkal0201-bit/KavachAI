@@ -424,3 +424,11 @@ validation for the actual deployment.
 - Connected the Command Center to live model availability, queue depth,
   open review counts and recent Decision Passports. The desktop and mobile
   integration flow verifies the snapshot and links to existing workspaces.
+- The priority workspaces and standalone Safety Graph passed all eight
+  Foundation jobs. All 13 dependency audit profiles passed at the Command
+  Center commit. The Command Center introduced an ambiguous browser-test
+  locator for the existing Refresh control. The test now matches the
+  connection button's exact accessible name.
+  [Workspaces CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304260974)
+  [Safety Graph CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304374501)
+  [Dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304477556)

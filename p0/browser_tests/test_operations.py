@@ -93,7 +93,7 @@ def test_authenticated_operations(api):
         page.goto(str(api.base_url.join("/dashboard/")))
         playwright.expect(page.locator("#review-status")).to_have_text("Enter a valid API key.")
         page.get_by_label("API key").fill(API_KEY)
-        page.get_by_role("button", name="Refresh").click()
+        page.get_by_role("button", name="Refresh", exact=True).click()
         playwright.expect(page.locator("#model")).to_have_text("No")
         page.get_by_role("button", name=f"Approve {content_ref}").click()
         playwright.expect(page.locator("#review-status")).to_have_text("No open reviews.")
