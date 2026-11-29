@@ -1,0 +1,46 @@
+name: Optional upstream evaluation
+on:
+  push:
+    paths:
+      - 'p0/fairness_audit.py'
+      - 'p0/evaluation.py'
+      - 'p0/test_fairness_audit.py'
+      - 'p0/benchmark_fairness.py'
+      - 'p0/requirements-fairness.txt'
+      - '.github/workflows/upstream-evaluation.yml'
+  pull_request:
+    paths:
+      - 'p0/fairness_audit.py'
+      - 'p0/evaluation.py'
+      - 'p0/test_fairness_audit.py'
+      - 'p0/benchmark_fairness.py'
+      - 'p0/requirements-fairness.txt'
+      - '.github/workflows/upstream-evaluation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fairlearn:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: p0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt -r requirements-fairness.txt
+      - run: python -c "import fairlearn; print(fairlearn.__version__)"
+      - run: python -m pytest -q test_fairness_audit.py test_evaluation_comparison.py
+      - run: python benchmark_fairness.py > fairness-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fairness-benchmark-${{ matrix.os }}
+          path: p0/fairness-benchmark.json
+          if-no-files-found: error

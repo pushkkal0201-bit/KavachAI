@@ -235,3 +235,5 @@ validation for the actual deployment.
 
 - Reviewed all 15 proposed upstream repositories, source documentation and selected manifests. See [upstream plan](docs/UPSTREAM_INTEGRATION_PLAN.md). No root license found in KavachAI's audited tree; owner licensing decision remains pending. Faster-whisper and KEDA are existing integrations, not new work.
 - Fixed the comparison helper scope error identified by CI at eda640b and added an incomplete-global-coverage regression test. Fresh CI verification required.
+
+- Added optional Fairlearn 0.15.0 language-group metrics to offline evaluation, with validation-only thresholds, suppression for small groups, explicit undefined rates, no raw text export, separate dependency profile, cross-platform integration tests and numeric CPU benchmark workflow. No serving change or DB migration. Actual CI and benchmark results pending.

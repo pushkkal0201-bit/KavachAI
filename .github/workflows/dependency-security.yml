@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [base, model, audio, onnx, language, privacy, guardrails, signing]
+        profile: [base, model, audio, onnx, language, privacy, guardrails, signing, fairness]
     defaults:
       run:
         working-directory: p0

@@ -143,3 +143,5 @@ Discovery completed for all 15 repositories; license identification is
 preliminary, not redistribution clearance. Faster-whisper and KEDA were
 already present. First new integration selected: Fairlearn. All other
 proposed new adapters remain pending. No upstream repository was cloned.
+
+First implementation: optional [Fairlearn adapter](fairlearn-integration.md) using MetricFrame in the offline evaluator; version 0.15.0 pinned, no base dependency or database migration. Unit tests, real-library tests, CPU benchmark and separate cross-platform CI/audit added. Actual integration verification and benchmarks pending CI.

@@ -1,0 +1,2 @@
+# Optional offline evaluation; Fairlearn MIT, see docs/UPSTREAM_INTEGRATION_PLAN.md.
+fairlearn==0.15.0

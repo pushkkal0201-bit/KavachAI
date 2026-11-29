@@ -127,6 +127,7 @@ def calibrate(rows: list[tuple[float, bool]]) -> dict[str, float] | None:
 
 def evaluate_dataset(
     dataset: Dataset, dataset_hash: str, classifier: TextClassifier, model_revision: str,
+    *, fairlearn: bool = False,
 ) -> dict[str, object]:
     splits: dict[str, list[tuple[Sample, dict[str, float]]]] = {"validation": [], "test": []}
     for sample in dataset.samples:
@@ -166,7 +167,7 @@ def evaluate_dataset(
                 if thresholds and rows and not missing else None,
             }
         language_groups[language] = by_category
-    return {
+    report: dict[str, object] = {
         "report_version": 2, "dataset_version": dataset.version,
         "dataset_sha256": dataset_hash, "dataset_kind": dataset.kind,
         "dataset_source": dataset.source, "dataset_license": dataset.license,
@@ -177,6 +178,26 @@ def evaluate_dataset(
         "language_annotation": "dataset_supplied",
         "unannotated_test_rows": sum(sample.language is None for sample, _ in splits["test"]),
     }
+    if fairlearn:
+        from fairness_audit import language_group_metrics
+
+        audits: dict[str, object] = {}
+        for label in sorted(dataset.categories):
+            thresholds = thresholds_by_label[label]
+            observations = [
+                (sample.language, sample.labels[label], scores[label])
+                for sample, scores in splits["test"]
+                if sample.language is not None and label in scores and probability(scores[label])
+            ]
+            if not thresholds or len(observations) != len(splits["test"]):
+                audits[label] = {"status": "inconclusive", "reason": "missing threshold, language or score"}
+            else:
+                audits[label] = {
+                    key: language_group_metrics(observations, value)
+                    for key, value in thresholds.items()
+                }
+        report["fairlearn_language_audit"] = audits
+    return report
 
 
 def labeled_scores(
@@ -199,13 +220,17 @@ def main() -> None:
     parser.add_argument("dataset", type=Path)
     parser.add_argument("model_path")
     parser.add_argument("model_revision", help="Immutable upstream revision or local artifact ID")
+    parser.add_argument("--fairlearn", action="store_true", help="Optional offline language-group diagnostics")
     args = parser.parse_args()
     try:
         dataset, digest = load_dataset(args.dataset)
         classifier = TextClassifier(load_local_classifier(args.model_path))
     except (ValueError, OSError, RuntimeError, ImportError):
         parser.exit(2, "Dataset or local CPU model could not be loaded.\n")
-    report = evaluate_dataset(dataset, digest, classifier, args.model_revision)
+    try:
+        report = evaluate_dataset(dataset, digest, classifier, args.model_revision, fairlearn=args.fairlearn)
+    except (ValueError, ImportError):
+        parser.exit(2, "Evaluation profile unavailable or invalid. Check optional dependencies and input.\n")
     print(json.dumps(report, indent=2, sort_keys=True))
 
 
