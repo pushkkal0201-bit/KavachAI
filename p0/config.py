@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     job_retention: int = Field(default=3600, ge=60, le=86400)
     job_worker: bool = True
     language_models_path: str | None = None
+    guardrail_policy_path: str | None = None
+    guardrail_input_schema_path: str | None = None
     guardrail_output_schema_path: str | None = None
     model_language: str = Field(default="en", pattern=r"^[a-z]{2}$")
     onnx_graph: str | None = None
@@ -32,6 +34,11 @@ class Settings(BaseSettings):
     audio_job_capacity: int = Field(default=8, ge=1, le=32)
     audio_timeout: float = Field(default=60, ge=1, le=180)
     audio_cpu_threads: int = Field(default=2, ge=1, le=4)
+    privacy_pseudonym_key: SecretStr | None = None
+    privacy_ner_provider: Literal["spacy", "presidio"] = "spacy"
+    privacy_ner_path: str | None = None
+    privacy_ner_language: str = Field(default="en", pattern=r"^[a-z]{2}$")
+    privacy_retention: int = Field(default=3600, ge=60, le=86400)
     video_timeout: float = Field(default=90, ge=1, le=180)
     video_sample_seconds: int = Field(default=5, ge=1, le=30)
     image_ocr_language: str = Field(default="eng", pattern=r"^[a-z_]{2,12}(?:\+[a-z_]{2,12}){0,2}$")
@@ -61,6 +68,8 @@ class Settings(BaseSettings):
             raise ValueError("Image digest requires a configured image model path")
         if bool(self.audio_model_path) != bool(self.audio_model_manifest):
             raise ValueError("Audio model requires a local path and pinned manifest")
+        if self.privacy_pseudonym_key and len(self.privacy_pseudonym_key.get_secret_value()) < 32:
+            raise ValueError("Privacy pseudonym key must contain at least 32 characters")
         return self
 
 

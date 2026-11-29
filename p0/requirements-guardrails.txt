@@ -1,0 +1,3 @@
+# Optional framework integration for guardrail_adapters.py.
+langchain-core>=1,<2
+langgraph>=1,<2

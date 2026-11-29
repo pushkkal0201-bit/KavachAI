@@ -16,6 +16,7 @@ from guardrails import SIGNALS, LocalGuardrailProvider, Signal, Stage, assess
 from inference import Inference
 from jobs import JobKind, JobQueue
 from media import MediaRequest, moderate_image
+from privacy_engine import CATEGORIES, inspect_entities
 from policies import PolicyId, PolicyVersion, RiskAssessment, evaluate_risk, select_policy
 from reviews import Database, ReviewSubmission, create_review
 from storage import decisions
@@ -84,6 +85,7 @@ class Evidence(BaseModel):
     scores: dict[str, Score] = Field(default_factory=dict)
     signals: list[Signal] = Field(default_factory=list)
     models: dict[str, str] = Field(default_factory=dict)
+    entity_counts: dict[str, int] = Field(default_factory=dict)
     reference: str | None = None
     unknown_model_version: bool = False
 
@@ -270,8 +272,15 @@ async def collect(body: DecisionRequest, request: Request) -> list[Evidence]:
             source="guardrail", coverage=guardrail.coverage, signals=[signal.category for signal in guardrail.signals],
         ))
     if body.privacy_text is not None:
-        result = TextClassifier.review(body.privacy_text, "Privacy heuristics")
-        evidence.append(Evidence(source="privacy", coverage="heuristic", signals=known_signals(result["signals"])))
+        entities, coverage = await inspect_entities(body.privacy_text, CATEGORIES, request)
+        counts: dict[str, int] = {}
+        for entity in entities:
+            counts[entity.category] = counts.get(entity.category, 0) + 1
+        evidence.append(Evidence(
+            source="privacy", coverage="partial" if coverage == "unavailable" else "heuristic",
+            signals=known_signals([f"possible_{category}" for category in counts]),
+            entity_counts=counts,
+        ))
     return evidence
 
 

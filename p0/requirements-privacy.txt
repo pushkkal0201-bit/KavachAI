@@ -1,0 +1,3 @@
+# Optional local named-entity recognition. Supply a licensed spaCy model separately.
+spacy==3.8.14
+presidio-analyzer==2.2.362

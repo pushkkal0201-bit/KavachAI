@@ -28,6 +28,8 @@ from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
+from guardrail_pipeline import EnterprisePolicy
+from guardrail_pipeline import router as guardrail_pipeline_router
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
 from image_analysis import router as image_analysis_router
 from image_inference import load_image_scorer
@@ -36,6 +38,9 @@ from jobs import JobConflict, JobQueue, QueueFull, run_worker
 from media import router as media_router
 from policies import router as policy_router
 from privacy import router as privacy_router
+from privacy_detection import load_recognizer
+from privacy_engine import expire_reports
+from privacy_engine import router as privacy_engine_router
 from reviews import router as review_router
 from runtime import configure_runtime
 from storage import Storage
@@ -130,6 +135,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             output_schema = OutputSchema(Path(settings.guardrail_output_schema_path))
         except (OSError, ValueError, SchemaError, RecursionError):
             log_event(logger, logging.WARNING, "guardrail_output_schema_unavailable")
+    app.state.input_schema = None
+    if settings.guardrail_input_schema_path:
+        try:
+            app.state.input_schema = OutputSchema(Path(settings.guardrail_input_schema_path))
+        except (OSError, ValueError, SchemaError, RecursionError):
+            log_event(logger, logging.WARNING, "guardrail_input_schema_unavailable")
+    app.state.enterprise_guardrail_policy = None
+    if settings.guardrail_policy_path:
+        try:
+            app.state.enterprise_guardrail_policy = EnterprisePolicy.load(Path(settings.guardrail_policy_path))
+        except (OSError, ValueError, RecursionError):
+            log_event(logger, logging.WARNING, "guardrail_policy_unavailable")
     image_scorer = None
     if settings.image_model_path:
         try:
@@ -158,6 +175,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         video_worker = asyncio.create_task(run_video_worker(
             queue, inference, stop, settings, speech_routes, image_scorer, audio_available, ffmpeg, ffprobe,
         ))
+    try:
+        app.state.privacy_recognizer = load_recognizer(settings)
+    except Exception:
+        app.state.privacy_recognizer = None
+        log_event(logger, logging.WARNING, "privacy_ner_unavailable")
+    privacy_worker = asyncio.create_task(expire_reports(storage.engine, stop)) if settings.job_worker else None
     app.state.image_scorer = image_scorer
     app.state.output_schema = output_schema
     app.state.router = router
@@ -176,10 +199,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await audio_worker
         if video_worker is not None:
             await video_worker
+        if privacy_worker is not None:
+            await privacy_worker
+        app.state.privacy_recognizer = None
         app.state.video_available = False
         app.state.audio_available = False
         app.state.inference = None
         app.state.router = None
+        app.state.input_schema = None
+        app.state.enterprise_guardrail_policy = None
         app.state.output_schema = None
         app.state.image_scorer = None
         app.state.queue = None
@@ -197,8 +225,10 @@ app.include_router(image_analysis_router)
 app.include_router(audio_router)
 app.include_router(video_router)
 app.include_router(unified_router)
+app.include_router(guardrail_pipeline_router)
 app.include_router(policy_router)
 app.include_router(privacy_router)
+app.include_router(privacy_engine_router)
 app.include_router(artifacts_router)
 app.mount("/metrics", make_asgi_app())
 app.mount("/dashboard", StaticFiles(directory=Path(__file__).with_name("dashboard"), html=True), name="dashboard")

@@ -73,10 +73,16 @@ validation for the actual deployment.
   broader guardrail coverage are pending. Structured output can be checked
   against an operator-configured local Draft 2020-12 schema. Synthetic API
   tests cover valid documents, invalid JSON, schema mismatch, local references
-  and disabled external retrieval.
+  and disabled external retrieval. Enterprise guardrail events add schema
+  checks, composed topic and tool policies, output privacy findings, citation
+  reference and quote checks, inert document scanning and single-use operator
+  approval bound to the request and policy. Optional Hugging Face mapping,
+  loopback Ollama, LangChain and LangGraph adapters leave enforcement advisory.
+  LangChain and LangGraph ran locally. The combined 74-case suite passed.
+  A live Ollama integration and representative guardrail validation remain open.
+  [Guardrail event contract](docs/enterprise-guardrails.md)
 - P3 through P5 provide bounded local image, PCM WAV and video structure checks
-  and email/phone redaction. Synthetic tests verify parsing and redaction. Broader personal-data
-  coverage is pending. P3 also has a
+  and email/phone redaction. Synthetic tests verify parsing and redaction. P3 also has a
   separate CPU Transformers classification route with optional digest pinning
   and explicit coverage. The pinned Falconsai model returned both configured
   labels through the API on a synthetic landscape. Image analysis now includes
@@ -99,6 +105,11 @@ validation for the actual deployment.
   completed in 4.414 seconds with real FalconSai and Whisper Tiny inference
   plus heuristic subtitle and transcript checks. Representative video model
   validation and release approval remain pending. [Video evidence](docs/video-moderation.md)
+- P5 now provides configurable entity inspection, offsets, masking,
+  pseudonymization, and expiring count-only reports with explicit deletion.
+  Local spaCy and Presidio adapters passed on a generated synthetic entity-ruler
+  pipeline. Representative NER and privacy detection validation and release
+  approval remain pending. [Privacy contract and evidence](docs/privacy-intelligence.md)
 - P6 and P7 persist immutable review-priority versions, support activation and
   rollback, and reproduce advisory assessments with per-signal contributions.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation
