@@ -93,7 +93,9 @@ that revision in the configured directory. Set `KAVACH_IMAGE_MODEL_SHA256` to
 in-code landscape fixture. Accuracy, calibration and OCR remain open.
 
 For durable speech transcription and timestamped moderation, see the
-[local audio guide](../docs/audio-moderation.md).
+[local audio guide](../docs/audio-moderation.md). See the
+[video guide](../docs/video-moderation.md) for durable frame, audio and
+subtitle analysis.
 
 `POST /v1/privacy/redact` accepts `text` and returns text with matching
 email and phone patterns replaced, along with replacement counts. This route

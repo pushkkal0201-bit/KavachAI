@@ -146,12 +146,7 @@ def inspect_pcm(data: bytes) -> dict[str, str | int | float]:
 @router.post("/video", response_model=MediaAssessment)
 def inspect_video(body: MediaRequest) -> MediaAssessment:
     data = body.decoded()
-    if data[4:8] == b"ftyp":
-        container = "mov"
-    elif data.startswith(b"\x1a\x45\xdf\xa3"):
-        container = "matroska"
-    else:
-        raise HTTPException(422, "Unsupported video container")
+    container = video_container(data)
     executable = shutil.which("ffprobe")
     if executable is None:
         return MediaAssessment(coverage="unavailable")
@@ -171,3 +166,11 @@ def inspect_video(body: MediaRequest) -> MediaAssessment:
         return MediaAssessment(coverage="unavailable")
     except (subprocess.CalledProcessError, ValueError, KeyError, IndexError, TypeError):
         raise HTTPException(422, "Unsupported or malformed video") from None
+
+
+def video_container(data: bytes) -> str:
+    if data[4:8] == b"ftyp":
+        return "mov"
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "matroska"
+    raise HTTPException(422, "Unsupported video container")

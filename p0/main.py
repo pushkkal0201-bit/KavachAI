@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import shutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.util import find_spec
@@ -39,6 +40,8 @@ from runtime import configure_runtime
 from storage import Storage
 from structured_output import OutputSchema, SchemaOutcome
 from text_routing import ContextMessage, LinguaDetector, TextRouter
+from video import router as video_router
+from video import run_video_worker
 
 logger = logging.getLogger(__name__)
 decisions = Counter("kavach_moderation_decisions_total", "Moderation decisions", ["decision"])
@@ -140,10 +143,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except (OSError, ValueError):
             log_event(logger, logging.WARNING, "audio_model_unavailable")
     app.state.audio_available = audio_available
+    speech_routes = router.routes or (
+        language_routes(settings, inference.classifier) if audio_available else {}
+    )
     audio_worker = None
     if audio_available and settings.job_worker:
-        speech_routes = router.routes or language_routes(settings, inference.classifier)
         audio_worker = asyncio.create_task(run_audio_worker(queue, inference, stop, settings, speech_routes))
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    app.state.video_available = bool(ffmpeg and ffprobe)
+    video_worker = None
+    if ffmpeg and ffprobe and settings.job_worker:
+        video_worker = asyncio.create_task(run_video_worker(
+            queue, inference, stop, settings, speech_routes, image_scorer, audio_available, ffmpeg, ffprobe,
+        ))
     app.state.image_scorer = image_scorer
     app.state.output_schema = output_schema
     app.state.router = router
@@ -160,6 +172,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await worker
         if audio_worker is not None:
             await audio_worker
+        if video_worker is not None:
+            await video_worker
+        app.state.video_available = False
         app.state.audio_available = False
         app.state.inference = None
         app.state.router = None
@@ -177,6 +192,7 @@ configure_runtime(app)
 app.include_router(review_router)
 app.include_router(media_router)
 app.include_router(audio_router)
+app.include_router(video_router)
 app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(artifacts_router)

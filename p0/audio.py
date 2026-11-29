@@ -99,9 +99,9 @@ def change_audio(ident: JobId, action: Literal["cancel", "retry"], queue: Queue)
     return Response(status_code=204)
 
 
-async def transcribe(
+async def run_media_command(
     command: list[str], data: bytes, queue: JobQueue, claim: Claim, stop: asyncio.Event,
-) -> Transcript | None:
+) -> bytes | None:
     # communicate runs off the event loop, including on Windows selector loops.
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as child:
@@ -113,22 +113,67 @@ async def transcribe(
                 await asyncio.wait({communication}, timeout=0.2)
             output, _ = communication.result()
             if child.returncode != 0:
-                raise ValueError("Speech worker failed")
-            return Transcript.model_validate_json(output)
+                raise ValueError("Media command failed")
+            return output
         finally:
             if child.poll() is None:
                 child.kill()
             await asyncio.shield(communication)
 
 
+async def transcribe(
+    command: list[str], data: bytes, queue: JobQueue, claim: Claim, stop: asyncio.Event,
+) -> Transcript | None:
+    output = await run_media_command(command, data, queue, claim, stop)
+    return Transcript.model_validate_json(output) if output is not None else None
+
+
+def speech_command(settings: Settings) -> list[str]:
+    return [
+        sys.executable, str(Path(__file__).with_name("audio_worker.py")),
+        str(settings.audio_model_path), str(settings.audio_model_manifest), str(settings.audio_cpu_threads),
+    ]
+
+
+async def moderate_transcript(
+    transcript: Transcript, duration: float, queue: JobQueue, claim: Claim,
+    stop: asyncio.Event, inference: Inference, routes: dict[str, TextClassifier],
+) -> AudioAssessment | None:
+    findings = []
+    classifier = routes.get(transcript.language or "") or TextClassifier()
+    for segment in transcript.segments:
+        if segment.end > duration + 0.1:
+            raise ValueError("Transcript exceeds audio duration")
+        if stop.is_set() or not await asyncio.to_thread(queue.active, claim):
+            return None
+        findings.append(await moderate_window(
+            segment.text, segment.start, segment.end, inference, classifier,
+        ))
+    return AudioAssessment(
+        **transcript.model_dump(), findings=findings,
+        duration_seconds=duration, coverage="speech" if findings else "no_speech",
+    )
+
+
+async def moderate_window(
+    text: str, start: float, end: float, inference: Inference, classifier: TextClassifier,
+) -> Finding:
+    try:
+        result = await inference.dispatch(lambda: classifier.classify(text))
+    except InferenceUnavailable as exc:
+        result = TextClassifier.review(text, str(exc))
+    result["decision"] = "REVIEW"
+    return Finding(
+        start=start, end=end, moderation=result,
+        coverage="classifier" if result["scores"] else "heuristics",
+    )
+
+
 async def run_audio_worker(
     queue: JobQueue, inference: Inference, stop: asyncio.Event,
     settings: Settings, routes: dict[str, TextClassifier],
 ) -> None:
-    command = [
-        sys.executable, str(Path(__file__).with_name("audio_worker.py")),
-        str(settings.audio_model_path), str(settings.audio_model_manifest), str(settings.audio_cpu_threads),
-    ]
+    command = speech_command(settings)
 
     async def process(claim: Claim) -> dict | None:
         async with asyncio.timeout(settings.audio_timeout):
@@ -136,25 +181,7 @@ async def run_audio_worker(
             transcript = await transcribe(command, data, queue, claim, stop)
             if transcript is None:
                 return None
-            findings = []
-            classifier = routes.get(transcript.language or "") or TextClassifier()
-            for segment in transcript.segments:
-                if segment.end > duration + 0.1:
-                    raise ValueError("Transcript exceeds audio duration")
-                if stop.is_set() or not await asyncio.to_thread(queue.active, claim):
-                    return None
-                try:
-                    result = await inference.dispatch(lambda: classifier.classify(segment.text))
-                except InferenceUnavailable as exc:
-                    result = TextClassifier.review(segment.text, str(exc))
-                result["decision"] = "REVIEW"
-                findings.append(Finding(
-                    start=segment.start, end=segment.end, moderation=result,
-                    coverage="classifier" if result["scores"] else "heuristics",
-                ))
-            return AudioAssessment(
-                **transcript.model_dump(), findings=findings,
-                duration_seconds=duration, coverage="speech" if findings else "no_speech",
-            ).model_dump(mode="json")
+            assessment = await moderate_transcript(transcript, duration, queue, claim, stop, inference, routes)
+            return assessment.model_dump(mode="json") if assessment else None
 
     await process_queue(queue, stop, "audio", process)

@@ -18,7 +18,7 @@ from inference import Inference
 from storage import jobs, service_metadata
 
 
-JobKind = Literal["text", "audio"]
+JobKind = Literal["text", "audio", "video"]
 Result = TypeVar("Result")
 
 JOB_EVENTS = Counter("kavach_job_events_total", "Moderation queue events", ["outcome"])
@@ -48,7 +48,8 @@ class JobQueue:
         self.retention = settings.job_retention
         self.lease = settings.inference_timeout + 15
         self.audio_capacity = settings.audio_job_capacity
-        self.audio_lease = settings.audio_timeout + 15
+        self.leases = {"text": self.lease, "audio": settings.audio_timeout + 15,
+                       "video": settings.video_timeout + 15}
 
     @contextmanager
     def write(self) -> Iterator[Connection]:
@@ -73,12 +74,12 @@ class JobQueue:
         count = conn.scalar(select(func.count()).select_from(jobs).where(
             jobs.c.status.in_(("queued", "running"))
         ))
-        audio_count = 0
-        if kind == "audio" and not retry:
-            audio_count = conn.scalar(select(func.count()).select_from(jobs).where(
-                jobs.c.kind == "audio", jobs.c.status.in_(("queued", "running", "failed")),
+        media_count = 0
+        if kind != "text" and not retry:
+            media_count = conn.scalar(select(func.count()).select_from(jobs).where(
+                jobs.c.kind.in_(("audio", "video")), jobs.c.status.in_(("queued", "running", "failed")),
             )) or 0
-        if (count is not None and count >= self.capacity) or audio_count >= self.audio_capacity:
+        if (count is not None and count >= self.capacity) or media_count >= self.audio_capacity:
             JOB_EVENTS.labels("full").inc()
             raise QueueFull
 
@@ -136,7 +137,7 @@ class JobQueue:
             claim = Claim(row.id, uuid4().hex, row.payload, row.attempts + 1)
             conn.execute(update(jobs).where(jobs.c.id == claim.id).values(
                 status="running", attempts=claim.attempts, lease_token=claim.token,
-                lease_until=now + (self.lease if kind == "text" else self.audio_lease),
+                lease_until=now + self.leases[kind],
             ))
             return claim
 

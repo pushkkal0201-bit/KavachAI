@@ -75,8 +75,8 @@ validation for the actual deployment.
   tests cover valid documents, invalid JSON, schema mismatch, local references
   and disabled external retrieval.
 - P3 through P5 provide bounded local image, PCM WAV and video structure checks
-  and email/phone redaction. Synthetic tests verify parsing and redaction. Media
-  timelines and broader personal-data coverage are pending. P3 also has a
+  and email/phone redaction. Synthetic tests verify parsing and redaction. Broader personal-data
+  coverage is pending. P3 also has a
   separate CPU Transformers classification route with optional digest pinning
   and explicit coverage. The pinned Falconsai model returned both configured
   labels through the API on a synthetic landscape. OCR, batching and
@@ -88,6 +88,12 @@ validation for the actual deployment.
   RSS). Text coverage in that run was heuristic. Real ASR integration is
   verified on Linux CPU. Representative model validation and release approval
   remain pending. [Setup and CPU evidence](docs/audio-moderation.md)
+- P4 video jobs now use bounded FFmpeg probing, sampling and extraction,
+  optional image and speech inference, and advisory subtitle and speech
+  moderation with timestamps and coverage. The five-second synthetic MP4
+  completed in 4.414 seconds with real FalconSai and Whisper Tiny inference
+  plus heuristic subtitle and transcript checks. Representative video model
+  validation and release approval remain pending. [Video evidence](docs/video-moderation.md)
 - P6 and P7 persist immutable review-priority versions, support activation and
   rollback, and reproduce advisory assessments with per-signal contributions.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation
