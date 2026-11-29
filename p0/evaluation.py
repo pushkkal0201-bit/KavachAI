@@ -4,6 +4,7 @@ import hashlib
 import json
 import unicodedata
 from collections.abc import Iterable
+from itertools import groupby
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -65,6 +66,38 @@ def metrics(rows: list[tuple[float, bool]], threshold: float) -> dict[str, int |
         "tp": tp, "fp": fp, "fn": positives - tp, "tn": len(rows) - positives - fp,
         "precision": tp / (tp + fp) if tp + fp else None,
         "recall": tp / positives if positives else None,
+        "f1": 2 * tp / (2 * tp + fp + positives - tp) if tp + fp + positives else None,
+    }
+
+
+def ranking_metrics(rows: list[tuple[float, bool]]) -> dict[str, object]:
+    positives = sum(actual for _, actual in rows)
+    negatives = len(rows) - positives
+    tp = fp = 0
+    auroc = average_precision = 0.0
+    for _, group in groupby(sorted(rows, reverse=True), key=lambda row: row[0]):
+        outcomes = [actual for _, actual in group]
+        added_tp = sum(outcomes)
+        added_fp = len(outcomes) - added_tp
+        if positives and negatives:
+            auroc += added_fp * (tp + added_tp * 0.5) / (positives * negatives)
+        tp += added_tp
+        fp += added_fp
+        if positives:
+            average_precision += (added_tp / positives) * (tp / (tp + fp))
+    bins: list[list[tuple[float, bool]]] = [[] for _ in range(10)]
+    for score, actual in rows:
+        bins[min(9, int(score * 10))].append((score, actual))
+    return {
+        "auroc": auroc if positives and negatives else None,
+        "auprc_average_precision": average_precision if positives else None,
+        "brier_score": sum((score - actual) ** 2 for score, actual in rows) / len(rows) if rows else None,
+        "calibration": [
+            {"lower_bound": index / 10, "count": len(items),
+             "mean_score": sum(score for score, _ in items) / len(items),
+             "positive_rate": sum(actual for _, actual in items) / len(items)}
+            for index, items in enumerate(bins) if items
+        ],
     }
 
 
@@ -108,6 +141,7 @@ def evaluate_dataset(
             "test_missing": test_missing,
             "validation_rows": len(validation),
             "test_rows": len(test),
+            "held_out_ranking": ranking_metrics(test) if test and not test_missing else None,
             "held_out_metrics": {
                 key: metrics(test, value) for key, value in thresholds.items()
             } if thresholds and test and not test_missing else None,
@@ -115,6 +149,7 @@ def evaluate_dataset(
     return {
         "report_version": 1, "dataset_version": dataset.version,
         "dataset_sha256": dataset_hash, "dataset_kind": dataset.kind,
+        "dataset_source": dataset.source, "dataset_license": dataset.license,
         "model_revision": model_revision, "calibration_grid_step": 0.01,
         "review_recall_target": 0.95, "block_precision_target": 0.95,
         "production_approved": False, "categories": results,

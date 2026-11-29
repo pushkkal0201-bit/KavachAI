@@ -7,31 +7,49 @@
   <title>KavachAI Operations</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
+  <script src="workspaces.js" defer></script>
 </head>
 <body>
   <header>
     <div class="bar">
-      <a href="./" class="brand">KavachAI</a>
-      <nav aria-label="Operations">
-        <a href="#service">Service</a>
-        <a href="#reviews">Reviews</a>
-        <a href="#jobs">Jobs</a>
-      </nav>
-    </div>
-  </header>
-  <main>
-    <div class="title">
-      <h1>Operations</h1>
+      <a href="#overview" class="brand"><span aria-hidden="true">K</span>KavachAI</a>
       <form id="connection">
         <label for="key">API key <span>(if configured)</span></label>
         <div class="controls">
           <input id="key" type="password" autocomplete="off">
-          <button>Refresh</button>
+          <button class="secondary">Refresh</button>
         </div>
       </form>
+      <button id="theme" type="button" class="secondary" aria-pressed="false">Dark mode</button>
     </div>
-    <p id="connection-status" role="status"></p>
-    <section id="service" aria-labelledby="service-title">
+  </header>
+  <div class="shell">
+    <aside>
+      <nav aria-label="Operations">
+        <a href="#overview" data-view="overview">Overview</a>
+        <p>Moderation</p>
+        <a href="#text" data-view="text">Text</a>
+        <a href="#image" data-view="image">Image</a>
+        <a href="#audio" data-view="audio">Audio</a>
+        <a href="#video" data-view="video">Video</a>
+        <a href="#guardrails" data-view="guardrails">Guardrails studio</a>
+        <a href="#privacy" data-view="privacy">Privacy studio</a>
+        <p>Governance</p>
+        <a href="#reviews" data-view="reviews">Review queue</a>
+        <a href="#decisions" data-view="decisions">Decision explorer</a>
+        <a href="#provenance" data-view="provenance">Decision provenance</a>
+        <a href="#policy" data-view="policy">Policy studio</a>
+        <a href="#models" data-view="models">Model registry</a>
+        <a href="#evaluation" data-view="evaluation">Evaluation laboratory</a>
+        <p>System</p>
+        <a href="#monitoring" data-view="monitoring">Monitoring</a>
+        <a href="#jobs" data-view="jobs">Text job lookup</a>
+      </nav>
+    </aside>
+    <main id="workspace">
+      <p id="connection-status" role="status"></p>
+      <h1 data-views="overview">Overview</h1>
+    <section id="service" data-views="overview" aria-labelledby="service-title">
       <h2 id="service-title">Service health</h2>
       <dl id="health" class="stats">
         <div><dt>Database</dt><dd id="database">Checking</dd></div>
@@ -39,7 +57,7 @@
         <div><dt>Model loaded</dt><dd id="model">Checking</dd></div>
       </dl>
     </section>
-    <section id="reviews" aria-labelledby="reviews-title">
+    <section id="reviews" data-views="overview reviews" aria-labelledby="reviews-title">
       <h2 id="reviews-title">Human review queue</h2>
       <p id="review-status" role="status">Checking queue</p>
       <div class="table-wrap" hidden id="review-table">
@@ -49,7 +67,7 @@
         </table>
       </div>
     </section>
-    <section id="jobs" aria-labelledby="jobs-title">
+    <section id="jobs" data-views="overview jobs" aria-labelledby="jobs-title">
       <h2 id="jobs-title">Moderation job lookup</h2>
       <form id="job-form">
         <label for="job-id">Job ID</label>
@@ -60,6 +78,196 @@
       </form>
       <p id="job-status" role="status"></p>
     </section>
-  </main>
+      <article data-views="text" hidden>
+        <h1>Text moderation</h1>
+        <section>
+          <form id="text-form">
+            <label for="moderation-text">Text to moderate</label>
+            <textarea id="moderation-text" required maxlength="4096" rows="6"></textarea>
+            <button>Moderate text</button>
+          </form>
+<p id="text-status" role="status"></p><ul id="text-chart" class="chart" hidden aria-label="Category scores"></ul><pre id="text-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="image" hidden>
+        <h1>Image moderation</h1>
+        <section>
+          <form id="image-form">
+            <label for="image-file">PNG, JPEG or WebP image</label>
+            <input id="image-file" required type="file" accept="image/png,image/jpeg,image/webp">
+            <button>Analyze image</button>
+          </form>
+<p id="image-status" role="status"></p><ul id="image-chart" class="chart" hidden aria-label="Category scores"></ul><pre id="image-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="audio" hidden>
+        <h1>Audio moderation</h1>
+        <section>
+          <form id="audio-submit">
+            <label for="audio-file">PCM WAV audio</label>
+            <input id="audio-file" required type="file" accept="audio/wav,.wav">
+            <button>Submit audio job</button>
+          </form>
+          <form id="audio-lookup">
+            <label for="audio-id">Audio job ID</label>
+            <div class="controls">
+              <input id="audio-id" required pattern="[a-f0-9]{32}" maxlength="32" autocomplete="off">
+              <button class="secondary">Check audio job</button>
+              <button id="audio-cancel" class="secondary" disabled>Cancel job</button>
+            </div>
+          </form>
+<p id="audio-status" role="status"></p><pre id="audio-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="video" hidden>
+        <h1>Video moderation</h1>
+        <section>
+          <form id="video-submit">
+            <label for="video-file">MP4, WebM or Matroska video</label>
+            <input id="video-file" required type="file" accept="video/mp4,video/webm,video/x-matroska,.mkv">
+            <button>Submit video job</button>
+          </form>
+          <form id="video-lookup">
+            <label for="video-id">Video job ID</label>
+            <div class="controls">
+              <input id="video-id" required pattern="[a-f0-9]{32}" maxlength="32" autocomplete="off">
+              <button class="secondary">Check video job</button>
+              <button id="video-cancel" class="secondary" disabled>Cancel job</button>
+            </div>
+          </form>
+<p id="video-status" role="status"></p><pre id="video-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="guardrails" hidden>
+        <h1>Guardrails studio</h1>
+        <section>
+          <form id="guard-form">
+            <label for="guard-stage">Stage</label>
+            <select id="guard-stage"><option value="input">Input</option><option value="output">Output</option></select>
+            <label for="guard-text">Text to check</label>
+            <textarea id="guard-text" required maxlength="4096" rows="6"></textarea>
+            <button>Check guardrails</button>
+          </form>
+<p id="guard-status" role="status"></p><pre id="guard-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="privacy" hidden>
+        <h1>Privacy studio</h1>
+        <section>
+          <form id="privacy-form">
+            <label for="privacy-text">Text to inspect</label>
+            <textarea id="privacy-text" required maxlength="4096" rows="6"></textarea>
+            <label for="privacy-mode">Transformation</label>
+            <select id="privacy-mode"><option value="redact">Redact</option><option value="mask">Mask</option><option value="pseudonymize">Pseudonymize</option></select>
+            <label class="checkbox"><input id="privacy-retain" type="checkbox"> Store summary</label>
+            <button>Inspect privacy</button>
+            <button id="privacy-delete" type="button" class="secondary" disabled>Delete stored summary</button>
+          </form>
+          <pre id="privacy-summary" hidden tabindex="0" aria-label="Entity summary"></pre>
+<p id="privacy-status" role="status"></p><pre id="privacy-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="decisions" hidden>
+        <h1>Decision explorer</h1>
+        <section>
+          <form id="decision-form">
+            <label for="decision-text">Text to include</label>
+            <textarea id="decision-text" maxlength="4096" rows="3"></textarea>
+            <div class="fields">
+              <div><label for="decision-audio">Audio job ID</label><input id="decision-audio" pattern="[a-f0-9]{32}" maxlength="32"></div>
+              <div><label for="decision-video">Video job ID</label><input id="decision-video" pattern="[a-f0-9]{32}" maxlength="32"></div>
+            </div>
+            <button>Create decision</button>
+          </form>
+          <p id="decision-status" role="status"></p>
+          <h2>Recent decisions</h2>
+          <p id="decision-list-status" role="status"></p>
+          <div class="table-wrap" hidden id="decision-table">
+            <table><thead><tr><th scope="col">Decision ID</th><th scope="col">Outcome</th><th scope="col">Sources</th><th scope="col">Recorded</th></tr></thead>
+            <tbody id="decision-rows"></tbody></table>
+          </div>
+
+        </section>
+      </article>
+      <article data-views="provenance" hidden>
+        <h1>Decision provenance</h1>
+        <section>
+          <form id="passport-form">
+            <label for="passport-id">Decision ID</label>
+            <div class="controls">
+              <input id="passport-id" required pattern="[a-f0-9]{32}" maxlength="32" autocomplete="off">
+              <button id="passport-load">Load passport</button>
+              <button id="passport-replay" class="secondary">Replay assessment</button>
+            </div>
+          </form>
+<p id="passport-status" role="status"></p><ul id="passport-chart" class="chart" hidden aria-label="Category scores"></ul><pre id="passport-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="policy" hidden>
+        <h1>Policy studio</h1>
+        <section>
+          <form id="policy-form">
+            <label for="policy-weights">Signal weights (JSON)</label>
+            <textarea id="policy-weights" maxlength="2048" rows="4">{"possible_email": 25}</textarea>
+            <div class="fields">
+              <div><label for="policy-threshold">Escalation threshold</label><input id="policy-threshold" type="number" min="1" max="400" value="25"></div>
+              <div><label for="policy-id">Policy version ID</label><input id="policy-id" maxlength="32" pattern="[a-f0-9]{32}"></div>
+            </div>
+            <label for="policy-signals">Simulation signals (comma-separated)</label>
+            <input id="policy-signals" maxlength="512" placeholder="possible_email">
+            <div class="button-row">
+              <button id="policy-create">Save version</button>
+              <button id="policy-list" class="secondary">List versions</button>
+              <button id="policy-activate" class="secondary">Activate version</button>
+              <button id="policy-simulate" class="secondary">Simulate policy</button>
+            </div>
+          </form>
+<p id="policy-status" role="status"></p><pre id="policy-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="models" hidden>
+        <h1>Model registry</h1>
+        <section>
+          <form id="model-form">
+            <div class="fields">
+              <div><label for="operator-key">Operator key</label><input id="operator-key" type="password" autocomplete="off"></div>
+              <div><label for="model-digest">Artifact SHA-256</label><input id="model-digest" maxlength="64"></div>
+            </div>
+            <label for="model-manifest">Artifact manifest (JSON)</label>
+            <textarea id="model-manifest" maxlength="8192" rows="5"></textarea>
+            <div class="button-row">
+              <button id="models-list">List artifacts</button>
+              <button id="models-register" class="secondary">Register artifact</button>
+              <button id="models-events" class="secondary">View lifecycle events</button>
+            </div>
+          </form>
+<p id="model-status" role="status"></p><pre id="model-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="evaluation" hidden>
+        <h1>Evaluation laboratory</h1>
+        <section>
+          <form id="evaluation-form">
+            <label for="evaluation-dataset">Labeled synthetic dataset (JSON)</label>
+            <textarea id="evaluation-dataset" maxlength="196608" rows="8"></textarea>
+            <div class="button-row">
+              <button>Run evaluation</button>
+              <button id="evaluation-history" class="secondary">View evaluation history</button>
+            </div>
+          </form>
+<p id="evaluation-status" role="status"></p><pre id="evaluation-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+      </article>
+      <article data-views="monitoring" hidden>
+        <h1>System monitoring</h1>
+        <section>
+          <button id="metric-refresh" class="secondary" type="button">Read metrics</button>
+          <p id="monitoring-status" role="status"></p>
+          <dl id="metric-values" class="stats"></dl>
+
+        </section>
+      </article>
+    </main>
+  </div>
 </body>
 </html>

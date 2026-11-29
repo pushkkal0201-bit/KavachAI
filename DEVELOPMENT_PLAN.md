@@ -115,6 +115,12 @@ validation for the actual deployment.
 - P10 and P11 have bounded executor and queue behavior, controlled saturation
   and recovery coverage, and finite-label cache, queue and executor metrics.
   Deployment load testing and live alert delivery remain pending.
+- P8 synthetic API evaluations use the versioned local model and persist
+  timing, dataset provenance and held-out diagnostics. The offline evaluator
+  also reports F1, AUROC, average precision, Brier score and calibration bins.
+  JSON, CSV, Markdown and HTML exports passed. Pinned Toxic-BERT scored four
+  benign synthetic rows in 0.194 seconds on Linux CPU. Representative and
+  subgroup evaluation remain pending.
 - P9 and P13 persist model provenance, expose registration and retirement with
   operator-scoped access, and verify signed lifecycle events. A tampered
   signature is rejected. Identity federation, tenants and release promotion
@@ -124,7 +130,13 @@ validation for the actual deployment.
   persisted review approval and completed-job lookup flows against a migrated
   SQLite service. The `dashboard-browser` Actions job runs the same browser
   test over loopback and uploads a screenshot after the assertions pass.
-  The enterprise page set is still pending.
+  The dashboard now includes connected text, image, audio, video, guardrail,
+  privacy, decision and provenance, policy, model, evaluation and monitoring
+  views. Both existing desktop and added mobile Playwright flows passed on
+  migrated SQLite. The mobile flow covers text and image, privacy report
+  deletion, guardrail checks, decision replay, policy simulation, theme and
+  real counter readings. Media upload and operator model workflows need
+  additional browser scenarios.
 - P14 and P15 provide a buildable Python wheel, an HTTP client and a synthetic
   release smoke command. The command passed against the read-only CPU
   container with migrated SQLite and a running worker. An external release
@@ -157,4 +169,7 @@ validation for the actual deployment.
 - The audio, video and passport increments passed 62 combined pytest cases
   across the service, SDK, optional runtimes, live Redis 7.4 and headless
   Chromium, plus Ruff and mypy. PostgreSQL 17 passed the job-kind migration
-  upgrade, downgrade and re-upgrade on a disposable database.
+  upgrade, downgrade and re-upgrade on a disposable database. The evaluation
+  and dashboard increment passed 77 combined pytest cases, Ruff, mypy and
+  JavaScript syntax checks. PostgreSQL 17 also passed upgrade to 0011,
+  downgrade to 0006 and re-upgrade.

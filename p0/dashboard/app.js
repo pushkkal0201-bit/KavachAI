@@ -4,14 +4,14 @@ const element = (id) => document.getElementById(id);
 let apiKey = "";
 
 async function request(path, options = {}) {
-  const headers = { Accept: "application/json" };
+  const headers = { Accept: "application/json", ...options.headers };
   if (apiKey && path.startsWith("/v1/")) headers["X-API-Key"] = apiKey;
   if (options.body) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { ...options, headers, cache: "no-store" });
   if (!response.ok && !options.allowDegraded) {
     throw new Error(response.status === 401 ? "Enter a valid API key." : `Request failed (${response.status}).`);
   }
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 
 function addText(row, text) {

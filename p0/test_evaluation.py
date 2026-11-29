@@ -46,3 +46,46 @@ def test_rejects_validation_test_overlap_without_echo(tmp_path):
     with pytest.raises(ValueError, match="Dataset schema or split validation failed") as error:
         load_dataset(path)
     assert "notebook" not in str(error.value)
+
+
+def test_ranking_metrics_handle_ties():
+    from evaluation import ranking_metrics
+
+    report = ranking_metrics([(0.8, True), (0.8, False), (0.1, False), (0.9, True)])
+    assert report["auroc"] == 0.875
+    assert report["auprc_average_precision"] == pytest.approx(5 / 6)
+    assert report["brier_score"] == pytest.approx(0.175)
+    assert [bin["count"] for bin in report["calibration"]] == [1, 2, 1]
+
+
+def test_evaluation_api_persists_summary(tmp_path, monkeypatch):
+    from alembic import command
+    from alembic.config import Config
+    from fastapi.testclient import TestClient
+
+    import main
+
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'evaluation.db'}")
+    monkeypatch.setenv("KAVACH_MODEL_VERSION", "fixture-v1")
+    monkeypatch.setattr(main, "load_classifier", lambda _: TextClassifier(
+        lambda text: [{"label": "risk", "score": 0.9 if text.startswith("Purple") else 0.1}],
+    ))
+    command.upgrade(Config("alembic.ini"), "head")
+    with TestClient(main.app) as client:
+        response = client.post("/v1/evaluations", json=fixture())
+        assert response.status_code == 201
+        data = response.json()
+        assert data["sample_count"] == 4
+        assert data["elapsed_seconds"] > 0
+        assert data["report"]["model_revision"] == "fixture-v1"
+        assert data["report"]["categories"]["risk"]["held_out_ranking"]["auroc"] == 0
+        assert "Purple pencil" not in response.text
+    with TestClient(main.app) as client:
+        assert client.get(f"/v1/evaluations/{data['id']}").json() == data
+        assert client.get("/v1/evaluations").json() == [data]
+        for extension in ("json", "csv", "md", "html"):
+            exported = client.get(f"/v1/evaluations/{data['id']}/export/{extension}")
+            assert exported.status_code == 200
+            assert "attachment" in exported.headers["Content-Disposition"]
+            assert "risk" in exported.text
+            assert "Purple pencil" not in exported.text

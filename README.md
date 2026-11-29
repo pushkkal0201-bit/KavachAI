@@ -1,6 +1,6 @@
 # KavachAI
 
-Local-first AI safety and moderation API. The current implementation focuses on text moderation; other modalities remain planned.
+Local-first AI safety and moderation API with text, image, audio and video analysis, guardrails, privacy checks and persistent human review.
 
 ## Run the prototype
 
@@ -58,9 +58,18 @@ for verification evidence and pending phases.
 
 ## Local operations and integration demo
 
-Open `http://localhost:8000/dashboard/` for service checks, the human review
-queue and moderation job lookup. The dashboard calls the same-origin API
-and keeps the optional API key in page memory.
+Open `http://localhost:8000/dashboard/` to moderate media, inspect privacy
+and guardrail findings, manage reviews and policies, replay decisions and
+monitor the service. The dashboard calls the same-origin API and keeps API
+and operator keys in page memory.
+
+The [audio](docs/audio-moderation.md), [video](docs/video-moderation.md),
+[decision](docs/decision-passports.md), [privacy](docs/privacy-intelligence.md)
+and [guardrail](docs/enterprise-guardrails.md) guides explain setup and coverage.
+For evaluation, `POST /v1/evaluations` accepts a labeled synthetic dataset of
+up to 32 items and requires a configured, versioned local text model. Fetch
+saved runs with `GET /v1/evaluations` and export summaries from
+`/v1/evaluations/{id}/export/{json,csv,md,html}`.
 
 Install the [Python SDK](sdk/README.md) with `python -m pip install ./sdk`.
 Run `kavachai-smoke` against a running local service to exercise readiness,

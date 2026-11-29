@@ -1,0 +1,334 @@
+"use strict";
+
+const views = new Set([
+  "overview", "text", "image", "audio", "video", "guardrails", "privacy",
+  "reviews", "decisions", "provenance", "policy", "models", "evaluation", "monitoring", "jobs",
+]);
+const preferences = document.documentElement.dataset;
+
+function theme(value) {
+  preferences.theme = value;
+  const control = element("theme");
+  const dark = value === "dark";
+  control.textContent = dark ? "Light mode" : "Dark mode";
+  control.setAttribute("aria-pressed", String(dark));
+}
+theme(localStorage.getItem("kavach-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+element("theme").addEventListener("click", () => {
+  const value = preferences.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("kavach-theme", value);
+  theme(value);
+});
+
+function navigate() {
+  const path = location.hash.slice(1) || "overview";
+  const selected = views.has(path) ? path : "overview";
+  for (const panel of document.querySelectorAll("[data-views]")) {
+    panel.hidden = !panel.dataset.views.split(" ").includes(selected);
+  }
+  for (const link of document.querySelectorAll("nav [data-view]")) {
+    if (link.dataset.view === selected) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (selected === "decisions") refreshDecisions();
+  if (selected === "monitoring") loadMetrics();
+}
+addEventListener("hashchange", navigate);
+
+function value(id) { return element(id).value; }
+function post(path, body, headers) {
+  return request(path, { method: "POST", body: JSON.stringify(body), headers });
+}
+function show(id, data) {
+  const output = element(id);
+  output.hidden = false;
+  output.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+}
+function chart(id, values) {
+  const list = element(id);
+  list.replaceChildren();
+  for (const [label, score] of Object.entries(values || {})) {
+    if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 1) continue;
+    const item = document.createElement("li");
+    const text = document.createElement("span");
+    text.textContent = label;
+    const bar = document.createElement("meter");
+    bar.min = 0;
+    bar.max = 1;
+    bar.value = score;
+    bar.setAttribute("aria-label", label);
+    const number = document.createElement("span");
+    number.textContent = score.toFixed(3);
+    item.append(text, bar, number);
+    list.append(item);
+  }
+  list.hidden = !list.children.length;
+}
+function reset(id) {
+  const output = element(id);
+  output.hidden = true;
+  output.textContent = "";
+}
+function submit(id, status, task) {
+  element(id).addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    if (button) button.disabled = true;
+    element(status).textContent = "Working…";
+    try {
+      const message = await task(event);
+      element(status).textContent = message || "";
+    } catch (error) {
+      element(status).textContent = error.message;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+}
+function fileData(input) {
+  const file = input.files[0];
+  if (!file) throw new Error("Choose a file.");
+  if (file.size > 4 * 1024 * 1024) throw new Error("Choose a file up to 4 MiB.");
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("The file could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
+
+submit("text-form", "text-status", async () => {
+  chart("text-chart", {});
+  reset("text-result");
+  const result = await post("/v1/moderate", { text: value("moderation-text") });
+  chart("text-chart", result.scores);
+  show("text-result", result);
+  return result.decision;
+});
+
+submit("image-form", "image-status", async () => {
+  chart("image-chart", {});
+  reset("image-result");
+  const result = await post("/v1/media/image/analyze", { data: await fileData(element("image-file")) });
+  chart("image-chart", result.scores);
+  show("image-result", result);
+  refreshReviews();
+  return result.decision;
+});
+
+for (const medium of ["audio", "video"]) {
+  const path = `/v1/media/${medium}/jobs`;
+  async function lookup() {
+    const item = await request(`${path}/${encodeURIComponent(value(`${medium}-id`))}`);
+    show(`${medium}-result`, item.result || item);
+    element(`${medium}-cancel`).disabled = !["queued", "running", "failed"].includes(item.status);
+    return item.status;
+  }
+  submit(`${medium}-submit`, `${medium}-status`, async () => {
+    reset(`${medium}-result`);
+    const response = await post(path, { data: await fileData(element(`${medium}-file`)) });
+    element(`${medium}-id`).value = response.id;
+    const id = response.id;
+    for (let retries = 0; retries < 60; retries += 1) {
+      if (value(`${medium}-id`) !== id) return "Job submitted.";
+      const status = await lookup();
+      if (["succeeded", "failed", "cancelled"].includes(status)) return status;
+      element(`${medium}-status`).textContent = status;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    return "The job is still running. Check its status again.";
+  });
+  submit(`${medium}-lookup`, `${medium}-status`, async (event) => {
+    if (event.submitter === element(`${medium}-cancel`)) {
+      await post(`${path}/${encodeURIComponent(value(`${medium}-id`))}/cancel`);
+    }
+    reset(`${medium}-result`);
+    return lookup();
+  });
+  element(`${medium}-id`).addEventListener("input", () => { element(`${medium}-cancel`).disabled = true; });
+}
+
+submit("guard-form", "guard-status", async () => {
+  reset("guard-result");
+  const result = await post("/v1/guardrails/events", { stage: value("guard-stage"), text: value("guard-text") });
+  show("guard-result", result);
+  return result.decision;
+});
+submit("privacy-form", "privacy-status", async () => {
+  reset("privacy-result");
+  const result = await post("/v1/privacy/inspect", {
+    text: value("privacy-text"),
+    mode: value("privacy-mode"),
+    retain_summary: element("privacy-retain").checked,
+  });
+  show("privacy-result", result.text);
+  const summary = { ...result.report, entities: result.entities };
+  show("privacy-summary", summary);
+  element("privacy-delete").disabled = !result.report.id;
+  element("privacy-delete").dataset.id = result.report.id || "";
+  return "Inspection complete.";
+});
+element("privacy-delete").addEventListener("click", async () => {
+  const button = element("privacy-delete");
+  try {
+    await request(`/v1/privacy/reports/${encodeURIComponent(button.dataset.id)}`, { method: "DELETE" });
+    button.disabled = true;
+    reset("privacy-summary");
+    element("privacy-status").textContent = "Stored report deleted.";
+  } catch (error) {
+    element("privacy-status").textContent = error.message;
+  }
+});
+
+async function refreshDecisions() {
+  const entries = element("decision-rows");
+  entries.replaceChildren();
+  const status = element("decision-list-status");
+  element("decision-table").hidden = true;
+  status.textContent = "Loading decisions…";
+  try {
+    const records = await request("/v1/decisions");
+    for (const record of records) {
+      const row = entries.insertRow();
+      const link = document.createElement("a");
+      link.href = "#provenance";
+      link.textContent = record.id;
+      link.addEventListener("click", () => {
+        element("passport-id").value = record.id;
+        element("passport-form").requestSubmit(element("passport-load"));
+      });
+      row.insertCell().append(link);
+      addText(row, record.assessment.decision);
+      addText(row, record.evidence.map((source) => source.source).join(", "));
+      addText(row, new Date(record.created_at * 1000).toLocaleString());
+    }
+    element("decision-table").hidden = !records.length;
+    status.textContent = records.length ? "" : "No decisions recorded.";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+submit("decision-form", "decision-status", async () => {
+  const body = {};
+  for (const [key, field] of [["text", "decision-text"], ["audio_job_id", "decision-audio"], ["video_job_id", "decision-video"]]) {
+    if (value(field).trim()) body[key] = value(field).trim();
+  }
+  await post("/v1/decisions", body);
+  await refreshDecisions();
+  refreshReviews();
+  return "Decision saved and routed to review.";
+});
+submit("passport-form", "passport-status", async (event) => {
+  reset("passport-result");
+  chart("passport-chart", {});
+  const path = `/v1/decisions/${encodeURIComponent(value("passport-id"))}`;
+  if (event.submitter === element("passport-replay")) {
+    const replay = await post(`${path}/replay`);
+    show("passport-result", replay);
+    chart("passport-chart", Object.fromEntries(Object.entries(replay.categories).map(([key, item]) => [key, item.score])));
+    return "Assessment replayed.";
+  }
+  const record = await request(path);
+  show("passport-result", record);
+  chart("passport-chart", Object.fromEntries(Object.entries(record.assessment.categories).map(([key, item]) => [key, item.score])));
+  return record.assessment.decision;
+});
+
+submit("policy-form", "policy-status", async (event) => {
+  reset("policy-result");
+  if (event.submitter === element("policy-list")) {
+    const versions = await request("/v1/policies");
+    show("policy-result", versions.length ? versions : "No policy versions yet.");
+    return "";
+  }
+  if (event.submitter === element("policy-create")) {
+    const weights = JSON.parse(value("policy-weights"));
+    const version = await post("/v1/policies", { weights, escalation_threshold: Number(value("policy-threshold")) });
+    element("policy-id").value = version.id;
+    show("policy-result", version);
+    return "Policy version saved.";
+  }
+  const policy_id = value("policy-id").trim() || undefined;
+  if (event.submitter === element("policy-activate")) {
+    if (!policy_id) throw new Error("Enter a policy ID.");
+    show("policy-result", await request(`/v1/policies/${encodeURIComponent(policy_id)}/activate`, { method: "PUT" }));
+    return "Policy activated.";
+  }
+  const signals = value("policy-signals").split(",").map((value) => value.trim()).filter(Boolean);
+  show("policy-result", await post("/v1/risk/assess", { signals, policy_id }));
+  return "Simulation complete.";
+});
+
+let operatorKey = "";
+submit("model-form", "model-status", async (event) => {
+  reset("model-result");
+  if (value("operator-key")) operatorKey = value("operator-key");
+  element("operator-key").value = "";
+  const headers = { "X-Operator-Key": operatorKey };
+  const digest = value("model-digest").trim();
+  if (event.submitter === element("models-register")) {
+    show("model-result", await post("/v1/models", JSON.parse(value("model-manifest")), headers));
+    return "Artifact registered.";
+  }
+  if (event.submitter === element("models-events")) {
+    if (!digest) throw new Error("Enter an artifact digest.");
+    show("model-result", await request(`/v1/models/${encodeURIComponent(digest)}/audit`, { headers }));
+    return "Lifecycle events loaded.";
+  }
+  const results = await request("/v1/models", { headers });
+  show("model-result", results.length ? results : "No registered artifacts.");
+  return "";
+});
+
+submit("evaluation-form", "evaluation-status", async (event) => {
+  reset("evaluation-result");
+  if (event.submitter === element("evaluation-history")) {
+    const history = await request("/v1/evaluations");
+    show("evaluation-result", history.length ? history : "No evaluation runs.");
+    return "";
+  }
+  const dataset = JSON.parse(value("evaluation-dataset"));
+  const report = await post("/v1/evaluations", dataset);
+  show("evaluation-result", report);
+  return "Evaluation saved.";
+});
+
+const monitored = {
+  kavach_moderation_decisions_total: "Text decisions",
+  kavach_job_events_total: "Queue events",
+  kavach_inference_limits_total: "Inference limits reached",
+  api_request_duration_seconds_count: "Versioned HTTP responses",
+};
+async function loadMetrics() {
+  const output = element("metric-values");
+  element("monitoring-status").textContent = "Reading metrics…";
+  output.replaceChildren();
+  try {
+    const response = await fetch("/metrics/", { cache: "no-store" });
+    if (!response.ok) throw new Error(`Metrics unavailable (${response.status}).`);
+    const counts = new Map();
+    for (const row of (await response.text()).split("\n")) {
+      const match = /^([a-zA-Z_][\w]*)(?:\{[^}]*\})?\s+([\d.e+-]+)$/.exec(row);
+      if (!match || !Object.hasOwn(monitored, match[1])) continue;
+      const sample = Number(match[2]);
+      if (Number.isFinite(sample)) counts.set(match[1], (counts.get(match[1]) || 0) + sample);
+    }
+    for (const [metric, count] of counts) {
+      const group = document.createElement("div");
+      const title = document.createElement("dt");
+      title.textContent = monitored[metric];
+      const value = document.createElement("dd");
+      value.textContent = count.toLocaleString();
+      group.append(title, value);
+      output.append(group);
+    }
+    element("monitoring-status").textContent = counts.size ? "Cumulative counters since service start." : "No samples published yet.";
+  } catch (error) {
+    element("monitoring-status").textContent = error.message;
+  }
+}
+element("metric-refresh").addEventListener("click", loadMetrics);
+element("connection").addEventListener("submit", () => {
+  if (location.hash === "#decisions") refreshDecisions();
+});
+navigate();

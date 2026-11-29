@@ -39,6 +39,7 @@ class Storage:
         try:
             with self.engine.connect() as connection:
                 connection.execute(select(jobs.c.kind).limit(0))
+                connection.execute(select(evaluation_runs.c.id).limit(0))
                 connection.execute(select(guardrail_events.c.id).limit(0))
                 connection.execute(select(privacy_reports.c.id).limit(0))
                 connection.execute(select(image_observations.c.id).limit(0))
@@ -146,4 +147,13 @@ guardrail_events = Table(
     Column("approval", String(16), nullable=False),
     Column("binding", String(64)),
     Column("report", JSON, nullable=False),
+)
+
+
+evaluation_runs = Table(
+    "evaluation_runs", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("created_at", Float, nullable=False),
+    Column("report", JSON, nullable=False),
+    Index("ix_evaluation_runs_created", "created_at", "id"),
 )

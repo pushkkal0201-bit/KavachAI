@@ -28,6 +28,7 @@ from cache import ModerationCache
 from advanced import load_local_classifier, load_onnx_classifier
 from config import Settings, log_event
 from core import ModerationResult, TextClassifier
+from evaluation_api import router as evaluation_router
 from guardrail_pipeline import EnterprisePolicy
 from guardrail_pipeline import router as guardrail_pipeline_router
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
@@ -226,6 +227,7 @@ app.include_router(audio_router)
 app.include_router(video_router)
 app.include_router(unified_router)
 app.include_router(guardrail_pipeline_router)
+app.include_router(evaluation_router)
 app.include_router(policy_router)
 app.include_router(privacy_router)
 app.include_router(privacy_engine_router)

@@ -104,6 +104,13 @@ def read_artifact(conn: Connection, sha256: str) -> ArtifactRecord:
     return ArtifactRecord(**row.manifest, status=row.status)
 
 
+@router.get("")
+def list_artifacts(engine: Database, key: AuditKey) -> list[ArtifactRecord]:
+    with engine.connect() as conn:
+        rows = conn.execute(select(artifacts).order_by(artifacts.c.sha256).limit(100))
+        return [ArtifactRecord(**row.manifest, status=row.status) for row in rows]
+
+
 @router.get("/{sha256}")
 def get_artifact(sha256: Digest, engine: Database, key: AuditKey) -> ArtifactRecord:
     with engine.connect() as conn:

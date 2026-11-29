@@ -45,6 +45,15 @@ def create_policy(body: PolicySpec, engine: Database) -> PolicyVersion:
     return PolicyVersion(id=ident, created_at=created_at, **body.model_dump())
 
 
+@router.get("/policies")
+def list_policies(engine: Database) -> list[PolicyVersion]:
+    with engine.connect() as conn:
+        rows = conn.execute(select(policies).order_by(
+            policies.c.created_at.desc(), policies.c.id.desc(),
+        ).limit(100))
+        return [PolicyVersion(id=row.id, created_at=row.created_at, **row.spec) for row in rows]
+
+
 @router.get("/policies/{policy_id}")
 def get_policy(policy_id: PolicyId, engine: Database) -> PolicyVersion:
     with engine.connect() as conn:
