@@ -27,9 +27,9 @@ validation for the actual deployment.
 | P0 Foundation | Implemented | Integration verified | — | Pending | Compatibility, health probes, migration and deployment checks |
 | P1 Text | In development | Integration verified | Blocked | Pending | Bounded local inference, policy tests and real-model evaluation evidence |
 | P2 Guardrails | In development | Integration verified | Pending | Pending | Defensive fixture tests and provider contracts |
-| P3 Images | Pending | Pending | Pending | Pending | Validated image pipeline and licensed evaluation |
-| P4 Audio/video | Pending | Pending | Pending | Pending | Bounded processing and timeline fixtures |
-| P5 Privacy | Pending | Pending | Pending | Pending | Synthetic entity, redaction and retention tests |
+| P3 Images | In development | Integration verified | Pending | Pending | Validated image pipeline and licensed evaluation |
+| P4 Audio/video | In development | Integration verified | Pending | Pending | Bounded processing and timeline fixtures |
+| P5 Privacy | In development | Integration verified | Pending | Pending | Synthetic entity, redaction and retention tests |
 | P6 Policies | Pending | Pending | Pending | Pending | Versioning, rollback and deterministic replay |
 | P7 Risk | Pending | Pending | Pending | Pending | Signal aggregation and decision provenance tests |
 | P8 Evaluation | In development | Integration verified | Pending | Pending | Reproducible datasets, metrics and reports |
@@ -60,6 +60,9 @@ validation for the actual deployment.
 - P2 provides a stage-aware local guardrail provider and a verified HTTP endpoint.
   Heuristic signals and provider failure route to REVIEW. Validation and
   broader guardrail coverage are pending.
+- P3 through P5 provide bounded local image, PCM WAV and video structure checks
+  and email/phone redaction. Synthetic tests verify parsing and redaction. Media
+  classification, timelines and broader personal-data coverage are pending.
 - P1 model validation is blocked by unavailable representative, labeled target
   domain data. Validating release behavior requires approved validation and
   held-out datasets, model-specific thresholds, and measured results on the exact

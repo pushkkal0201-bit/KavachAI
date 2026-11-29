@@ -53,3 +53,19 @@ omits the submitted text. All responses are advisory REVIEW, including empty
 signal sets and provider errors. The provider contract accepts stage-scoped
 signals from optional adapters. The local endpoint works on CPU without an
 external model or API.
+
+## Media intake and contact redaction
+
+`POST /v1/media/{image,audio,video}` accepts JSON with a base64 `data` field.
+Limits are 4 MiB decoded and two concurrent intake operations per process.
+The image route decodes PNG, JPEG and WebP, the audio route checks PCM WAV,
+and the video route uses optional local `ffprobe` for MP4 and Matroska/WebM
+stream dimensions. Video probing has a deadline and accepts only the request
+bytes. The CPU container omits FFmpeg by default. Media responses remain
+REVIEW and report structure or unavailable coverage. No media is persisted
+by the intake routes. Visual and audio classifier validation is pending.
+
+`POST /v1/privacy/redact` accepts `text` and returns text with matching
+email and phone patterns replaced, along with replacement counts. This route
+does not persist the request. Other kinds of personal data can remain in the
+returned text.

@@ -20,6 +20,8 @@ from core import ModerationResult, TextClassifier
 from guardrails import GuardrailAssessment, LocalGuardrailProvider, Stage, assess
 from inference import Inference
 from jobs import JobConflict, JobQueue, QueueFull, run_worker
+from media import router as media_router
+from privacy import router as privacy_router
 from reviews import router as review_router
 from runtime import configure_runtime
 from storage import Storage
@@ -85,6 +87,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
 app.include_router(review_router)
+app.include_router(media_router)
+app.include_router(privacy_router)
 app.mount("/metrics", make_asgi_app())
 
 
