@@ -15,7 +15,7 @@ from starlette.types import Receive, Scope, Send
 
 from config import Settings
 from main import app as single_app, lifespan
-from runtime import authenticate, configure_runtime
+from runtime import authenticate, browser_session, configure_runtime
 
 
 def build_shared_api(configurations: list[Settings]) -> FastAPI:
@@ -89,8 +89,12 @@ def build_shared_api(configurations: list[Settings]) -> FastAPI:
         if scope["type"] != "http" or not scope["path"].startswith("/v1/"):
             await JSONResponse({"detail": "Not found"}, status_code=404)(scope, receive, send)
             return
-        token = Headers(scope=scope).get("x-api-key", "")
-        matched = [child for child in children if await authenticate(child.state, token) is not None]
+        headers = Headers(scope=scope)
+        if "x-api-key" in headers:
+            token = headers["x-api-key"]
+            matched = [child for child in children if await authenticate(child.state, token) is not None]
+        else:
+            matched = [child for child in children if await browser_session(child.state, scope) is not None]
         if len(matched) == 1:
             await matched[0](scope, receive, send)
             return

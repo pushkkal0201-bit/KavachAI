@@ -29,7 +29,7 @@ def api(tmp_path, request):
     )
     credentials = {"X-API-Key": API_KEY}
     mode = getattr(request, "param", None)
-    if mode in {"lifecycle", "guardian", "identity"}:
+    if mode in {"lifecycle", "guardian", "identity", "session"}:
         from test_authorization import keyfile
 
         role_file, tokens, expired = keyfile(tmp_path, "browser-lifecycle")
@@ -37,7 +37,7 @@ def api(tmp_path, request):
                    KAVACH_OPERATOR_KEY="browser-test-operator", KAVACH_AUDIT_KEY="browser-test-audit")
         role = "ml_engineer" if mode == "lifecycle" else "administrator"
         credentials = {**tokens[role], "X-Operator-Key": "browser-test-operator"}
-        if mode == "identity":
+        if mode in {"identity", "session"}:
             env["KAVACH_MANAGED_IDENTITY"] = "true"
     if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
         env.update(
@@ -48,12 +48,20 @@ def api(tmp_path, request):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    server = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
-        env=env,
-    )
+    base_url = f"http://127.0.0.1:{port}"
+    server_args = [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)]
+    if mode == "session":
+        certificate, key = tmp_path / "test-cert.pem", tmp_path / "test-key.pem"
+        subprocess.run([
+            "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+            "-subj", "/CN=127.0.0.1", "-keyout", str(key), "-out", str(certificate),
+        ], check=True, capture_output=True)
+        base_url = f"https://127.0.0.1:{port}"
+        env["KAVACH_BROWSER_SESSION_ORIGIN"] = base_url
+        server_args.extend(["--ssl-certfile", str(certificate), "--ssl-keyfile", str(key)])
+    server = subprocess.Popen(server_args, env=env)
     try:
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", headers=credentials) as client:
+        with httpx.Client(base_url=base_url, headers=credentials, verify=mode != "session") as client:
             for _ in range(100):
                 if server.poll() is not None:
                     pytest.fail(f"Uvicorn exited with status {server.returncode}")
@@ -487,4 +495,39 @@ def test_identity_audit_uses_current_credentials(api, width):
         with page.expect_response(lambda response: "/v1/audit-timeline?" in response.url) as expired:
             apply.click()
         assert expired.value.status == 401
+        browser.close()
+
+
+@pytest.mark.parametrize("api", ["session"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_session_settings_over_https(api, width):
+    api.post("/v1/identity/users", json={"principal": "session-fixture", "role": "developer"}).raise_for_status()
+    issued = api.post("/v1/identity/users/session-fixture/credentials", json={
+        "name": "Browser fixture", "lifetime_seconds": 300, "scopes": ["moderation:execute"],
+    }).raise_for_status().json()
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900}, ignore_https_errors=True)
+        page.goto(str(api.base_url.join("/dashboard/#settings")))
+        page.get_by_label("Managed API key").fill(issued["token"])
+        page.get_by_role("button", name="Start browser session").click()
+        status = page.locator("#session-status")
+        playwright.expect(status).to_have_text("Browser session active.")
+        assert issued["token"] not in page.evaluate("JSON.stringify(localStorage)")
+        cookies = page.context.cookies()
+        cookie = next(cookie for cookie in cookies if cookie["name"] == "__Host-kavach_session")
+        assert cookie["httpOnly"] and cookie["secure"] and cookie["sameSite"] == "Strict"
+        assert cookie["name"] not in page.evaluate("document.cookie")
+        page.reload()
+        page.get_by_role("button", name="Inspect current account").click()
+        playwright.expect(page.locator("#account-summary")).to_contain_text("session-fixture")
+        page.get_by_role("button", name="Rotate session").click()
+        playwright.expect(status).to_have_text("Browser session rotated.")
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        if prefix := os.environ.get("KAVACH_BROWSER_SETTINGS_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
+        page.get_by_role("button", name="End session").click()
+        playwright.expect(status).to_have_text("Browser session ended.")
+        page.get_by_role("button", name="Check session").click()
+        playwright.expect(status).to_have_text("Enter a valid API key.")
         browser.close()

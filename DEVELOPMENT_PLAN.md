@@ -556,3 +556,25 @@ validation for the actual deployment.
   fixture. Desktop and mobile identity audit exercises verified
   success, scoped role denial and expiry. Ruff, mypy, the Python SDK
   suite and all six TypeScript tests passed, including the live test.
+
+### Optional HTTPS browser sessions
+
+- Migration 0025 adds tenant-bound, digest-only opaque sessions with fixed
+  expiry and rotation. Managed credential status and current role are
+  checked on each request. The profile uses host-only secure cookies,
+  exact-origin validation, and a separate CSRF token. Keyfile administrators
+  can inspect and terminate sessions. Settings exchanges managed keys
+  in memory and supports account inspection, rotation and logout.
+- The shared gateway selects a single bound tenant based on the session
+  cookie when the request has no explicit API key. Tests cover tenant
+  binding, bad origins and CSRF, logout, rotation, key revocation through
+  role changes, user deactivation and restart. SQLite and PostgreSQL 17
+  targeted tests and desktop/mobile Playwright against a local HTTPS
+  fixture passed.
+- The predecessor increment passed all ten Foundation jobs and all 13
+  dependency audit profiles on GitHub. The Trixie scan retains 53 HIGH
+  findings. The comparison job now emits each blocking identifier and
+  its package and layer information for advisory review if direct artifact
+  download is unavailable.
+  [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46366527329)
+  · [Dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46366722096)

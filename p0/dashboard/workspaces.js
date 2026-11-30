@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations",
+  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "settings",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -807,4 +807,53 @@ element("command-refresh").addEventListener("click", async () => {
   } finally {
     button.disabled = false;
   }
+});
+
+
+function showSession(session) {
+  displayFields("session-summary", [
+    ["Tenant", session.tenant],
+    ["Started", new Date(session.created_at * 1000).toLocaleString()],
+    ["Expires", new Date(session.expires_at * 1000).toLocaleString()],
+  ]);
+}
+
+submit("account-form", "account-status", async () => {
+  element("account-summary").replaceChildren();
+  const caller = await request("/v1/auth/whoami");
+  displayFields("account-summary", [
+    ["Tenant", caller.tenant], ["Identity", caller.principal], ["Role", caller.role],
+    ["Credential", caller.credential_id || "Operator keyfile"],
+    ["Scopes", caller.scopes ? caller.scopes.join(", ") || "Introspection only" : "Role permissions"],
+  ]);
+});
+
+submit("session-form", "session-status", async () => {
+  const input = element("session-key");
+  const key = input.value;
+  input.value = "";
+  const session = await request("/v1/auth/sessions", { method: "POST", headers: { "X-API-Key": key } });
+  apiKey = "";
+  element("account-summary").replaceChildren();
+  showSession(session);
+  await refresh();
+  return "Browser session active.";
+});
+
+submit("session-actions", "session-status", async (event) => {
+  const action = event.submitter.value;
+  if (action === "logout") {
+    await request("/v1/auth/sessions/current", { method: "DELETE", sessionOnly: true });
+    element("session-summary").replaceChildren();
+    element("account-summary").replaceChildren();
+    await refresh();
+    return "Browser session ended.";
+  }
+  const rotate = action === "rotate";
+  element("session-summary").replaceChildren();
+  const session = await request(`/v1/auth/sessions/current${rotate ? "/rotate" : ""}`, {
+    method: rotate ? "POST" : "GET", sessionOnly: true,
+  });
+  showSession(session);
+  return rotate ? "Browser session rotated." : "Browser session active.";
 });

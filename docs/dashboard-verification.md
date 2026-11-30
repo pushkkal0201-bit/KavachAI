@@ -37,7 +37,7 @@ where the table does not name it.
 | Audit Timeline | Artifact, model, deployment, policy, identity and named review history with cursor, date and event filters and JSON page export | Policy activation events and dedicated audit export policy remain open | Desktop and mobile review and identity event rendering, scoped denial and expired-key responses. API covers signed and modified events |
 | Developer Integrations | OpenAPI and SDK links, webhook configuration and worker status, minimized delivery history | Authorized destination changes and runtime dependency diagnostics | Desktop and mobile status and empty history. API verifies role-filtered history |
 | Tenant Administration | Named roles and deployment-per-tenant profile. Scoped keys, role approvals and tenant budget APIs are available | Connect the dedicated workspace to tenant, user, credential, approval and resource APIs | Dedicated page and cross-tenant browser coverage pending |
-| Settings | Theme control and operator credential entry | Scoped account, preferences and credential lifecycle APIs | Cover theme restoration, keyboard navigation and credential expiry |
+| Settings | Theme control, current-role and scope inspection, HTTPS browser session creation, inspection, rotation and logout | External identity federation and additional account preferences | Desktop and mobile HTTPS session lifecycle and reload. API covers expiry and revocation |
 
 The relevant browser coverage lives in
 [`p0/browser_tests/test_operations.py`](../p0/browser_tests/test_operations.py).

@@ -7,9 +7,11 @@ import time
 
 from prometheus_client import Histogram
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 
 from authorization import AuthPolicy, Principal
+from browser_sessions import SESSION_COOKIE, SESSION_PATH, BrowserSession, authenticate_session
 from governor import MAX_BODY_BYTES
 from identity import TOKEN_PREFIX, authenticate_managed
 from sqlalchemy.exc import SQLAlchemyError
@@ -34,6 +36,19 @@ async def authenticate(state, token: str) -> Principal | None:
         except SQLAlchemyError:
             return None
     return None
+
+
+async def browser_session(state, scope) -> BrowserSession | None:
+    origin = state.settings.browser_session_origin
+    if not origin or getattr(state, "auth_policy", None) is None:
+        return None
+    token = HTTPConnection(scope).cookies.get(SESSION_COOKIE, "")
+    if not token:
+        return None
+    try:
+        return await asyncio.to_thread(authenticate_session, state.storage.engine, state.auth_policy, token)
+    except SQLAlchemyError:
+        return None
 
 
 class RuntimeMiddleware:
@@ -63,20 +78,40 @@ class RuntimeMiddleware:
             )
 
         role_policy: AuthPolicy | None = getattr(scope["app"].state, "auth_policy", None)
-        supplied = Headers(scope=scope).get("x-api-key", "")
+        headers = Headers(scope=scope)
+        supplied = headers.get("x-api-key", "")
+        session = None if "x-api-key" in headers or role_policy is None else await browser_session(scope["app"].state, scope)
         key = os.getenv("API_KEY", "") if role_policy is None else ""
-        principal = await authenticate(scope["app"].state, supplied)
+        principal = session.principal if session else await authenticate(scope["app"].state, supplied)
         if (role_policy is not None and principal is None) or (
             key and not hmac.compare_digest(key.encode(), supplied.encode())
         ):
             await JSONResponse({"detail": "Invalid API key"}, status_code=401)(scope, receive, measure)
             return
         if principal is not None:
-            if not principal.allows(scope["method"], scope["path"]):
+            method, path = scope["method"], scope["path"].rstrip("/")
+            session_operation = (principal._credential_id is not None and (
+                (session is None and method == "POST" and path == SESSION_PATH)
+                or (session is not None and (method, path) in {
+                    ("GET", SESSION_PATH + "/current"),
+                    ("POST", SESSION_PATH + "/current/rotate"),
+                    ("DELETE", SESSION_PATH + "/current"),
+                })
+            ))
+            if not session_operation and not principal.allows(scope["method"], scope["path"]):
                 await JSONResponse({"detail": "Insufficient permissions"}, status_code=403)(
                     scope, receive, measure,
                 )
                 return
+            if session is not None:
+                if method not in {"GET", "HEAD", "OPTIONS"} and not session.csrf_valid(
+                    headers, scope["app"].state.settings.browser_session_origin,
+                ):
+                    await JSONResponse({"detail": "Browser origin or CSRF token denied"}, status_code=403)(
+                        scope, receive, measure,
+                    )
+                    return
+                scope.setdefault("state", {})["browser_session"] = session
             scope.setdefault("state", {})["principal"] = principal
 
         governor = getattr(scope["app"].state, "governor", None)

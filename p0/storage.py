@@ -328,3 +328,16 @@ resource_governor = Table(
     Column("accepted", Integer, nullable=False),
     Column("rejected", Integer, nullable=False),
 )
+
+browser_sessions = Table(
+    "browser_sessions", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("tenant", String(64), nullable=False),
+    Column("credential_id", String(32), nullable=False),
+    Column("digest", String(64), nullable=False, unique=True),
+    Column("csrf_digest", String(64), nullable=False),
+    Column("created_at", Float, nullable=False),
+    Column("expires_at", Float, nullable=False),
+    Index("ix_browser_sessions_expiry", "expires_at"),
+    Index("ix_browser_sessions_issuer", "credential_id"),
+)

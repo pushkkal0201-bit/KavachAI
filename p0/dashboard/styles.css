@@ -124,3 +124,5 @@ meter::-moz-meter-bar { background: var(--accent); }
   #deployment-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #deployment-history td { min-width: 4rem; }
 }
+
+#account-summary dd, #session-summary dd { overflow-wrap: anywhere; }

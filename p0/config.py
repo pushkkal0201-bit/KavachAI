@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     audit_key: SecretStr | None = None
     managed_identity: bool = False
     resource_governor: bool = False
+    browser_session_origin: str | None = None
+    browser_session_ttl: int = Field(default=1800, ge=60, le=28800)
     identity_role_approval_required: bool = False
     role_keyfile: str | None = None
     decision_signing_key_path: str | None = None
@@ -80,6 +82,13 @@ class Settings(BaseSettings):
             raise ValueError("Invalid database URL") from None
         if driver not in {"sqlite", "postgresql+psycopg"}:
             raise ValueError("Expected sqlite or postgresql+psycopg database URL")
+        if self.browser_session_origin:
+            origin = urlsplit(self.browser_session_origin)
+            if (not self.managed_identity or not self.role_keyfile or origin.scheme != "https"
+                    or not origin.hostname or origin.username or origin.password or origin.path
+                    or origin.query or origin.fragment
+                    or self.browser_session_origin != f"https://{origin.netloc}"):
+                raise ValueError("Browser sessions require managed identities and an exact HTTPS origin")
         if self.redis_url and not self.redis_url.get_secret_value().startswith(("redis://", "rediss://")):
             raise ValueError("Expected redis or rediss URL")
         if self.model_sha256 and not self.model_path:

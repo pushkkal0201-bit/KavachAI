@@ -3,9 +3,16 @@
 const element = (id) => document.getElementById(id);
 let apiKey = "";
 
-async function request(path, options = {}) {
+async function request(path, { sessionOnly = false, ...options } = {}) {
   const headers = { Accept: "application/json", ...options.headers };
-  if (apiKey && path.startsWith("/v1/")) headers["X-API-Key"] = apiKey;
+  if (path.startsWith("/v1/") && !("X-API-Key" in headers)) {
+    if (apiKey && !sessionOnly) {
+      headers["X-API-Key"] = apiKey;
+    } else if (options.method && !["GET", "HEAD", "OPTIONS"].includes(options.method)) {
+      const csrf = document.cookie.split("; ").find((entry) => entry.startsWith("__Host-kavach_csrf="));
+      if (csrf) headers["X-CSRF-Token"] = csrf.slice("__Host-kavach_csrf=".length);
+    }
+  }
   if (options.body) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { ...options, headers, cache: "no-store" });
   if (!response.ok && !options.allowDegraded) {

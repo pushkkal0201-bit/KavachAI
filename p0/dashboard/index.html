@@ -49,6 +49,7 @@
         <a href="#audit" data-view="audit">Audit timeline</a>
         <a href="#integrations" data-view="integrations">Developer integrations</a>
         <a href="#monitoring" data-view="monitoring">Monitoring</a>
+        <a href="#settings" data-view="settings">Settings</a>
         <a href="#jobs" data-view="jobs">Text job lookup</a>
       </nav>
     </aside>
@@ -445,6 +446,32 @@
             <table><thead><tr><th scope="col">Delivery</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Available</th></tr></thead><tbody id="integrations-rows"></tbody></table>
           </div>
           <p>Webhook destinations are configured by the service operator. Verify signatures over the timestamp, event ID and original request body.</p>
+        </section>
+      </article>
+      <article data-views="settings" hidden>
+        <h1>Settings</h1>
+        <section aria-labelledby="account-title">
+          <h2 id="account-title">Account</h2>
+          <form id="account-form">
+            <button type="submit" class="secondary">Inspect current account</button>
+          </form>
+          <p id="account-status" role="status"></p>
+          <dl id="account-summary" class="stats"></dl>
+        </section>
+        <section aria-labelledby="session-title">
+          <h2 id="session-title">Browser session</h2>
+          <form id="session-form">
+            <label for="session-key">Managed API key</label>
+            <input id="session-key" type="password" autocomplete="off" required>
+            <button type="submit">Start browser session</button>
+          </form>
+          <form id="session-actions" class="button-row">
+            <button type="submit" value="current" class="secondary">Check session</button>
+            <button type="submit" value="rotate" class="secondary">Rotate session</button>
+            <button type="submit" value="logout" class="secondary">End session</button>
+          </form>
+          <p id="session-status" role="status"></p>
+          <dl id="session-summary" class="stats"></dl>
         </section>
       </article>
       <article data-views="monitoring" hidden>
