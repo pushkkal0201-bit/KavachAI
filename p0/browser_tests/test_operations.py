@@ -3,6 +3,7 @@ import hashlib
 import json
 import io
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -29,7 +30,7 @@ def api(tmp_path, request):
     )
     credentials = {"X-API-Key": API_KEY}
     mode = getattr(request, "param", None)
-    if mode in {"lifecycle", "guardian", "identity", "session"}:
+    if mode in {"lifecycle", "guardian", "identity", "session", "identity-center"}:
         from test_authorization import keyfile
 
         role_file, tokens, expired = keyfile(tmp_path, "browser-lifecycle")
@@ -37,8 +38,17 @@ def api(tmp_path, request):
                    KAVACH_OPERATOR_KEY="browser-test-operator", KAVACH_AUDIT_KEY="browser-test-audit")
         role = "ml_engineer" if mode == "lifecycle" else "administrator"
         credentials = {**tokens[role], "X-Operator-Key": "browser-test-operator"}
-        if mode in {"identity", "session"}:
+        if mode in {"identity", "session", "identity-center"}:
             env["KAVACH_MANAGED_IDENTITY"] = "true"
+        if mode == "identity-center":
+            second_admin = secrets.token_urlsafe(32)
+            policy = json.loads(role_file.read_text(encoding="utf-8"))
+            policy["credentials"].append({
+                "principal": "independent-operator", "role": "administrator",
+                "sha256": hashlib.sha256(second_admin.encode()).hexdigest(),
+            })
+            role_file.write_text(json.dumps(policy), encoding="utf-8")
+            env.update(KAVACH_RESOURCE_GOVERNOR="true", KAVACH_IDENTITY_ROLE_APPROVAL_REQUIRED="true")
     if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
         env.update(
             KAVACH_AUDIO_MODEL_PATH=snapshot,
@@ -50,7 +60,7 @@ def api(tmp_path, request):
         port = sock.getsockname()[1]
     base_url = f"http://127.0.0.1:{port}"
     server_args = [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)]
-    if mode == "session":
+    if mode in {"session", "identity-center"}:
         certificate, key = tmp_path / "test-cert.pem", tmp_path / "test-key.pem"
         subprocess.run([
             "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -61,7 +71,7 @@ def api(tmp_path, request):
         server_args.extend(["--ssl-certfile", str(certificate), "--ssl-keyfile", str(key)])
     server = subprocess.Popen(server_args, env=env)
     try:
-        with httpx.Client(base_url=base_url, headers=credentials, verify=mode != "session") as client:
+        with httpx.Client(base_url=base_url, headers=credentials, verify=mode not in {"session", "identity-center"}) as client:
             for _ in range(100):
                 if server.poll() is not None:
                     pytest.fail(f"Uvicorn exited with status {server.returncode}")
@@ -73,8 +83,10 @@ def api(tmp_path, request):
                 time.sleep(0.1)
             else:
                 pytest.fail("Local API did not become ready")
-            if mode == "identity":
+            if mode in {"identity", "identity-center"}:
                 client.expired_fixture = expired["X-API-Key"]
+            if mode == "identity-center":
+                client.approval_fixture = second_admin
             yield client
     finally:
         server.terminate()
@@ -509,7 +521,7 @@ def test_session_settings_over_https(api, width):
         browser = runtime.chromium.launch()
         page = browser.new_page(viewport={"width": width, "height": 900}, ignore_https_errors=True)
         page.goto(str(api.base_url.join("/dashboard/#settings")))
-        page.get_by_label("Managed API key").fill(issued["token"])
+        page.get_by_label("Managed key for session").fill(issued["token"])
         page.get_by_role("button", name="Start browser session").click()
         status = page.locator("#session-status")
         playwright.expect(status).to_have_text("Browser session active.")
@@ -530,4 +542,95 @@ def test_session_settings_over_https(api, width):
         playwright.expect(status).to_have_text("Browser session ended.")
         page.get_by_role("button", name="Check session").click()
         playwright.expect(status).to_have_text("Enter a valid API key.")
+        browser.close()
+
+
+@pytest.mark.parametrize("api", ["identity-center"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_identity_center_manages_users_keys_approvals_and_budget(api, width):
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900}, ignore_https_errors=True)
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.goto(str(api.base_url.join("/dashboard/#identity")))
+
+        def connect(key):
+            page.locator("#key").fill(key)
+            page.get_by_role("button", name="Refresh", exact=True).click()
+
+        connect(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh tenant overview").click()
+        playwright.expect(page.locator("#identity-metrics")).to_contain_text("browser-lifecycle")
+        page.get_by_label("New user identifier").fill("browser-automation")
+        page.get_by_label("New user role").select_option("developer")
+        page.get_by_role("button", name="Create user").click()
+        playwright.expect(page.locator("#identity-create-status")).to_have_text("Managed user created.")
+        page.get_by_label("Credential name").fill("Dashboard example")
+        page.get_by_label("jobs:read", exact=True).check()
+        page.get_by_role("button", name="Issue credential").click()
+        playwright.expect(page.locator("#identity-credential-status")).to_have_text("Credential issued.")
+        token = page.locator("#identity-key").inner_text()
+        headers = {"X-API-Key": token, "Origin": str(api.base_url).rstrip("/")}
+        assert api.get("/v1/auth/whoami", headers=headers).json()["scopes"] == ["jobs:read"]
+        session_client = httpx.Client(base_url=api.base_url, verify=False)
+        try:
+            session = session_client.post("/v1/auth/sessions", headers=headers).raise_for_status().json()
+            page.get_by_role("button", name="Load active sessions").click()
+            playwright.expect(page.locator("#identity-sessions")).to_contain_text(session["id"])
+            page.get_by_role("button", name="Terminate session").click()
+            playwright.expect(page.locator("#identity-sessions-status")).to_have_text("No active sessions.")
+            assert session_client.get("/v1/auth/sessions/current").status_code == 401
+        finally:
+            session_client.close()
+        page.get_by_role("button", name="Dismiss key").click()
+        assert token not in page.locator("body").inner_text()
+
+        page.get_by_role("button", name="Select for rotation").click()
+        page.get_by_role("button", name="Rotate credential").click()
+        playwright.expect(page.locator("#identity-credential-status")).to_have_text("Credential rotated.")
+        replacement = page.locator("#identity-key").inner_text()
+        assert api.get("/v1/auth/whoami", headers=headers).status_code == 401
+        page.get_by_role("button", name="Dismiss key").click()
+
+        page.get_by_label("Find a user").fill("automation")
+        page.get_by_role("button", name="Search users").click()
+        playwright.expect(page.locator("#identity-directory-status")).to_have_text("1 users displayed.")
+        page.get_by_label("Proposed role").select_option("auditor")
+        page.get_by_role("button", name="Request role change").click()
+        playwright.expect(page.locator("#identity-role-status")).to_have_text("Role change awaits independent approval.")
+        page.get_by_role("button", name="Load approvals").click()
+        playwright.expect(page.locator("#identity-approvals")).to_contain_text("pending")
+        assert page.locator("#identity-approvals").get_by_role("button", name="Approve").count() == 0
+
+        connect(api.approval_fixture)
+        page.get_by_role("button", name="Load approvals").click()
+        page.locator("#identity-approvals").get_by_role("button", name="Approve").click()
+        playwright.expect(page.locator("#identity-approvals")).to_contain_text("approved")
+
+        connect(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Load approvals").click()
+        page.get_by_role("button", name="Execute", exact=True).click()
+        playwright.expect(page.locator("#identity-approvals")).to_contain_text("executed")
+        assert api.get("/v1/auth/whoami", headers={"X-API-Key": replacement}).status_code == 401
+
+        page.get_by_role("button", name="Read budget and utilization").click()
+        page.get_by_label("Pending jobs", exact=True).fill("5")
+        page.get_by_role("button", name="Save resource budget").click()
+        playwright.expect(page.locator("#identity-budget-status")).to_have_text("Resource budget saved.")
+        assert api.get("/v1/resources/budget").json()["budget"]["pending_jobs"] == 5
+        page.get_by_role("button", name="Refresh tenant overview").click()
+        playwright.expect(page.locator("#identity-metrics")).to_contain_text("Active credentials")
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        if prefix := os.environ.get("KAVACH_BROWSER_IDENTITY_CENTER_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
+
+        reader = api.post("/v1/identity/users/browser-automation/credentials", json={
+            "name": "Auditor", "lifetime_seconds": 600, "scopes": ["audit:read"],
+        }).raise_for_status().json()["token"]
+        connect(reader)
+        page.get_by_role("button", name="Refresh tenant overview").click()
+        playwright.expect(page.locator("#identity-overview-status")).to_contain_text("Insufficient permissions")
+        connect(api.expired_fixture)
+        page.get_by_role("button", name="Refresh tenant overview").click()
+        playwright.expect(page.locator("#identity-overview-status")).to_have_text("Enter a valid API key.")
         browser.close()

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
   <script src="workspaces.js" defer></script>
+  <script src="identity.js" defer></script>
 </head>
 <body>
   <header>
@@ -49,6 +50,7 @@
         <a href="#audit" data-view="audit">Audit timeline</a>
         <a href="#integrations" data-view="integrations">Developer integrations</a>
         <a href="#monitoring" data-view="monitoring">Monitoring</a>
+        <a href="#identity" data-view="identity">Identity Center</a>
         <a href="#settings" data-view="settings">Settings</a>
         <a href="#jobs" data-view="jobs">Text job lookup</a>
       </nav>
@@ -448,6 +450,108 @@
           <p>Webhook destinations are configured by the service operator. Verify signatures over the timestamp, event ID and original request body.</p>
         </section>
       </article>
+      <article data-views="identity" hidden>
+        <h1>Identity Center</h1>
+        <section aria-labelledby="tenant-title">
+          <h2 id="tenant-title">Tenant overview</h2>
+          <form id="identity-overview"><button class="secondary">Refresh tenant overview</button></form>
+          <p id="identity-overview-status" role="status"></p>
+          <dl id="identity-metrics" class="stats"></dl>
+          <p><a href="#audit">Open Audit Timeline</a></p>
+          <ul id="identity-recent" class="identity-list"></ul>
+        </section>
+        <section aria-labelledby="directory-title">
+          <h2 id="directory-title">User directory</h2>
+          <form id="identity-directory">
+            <div class="fields">
+              <div><label for="identity-search">Find a user</label><input id="identity-search" name="search" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,63}"></div>
+              <div><label for="identity-filter-role">Filter by role</label><select id="identity-filter-role" name="role"><option value="">All roles</option></select></div>
+              <div><label for="identity-filter-status">Filter by status</label><select id="identity-filter-status" name="active"><option value="">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></select></div>
+            </div>
+            <div class="button-row"><button>Search users</button><button type="button" id="identity-next" class="secondary" disabled>Next page</button></div>
+          </form>
+          <p id="identity-directory-status" role="status"></p>
+          <div class="table-wrap" aria-label="Managed users" tabindex="0">
+            <table><thead><tr><th scope="col">Identity</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="identity-users"></tbody></table>
+          </div>
+          <form id="identity-create">
+            <div class="fields">
+              <div><label for="identity-new-principal">New user identifier</label><input id="identity-new-principal" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,63}" required></div>
+              <div><label for="identity-new-role">New user role</label><select id="identity-new-role" required></select></div>
+            </div>
+            <button>Create user</button>
+          </form>
+          <p id="identity-create-status" role="status"></p>
+        </section>
+        <section id="identity-detail" aria-labelledby="identity-detail-title" hidden>
+          <h2 id="identity-detail-title" tabindex="-1">Managed user</h2>
+          <dl id="identity-user-summary" class="stats"></dl>
+          <div class="button-row"><button type="button" id="identity-toggle" class="secondary"></button></div>
+          <p id="identity-detail-status" role="status"></p>
+          <form id="identity-role-request">
+            <div class="fields">
+              <div><label for="identity-proposed-role">Proposed role</label><select id="identity-proposed-role" required></select></div>
+              <div><label for="identity-reason">Role change reason</label><select id="identity-reason" required><option value="assignment">Assignment</option><option value="least_privilege">Least privilege</option><option value="incident_response">Incident response</option><option value="correction">Correction</option></select></div>
+            </div>
+            <button>Request role change</button>
+          </form>
+          <p id="identity-role-status" role="status"></p>
+          <h3>Credentials</h3>
+          <div class="table-wrap" aria-label="Managed credentials" tabindex="0">
+            <table><thead><tr><th scope="col">Credential</th><th scope="col">Scopes</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="identity-credentials"></tbody></table>
+          </div>
+          <form id="identity-credential-form">
+            <div class="fields">
+              <div><label for="identity-credential-name">Credential name</label><input id="identity-credential-name" maxlength="80" required></div>
+              <div><label for="identity-credential-lifetime">Lifetime in seconds</label><input id="identity-credential-lifetime" type="number" min="60" max="7776000" value="3600" required></div>
+            </div>
+            <fieldset><legend>Credential scopes</legend><div id="identity-scopes" class="fields"></div></fieldset>
+            <button id="identity-credential-submit">Issue credential</button>
+            <button type="button" id="identity-rotation-cancel" class="secondary" hidden>Cancel rotation</button>
+          </form>
+          <p id="identity-credential-status" role="status"></p>
+          <div id="identity-secret" hidden>
+            <p>Copy this key now. It is shown once.</p>
+            <pre id="identity-key"></pre>
+            <button type="button" id="identity-key-dismiss" class="secondary">Dismiss key</button>
+          </div>
+          <h3>Administrative history</h3>
+          <ul id="identity-user-events" class="identity-list"></ul>
+        </section>
+        <section aria-labelledby="approvals-title">
+          <h2 id="approvals-title">Role change approvals</h2>
+          <form id="identity-approvals-form"><button class="secondary">Load approvals</button></form>
+          <p id="identity-approvals-status" role="status"></p>
+          <div class="table-wrap" aria-label="Role change requests" tabindex="0">
+            <table><thead><tr><th scope="col">Target</th><th scope="col">Change</th><th scope="col">Requester</th><th scope="col">Reviewer</th><th scope="col">Reason</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="identity-approvals"></tbody></table>
+          </div>
+        </section>
+        <section aria-labelledby="sessions-title">
+          <h2 id="sessions-title">Session inventory</h2>
+          <form id="identity-sessions-form"><button class="secondary">Load active sessions</button></form>
+          <p id="identity-sessions-status" role="status"></p>
+          <div class="table-wrap" aria-label="Active sessions" tabindex="0">
+            <table><thead><tr><th scope="col">Session</th><th scope="col">Credential</th><th scope="col">Started</th><th scope="col">Expires</th><th scope="col">Actions</th></tr></thead><tbody id="identity-sessions"></tbody></table>
+          </div>
+        </section>
+        <section aria-labelledby="governor-title">
+          <h2 id="governor-title">Resource Governor</h2>
+          <form id="identity-budget-read"><button class="secondary">Read budget and utilization</button></form>
+          <p id="identity-budget-status" role="status"></p>
+          <dl id="identity-usage" class="stats"></dl>
+          <ul id="identity-utilization" class="chart" hidden></ul>
+          <form id="identity-budget-write" hidden>
+            <div class="fields">
+              <div><label for="budget-rate">Requests per minute</label><input id="budget-rate" name="requests_per_minute" type="number" min="1" max="6000" required></div>
+              <div><label for="budget-concurrency">Concurrent requests</label><input id="budget-concurrency" name="concurrent_requests" type="number" min="1" max="32" required></div>
+              <div><label for="budget-pending">Pending jobs</label><input id="budget-pending" name="pending_jobs" type="number" min="1" max="1000" required></div>
+              <div><label for="budget-active">Active jobs</label><input id="budget-active" name="active_jobs" type="number" min="1" max="3" required></div>
+              <div><label for="budget-media">Encoded media body bytes</label><input id="budget-media" name="media_body_bytes" type="number" min="1024" max="8388608" required></div>
+            </div>
+            <button>Save resource budget</button>
+          </form>
+        </section>
+      </article>
       <article data-views="settings" hidden>
         <h1>Settings</h1>
         <section aria-labelledby="account-title">
@@ -461,7 +565,7 @@
         <section aria-labelledby="session-title">
           <h2 id="session-title">Browser session</h2>
           <form id="session-form">
-            <label for="session-key">Managed API key</label>
+            <label for="session-key">Managed key for session</label>
             <input id="session-key" type="password" autocomplete="off" required>
             <button type="submit">Start browser session</button>
           </form>

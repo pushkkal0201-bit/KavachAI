@@ -210,3 +210,14 @@ application resources in a shared host process. Use operating-system
 resource controls for CPU, memory, and host isolation. Dedicated controls
 for inference concurrency allocation, evaluation execution, batch size,
 candidate sampling, webhooks and storage remain open.
+
+### Identity Center
+
+Connect with a named tenant keyfile administrator in the dashboard.
+Identity Center uses tenant-bound endpoints for the overview, user
+directory, key inventory, role requests, session termination and
+resource usage. A role approval still requires a second named
+administrator where enabled. The dashboard shows new credential secrets
+only in the issuance or rotation response, then clears the display on
+dismissal, navigation or credential change. Identity events from this
+workspace can be filtered in Audit Timeline.

@@ -9,13 +9,15 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.engine import Connection, Engine
 
 from authorization import AuthPolicy, Identifier, Principal
 from credential_scopes import LEGACY_SCOPE_NAMES, ROLE_SCOPES, Scope
 from reviews import Database
-from storage import identity_events, identity_role_changes, managed_credentials, managed_identities, service_metadata
+from storage import (
+    browser_sessions, identity_events, identity_role_changes, managed_credentials, managed_identities, service_metadata,
+)
 
 router = APIRouter(prefix="/v1/identity")
 ManagedRole = Literal["ml_engineer", "reviewer", "developer", "policy_manager", "auditor"]
@@ -133,13 +135,71 @@ def user_row(conn: Connection, principal: str) -> UserRecord:
 
 @router.get("/users")
 def users(request: Request, engine: Database, after: Identifier | None = None,
-          limit: Annotated[int, Query(ge=1, le=100)] = 25) -> list[UserRecord]:
+          limit: Annotated[int, Query(ge=1, le=100)] = 25, search: Identifier | None = None,
+          role: ManagedRole | None = None, active: bool | None = None) -> list[UserRecord]:
     administrator(request)
     query = select(managed_identities).order_by(managed_identities.c.principal).limit(limit)
     if after is not None:
         query = query.where(managed_identities.c.principal > after)
+    if search is not None:
+        query = query.where(managed_identities.c.principal.icontains(search, autoescape=True))
+    if role is not None:
+        query = query.where(managed_identities.c.role == role)
+    if active is not None:
+        query = query.where(managed_identities.c.active == int(active))
     with engine.connect() as conn:
         return [UserRecord.model_validate(row) for row in conn.execute(query).mappings()]
+
+
+@router.get("/users/{principal}")
+def inspect_user(principal: Identifier, request: Request, engine: Database) -> UserRecord:
+    administrator(request)
+    with engine.connect() as conn:
+        return user_row(conn, principal)
+
+
+@router.get("/metadata")
+def identity_metadata(request: Request) -> dict:
+    administrator(request)
+    return {"roles": {role: sorted(scopes) for role, scopes in ROLE_SCOPES.items()}}
+
+
+class TenantOverview(BaseModel):
+    tenant: Identifier
+    database: str
+    redis: str
+    job_worker: bool
+    resource_governor: bool
+    browser_sessions: bool
+    role_approval_required: bool
+    active_users: int
+    credentials: int
+    active_credentials: int
+    active_sessions: int
+
+
+@router.get("/overview")
+def tenant_overview(request: Request, engine: Database) -> TenantOverview:
+    actor = administrator(request)
+    settings = request.app.state.settings
+    now = time()
+    credentials = managed_credentials.c
+    active_credential = credentials.revoked_at.is_(None) & (credentials.expires_at > now)
+    with engine.connect() as conn:
+        user_count = conn.scalar(select(func.count()).select_from(managed_identities)
+                                 .where(managed_identities.c.active == 1)) or 0
+        credential_count = conn.scalar(select(func.count()).select_from(managed_credentials)) or 0
+        active_credentials = conn.scalar(select(func.count()).select_from(managed_credentials)
+                                         .where(active_credential)) or 0
+        active_sessions = conn.scalar(select(func.count()).select_from(browser_sessions.join(
+            managed_credentials, browser_sessions.c.credential_id == credentials.id,
+        )).where(active_credential, browser_sessions.c.tenant == actor.tenant,
+                 browser_sessions.c.expires_at > now)) or 0
+    return TenantOverview(tenant=actor.tenant, database=engine.dialect.name,
+                          redis=request.app.state.storage.checks()["redis"], job_worker=settings.job_worker,
+                          resource_governor=settings.resource_governor, browser_sessions=bool(settings.browser_session_origin),
+                          role_approval_required=settings.identity_role_approval_required, active_users=user_count,
+                          credentials=credential_count, active_credentials=active_credentials, active_sessions=active_sessions)
 
 
 @router.post("/users", status_code=201)
@@ -207,7 +267,7 @@ def create_credential(principal: Identifier, body: CredentialRequest,
     with engine.begin() as conn:
         lock(conn)
         record = issue(conn, principal, body)
-        event(conn, actor, "credential_created", record.id, scopes=record.scopes)
+        event(conn, actor, "credential_created", record.id, owner=principal, scopes=record.scopes)
         return record
 
 
@@ -249,8 +309,8 @@ def rotate_credential(ident: CredentialId, body: CredentialRequest,
         assert principal is not None
         record = issue(conn, principal, body.model_copy(update={"scopes": sorted(scopes)}),
                        scope_version=previous["scope_version"])
-        event(conn, actor, "credential_rotated", ident, replacement=record.id)
-        event(conn, actor, "credential_created", record.id, scopes=record.scopes)
+        event(conn, actor, "credential_rotated", ident, owner=principal, replacement=record.id)
+        event(conn, actor, "credential_created", record.id, owner=principal, scopes=record.scopes)
         return record
 
 
@@ -259,16 +319,20 @@ def revoke_credential(ident: CredentialId, request: Request, engine: Database) -
     actor = administrator(request)
     with engine.begin() as conn:
         lock(conn)
-        if revoke(conn, ident):
-            event(conn, actor, "credential_revoked", ident)
+        owner = revoke(conn, ident)
+        if owner:
+            event(conn, actor, "credential_revoked", ident, owner=owner)
 
 
 @router.get("/events")
-def history(request: Request, engine: Database) -> list[dict]:
-    administrator(request)
+def history(request: Request, engine: Database, principal: Identifier | None = None) -> list[dict]:
+    actor = administrator(request)
+    document = identity_events.c.event
+    query = select(document).where(document["actor"]["tenant"].as_string() == actor.tenant)
+    if principal is not None:
+        query = query.where((document["target"].as_string() == principal) | (document["owner"].as_string() == principal))
     with engine.connect() as conn:
-        return list(conn.scalars(select(identity_events.c.event)
-                                 .order_by(identity_events.c.occurred_at.desc(), identity_events.c.id).limit(100)))
+        return list(conn.scalars(query.order_by(identity_events.c.occurred_at.desc(), identity_events.c.id).limit(100)))
 
 
 class RoleChangeRequest(BaseModel):

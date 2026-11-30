@@ -16,7 +16,8 @@ async function request(path, { sessionOnly = false, ...options } = {}) {
   if (options.body) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { ...options, headers, cache: "no-store" });
   if (!response.ok && !options.allowDegraded) {
-    if (path.startsWith("/v1/deployments") && response.status !== 401) {
+    if (["/v1/deployments", "/v1/identity", "/v1/resources", "/v1/auth/sessions"].some((base) => path.startsWith(base))
+        && response.status !== 401) {
       const error = await response.json().catch(() => ({}));
       if (typeof error.detail === "string") throw new Error(error.detail);
     }
@@ -99,6 +100,7 @@ element("connection").addEventListener("submit", (event) => {
   event.preventDefault();
   apiKey = element("key").value;
   element("key").value = "";
+  dispatchEvent(new Event("kavach-auth-changed"));
   refresh();
 });
 

@@ -126,3 +126,8 @@ meter::-moz-meter-bar { background: var(--accent); }
 }
 
 #account-summary dd, #session-summary dd { overflow-wrap: anywhere; }
+#identity-metrics dd, #identity-user-summary dd, .identity-list { overflow-wrap: anywhere; }
+#identity-detail form, #identity-budget-write { margin-top: 1rem; }
+#identity-credential-form fieldset { margin: 0 0 1rem; border-color: var(--line); border-radius: .46rem; }
+.identity-list { padding-left: 1.3rem; }
+.identity-list:empty { display: none; }

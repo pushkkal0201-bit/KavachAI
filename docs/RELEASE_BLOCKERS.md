@@ -40,3 +40,8 @@ HIGH blockers with no scanner-listed fixes. The artifact store returned
 HTTP 403 to direct downloads. CI now emits the Trixie blocking findings'
 identifiers and package attribution in the comparison job log alongside
 the downloadable scan evidence.
+
+The [individual Trixie blocker review](trixie-blocker-review.md) maps all
+53 affected binary-package entries to 13 Debian advisories. The 30
+November tracker snapshot confirms no published Trixie fix across that
+set. All entries remain open.

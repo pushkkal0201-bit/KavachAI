@@ -578,3 +578,22 @@ validation for the actual deployment.
   download is unavailable.
   [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46366527329)
   · [Dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46366722096)
+
+### Identity Center and Trixie advisory review
+
+- Added a Figma-backed Identity Center using the existing navigation,
+  metric cards, semantic colors and controls. Its live APIs expose a
+  minimized tenant overview, filtered user directory, attributed user
+  history, role-specific scope selection, one-time issuance and rotation,
+  independent role review, session inventory, and current budget
+  utilization. Existing Audit Timeline supplies the paginated identity
+  projection and displayed-page export. The first browser run after
+  sessions exposed overlapping field labels. Unique session and role
+  change labels restore the existing browser workflows.
+- Desktop and mobile browser fixtures verify named administrator
+  operations, independent approvals, session termination, isolation of
+  prior key material from the rendered page, scoped denial and expiry.
+- Correlated every remaining 53 Trixie entries with 13 Debian advisories.
+  Each remains open for Trixie, with no fixed release version in the
+  retrieved vendor evidence. The findings remain blocking.
+  [Advisory and binary inventory](docs/trixie-blocker-review.md)

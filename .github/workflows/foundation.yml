@@ -198,6 +198,7 @@ jobs:
           KAVACH_BROWSER_ACTIVITY_SCREENSHOT_PREFIX: audit-timeline
           KAVACH_BROWSER_IDENTITY_SCREENSHOT_PREFIX: identity-audit
           KAVACH_BROWSER_SETTINGS_SCREENSHOT_PREFIX: settings
+          KAVACH_BROWSER_IDENTITY_CENTER_SCREENSHOT_PREFIX: identity-center
       - uses: actions/upload-artifact@v4
         with:
           name: operations-dashboard
@@ -213,6 +214,8 @@ jobs:
             p0/identity-audit-1240.png
             p0/settings-390.png
             p0/settings-1240.png
+            p0/identity-center-390.png
+            p0/identity-center-1240.png
           if-no-files-found: error
 
   cpu-model-smoke:

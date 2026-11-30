@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "settings",
+  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "identity", "settings",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -834,6 +834,7 @@ submit("session-form", "session-status", async () => {
   input.value = "";
   const session = await request("/v1/auth/sessions", { method: "POST", headers: { "X-API-Key": key } });
   apiKey = "";
+  dispatchEvent(new Event("kavach-auth-changed"));
   element("account-summary").replaceChildren();
   showSession(session);
   await refresh();
@@ -844,6 +845,7 @@ submit("session-actions", "session-status", async (event) => {
   const action = event.submitter.value;
   if (action === "logout") {
     await request("/v1/auth/sessions/current", { method: "DELETE", sessionOnly: true });
+    dispatchEvent(new Event("kavach-auth-changed"));
     element("session-summary").replaceChildren();
     element("account-summary").replaceChildren();
     await refresh();
