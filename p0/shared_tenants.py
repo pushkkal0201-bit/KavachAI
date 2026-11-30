@@ -2,7 +2,7 @@
 
 from contextlib import AsyncExitStack, asynccontextmanager
 from os import environ
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -30,7 +30,7 @@ def build_shared_api(configurations: list[Settings]) -> FastAPI:
             raise ValueError("Shared tenants require named API credentials")
         if settings.redis_url:
             redis_url = urlsplit(settings.redis_url.get_secret_value())
-            if not (redis_url.hostname and redis_url.username and redis_url.username != "default"
+            if not (redis_url.hostname and redis_url.username and unquote(redis_url.username) != "default"
                     and redis_url.password and not redis_url.query and settings.cache_secret
                     and settings.model_version):
                 raise ValueError("Shared Redis requires a named ACL user, private endpoint and cache configuration")

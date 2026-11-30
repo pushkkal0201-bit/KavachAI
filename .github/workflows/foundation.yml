@@ -111,6 +111,28 @@ jobs:
         run: python3 security_report.py container-scan.json container-sbom.cdx.json --runtime-inventory runtime-package-inventory.json --eligibility release-eligibility.json --output container-security-summary.json --enforce
 
 
+  runtime-comparison:
+    needs: container
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: container-security-*
+          path: comparison
+      - name: Print comparable runtime evidence
+        run: |
+          set -eu
+          for profile in trixie bookworm; do
+            folder="comparison/container-security-$profile"
+            echo "$profile"
+            jq '{image_id,severity_counts,release_blockers,fix_available,blocking_packages}' "$folder/container-security-summary.json"
+            jq '{id,bytes,user}' "$folder/image-runtime.json"
+            jq '{installed_os_packages: (.os_packages | length), python}' "$folder/runtime-package-inventory.json"
+            printf 'Readiness probe milliseconds: '
+            cat "$folder/readiness-probe-ms.txt"
+          done
+
   redis:
     runs-on: ubuntu-latest
     services:
