@@ -17,6 +17,7 @@ from time import monotonic, sleep
 
 import httpx
 from PIL import Image
+from pydantic import SecretStr
 
 ROOT = Path(__file__).resolve().parent
 ROLE_ENTRIES = (("operator", "administrator"), ("approver", "administrator"),
@@ -53,7 +54,7 @@ def tenant(directory: Path, ident: str, environment: dict[str, str]) -> tuple[di
     from config import Settings
     from storage import Storage
 
-    settings = Settings(database_url=database, role_keyfile=str(role_file))
+    settings = Settings(database_url=SecretStr(database), role_keyfile=str(role_file))
     storage = Storage(settings)
     try:
         load_auth_policy(settings, storage.engine)
