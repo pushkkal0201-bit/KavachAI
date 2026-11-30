@@ -93,3 +93,61 @@ def test_evaluation_api_persists_summary(tmp_path, monkeypatch):
             assert "attachment" in exported.headers["Content-Disposition"]
             assert "risk" in exported.text
             assert "Purple pencil" not in exported.text
+
+
+def test_synthetic_dataset_registration_and_bound_execution(tmp_path, monkeypatch):
+    from alembic import command
+    from alembic.config import Config
+    from fastapi.testclient import TestClient
+
+    import main
+    from storage import evaluation_datasets
+    from test_authorization import keyfile
+
+    path, keys, _ = keyfile(tmp_path, "dataset-registry")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'registry.db'}")
+    monkeypatch.setenv("KAVACH_MODEL_VERSION", "fixture-v1")
+    monkeypatch.setattr(main, "load_classifier", lambda _: TextClassifier(
+        lambda text: [{"label": "risk", "score": 0.9 if text.startswith("Purple") else 0.1}],
+    ))
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0026_policy_attribution")
+    command.upgrade(cfg, "head")
+    dataset = fixture()
+    dataset["source"] = "https://example.invalid/data"
+    body = {"dataset": dataset, "revision": "fixture-1",
+            "license_url": "https://example.invalid/license", "review_reference": "synthetic-review"}
+    root = "/v1/evaluations"
+    engineer, auditor = keys["ml_engineer"], keys["auditor"]
+    with TestClient(main.app) as client:
+        assert client.post(root + "/datasets", headers=auditor, json=body).status_code == 403
+        assert client.get(root + "/datasets", headers=keys["developer"]).status_code == 403
+        record = client.post(root + "/datasets", headers=engineer, json=body).raise_for_status().json()
+        digest = record["provenance"]["dataset_sha256"]
+        assert record["split_counts"] == {"validation": 2, "test": 2}
+        assert record["production_approved"] is False
+        assert client.post(root + "/datasets", headers=engineer, json=body).json() == record
+        assert client.post(root + "/datasets", headers=engineer,
+                           json={**body, "revision": "changed"}).status_code == 409
+        assert client.post(root + "/datasets", headers=engineer,
+                           json={**body, "license_url": "http://example.invalid"}).status_code == 422
+        assert client.post(root + "/datasets", headers=engineer,
+                           json={**body, "dataset": {**dataset, "kind": "representative"}}).status_code == 422
+        assert client.post(root, headers=engineer, params={"registered_digest": digest},
+                           json={**dataset, "version": "changed"}).status_code == 409
+        run = client.post(root, headers=engineer, params={"registered_digest": digest},
+                          json=dataset).raise_for_status().json()
+        assert run["report"]["registered_dataset"] == record
+        assert run["report"]["dataset_sha256"] == digest
+        second = {**body, "dataset": {**dataset, "version": "fixture-2"}}
+        client.post(root + "/datasets", headers=engineer, json=second).raise_for_status()
+        page = client.get(root + "/datasets", headers=auditor, params={"limit": 1}).raise_for_status().json()
+        rest = client.get(root + "/datasets", headers=auditor,
+                          params={"cursor": page["next_cursor"]}).raise_for_status().json()
+        assert len(page["items"]) == len(rest["items"]) == 1
+        assert rest["next_cursor"] is None
+        with main.app.state.storage.engine.connect() as conn:
+            stored = str(conn.execute(evaluation_datasets.select()).all())
+        assert "Purple notebook" not in stored

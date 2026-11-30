@@ -10,18 +10,20 @@ from time import perf_counter, time
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
 from config import Settings
+from dataset_registry import Provenance
 from evaluation import Dataset, Sample, evaluate_dataset
 from evaluation_comparison import compare_reports
 from governor import Budget, QuotaExhausted
 from inference import Inference, InferenceUnavailable
 from reviews import Database
-from storage import evaluation_runs
+from storage import evaluation_datasets, evaluation_runs
 
 router = APIRouter(prefix="/v1/evaluations")
 RunId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
@@ -30,6 +32,86 @@ RunId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 class SyntheticDataset(Dataset):
     kind: Literal["synthetic"]
     samples: list[Sample] = Field(min_length=2, max_length=32)
+
+
+DatasetDigest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+def dataset_digest(body: SyntheticDataset) -> str:
+    canonical = json.dumps(body.model_dump(exclude_none=True), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+class DatasetRegistration(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset: SyntheticDataset
+    revision: str = Field(pattern=r"^[a-zA-Z0-9_.-]{1,128}$")
+    license_url: str = Field(max_length=512)
+    review_reference: str = Field(pattern=r"^[a-zA-Z0-9_.-]{1,128}$")
+
+
+class DatasetRecord(BaseModel):
+    provenance: Provenance
+    version: str
+    kind: Literal["synthetic"] = "synthetic"
+    categories: list[str]
+    split_counts: dict[str, int]
+    languages: list[str]
+    license_review: Literal["operator_declared"] = "operator_declared"
+    production_approved: Literal[False] = False
+
+
+class DatasetPage(BaseModel):
+    items: list[DatasetRecord]
+    next_cursor: DatasetDigest | None
+
+
+@router.post("/datasets", status_code=201)
+def register_synthetic_dataset(body: DatasetRegistration, engine: Database) -> DatasetRecord:
+    dataset = body.dataset
+    digest = dataset_digest(dataset)
+    try:
+        provenance = Provenance.model_validate({
+            "source": dataset.source, "license": dataset.license,
+            "revision": body.revision, "license_url": body.license_url,
+            "dataset_sha256": digest, "review_reference": body.review_reference,
+            "intended_use": "moderation_evaluation",
+        })
+    except ValueError:
+        raise HTTPException(422, "Invalid dataset provenance; use credential-free HTTPS URLs") from None
+    record = DatasetRecord(
+        provenance=provenance, version=dataset.version, categories=sorted(dataset.categories),
+        split_counts={split: sum(row.split == split for row in dataset.samples)
+                      for split in ("validation", "test")},
+        languages=sorted({row.language for row in dataset.samples if row.language}),
+    )
+    serialized = record.model_dump(mode="json")
+    try:
+        with engine.begin() as conn:
+            conn.execute(evaluation_datasets.insert().values(digest=digest, record=serialized))
+    except IntegrityError:
+        with engine.connect() as conn:
+            existing = conn.scalar(select(evaluation_datasets.c.record).where(
+                evaluation_datasets.c.digest == digest))
+        if existing != serialized:
+            raise HTTPException(409, "Dataset digest already has different immutable provenance") from None
+    return record
+
+
+@router.get("/datasets", response_model=DatasetPage)
+def list_datasets(
+    engine: Database, limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: DatasetDigest | None = None,
+) -> DatasetPage:
+    query = select(evaluation_datasets)
+    if cursor is not None:
+        query = query.where(evaluation_datasets.c.digest > cursor)
+    with engine.connect() as conn:
+        rows = conn.execute(query.order_by(evaluation_datasets.c.digest).limit(limit + 1)).all()
+    return DatasetPage(
+        items=[DatasetRecord.model_validate(row.record) for row in rows[:limit]],
+        next_cursor=rows[limit - 1].digest if len(rows) > limit else None,
+    )
 
 
 class EvaluationRun(BaseModel):
@@ -49,7 +131,10 @@ def save_evaluation(engine: Engine, run: EvaluationRun) -> None:
 
 
 @router.post("", status_code=201)
-async def run_evaluation(body: SyntheticDataset, request: Request, engine: Database) -> EvaluationRun:
+async def run_evaluation(
+    body: SyntheticDataset, request: Request, engine: Database,
+    registered_digest: DatasetDigest | None = None,
+) -> EvaluationRun:
     budget: Budget | None = getattr(request.state, "resource_budget", None)
     if budget is not None and len(body.samples) > budget.evaluation_samples:
         raise QuotaExhausted("evaluation_samples")
@@ -58,13 +143,24 @@ async def run_evaluation(body: SyntheticDataset, request: Request, engine: Datab
     version = settings.model_version or settings.model_sha256
     if inference.classifier.pipeline is None or not version:
         raise HTTPException(503, "A versioned text model is required for evaluation")
-    canonical = json.dumps(body.model_dump(exclude_none=True), sort_keys=True, separators=(",", ":"))
-    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    digest = dataset_digest(body)
+    registration = None
+    if registered_digest is not None:
+        if digest != registered_digest:
+            raise HTTPException(409, "Submitted dataset does not match registered digest")
+        with engine.connect() as conn:
+            stored = conn.scalar(select(evaluation_datasets.c.record).where(
+                evaluation_datasets.c.digest == digest))
+        if stored is None:
+            raise HTTPException(404, "Dataset registration not found")
+        registration = DatasetRecord.model_validate(stored)
     start = perf_counter()
     try:
         report = await inference.dispatch(lambda: evaluate_dataset(body, digest, inference.classifier, version))
     except InferenceUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
+    if registration is not None:
+        report["registered_dataset"] = registration.model_dump(mode="json")
     record = EvaluationRun(
         id=uuid4().hex, created_at=time(), elapsed_seconds=perf_counter() - start,
         sample_count=len(body.samples), model_sha256=settings.model_sha256, report=report,

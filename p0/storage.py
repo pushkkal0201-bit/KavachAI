@@ -165,6 +165,13 @@ guardrail_events = Table(
 )
 
 
+evaluation_datasets = Table(
+    "evaluation_datasets", metadata,
+    Column("digest", String(64), primary_key=True),
+    Column("record", JSON, nullable=False),
+)
+
+
 evaluation_runs = Table(
     "evaluation_runs", metadata,
     Column("id", String(32), primary_key=True),

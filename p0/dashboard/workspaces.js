@@ -81,7 +81,7 @@ function submit(id, status, task) {
     } catch (error) {
       element(status).textContent = error.message;
     } finally {
-      if (button && button.id !== "privacy-inventory-next" && button.id !== "model-page-next") button.disabled = false;
+      if (button && button.id !== "privacy-inventory-next" && button.id !== "model-page-next" && button.id !== "dataset-list-next") button.disabled = false;
     }
   });
 }
@@ -430,9 +430,49 @@ submit("evaluation-form", "evaluation-status", async (event) => {
     return "";
   }
   const dataset = JSON.parse(value("evaluation-dataset"));
-  const report = await post("/v1/evaluations", dataset);
+  const digest = value("evaluation-registered-digest").trim();
+  const report = await post(digest ? `/v1/evaluations?registered_digest=${encodeURIComponent(digest)}` : "/v1/evaluations", dataset);
   show("evaluation-result", report);
   return "Evaluation saved.";
+});
+
+let datasetCursor = null;
+let datasetGeneration = 0;
+addEventListener("kavach-auth-changed", () => {
+  datasetGeneration++;
+  datasetCursor = null;
+  element("dataset-list-next").disabled = true;
+  element("evaluation-registered-digest").value = "";
+  reset("dataset-list-result");
+});
+submit("dataset-registration-form", "dataset-registration-status", async () => {
+  const generation = datasetGeneration;
+  const registered = await post("/v1/evaluations/datasets", {
+    dataset: JSON.parse(value("evaluation-dataset")),
+    revision: value("dataset-revision"),
+    license_url: value("dataset-license-url"),
+    review_reference: value("dataset-review-reference"),
+  });
+  if (generation !== datasetGeneration) return "";
+  element("evaluation-registered-digest").value = registered.provenance.dataset_sha256;
+  show("dataset-list-result", registered);
+  datasetCursor = null;
+  element("dataset-list-next").disabled = true;
+  return "Synthetic metadata registered; independent validation remains pending.";
+});
+submit("dataset-list-form", "dataset-list-status", async (event) => {
+  const generation = datasetGeneration;
+  reset("dataset-list-result");
+  const query = new URLSearchParams({limit: "25"});
+  if (event.submitter === element("dataset-list-next") && datasetCursor) query.set("cursor", datasetCursor);
+  datasetCursor = null;
+  element("dataset-list-next").disabled = true;
+  const page = await request(`/v1/evaluations/datasets?${query}`);
+  if (generation !== datasetGeneration) return "";
+  datasetCursor = page.next_cursor;
+  element("dataset-list-next").disabled = !datasetCursor;
+  show("dataset-list-result", page.items.length ? page.items : "No registered datasets.");
+  return `${page.items.length} registered datasets on this page.`;
 });
 
 submit("benchmark-form", "benchmark-status", async () => {

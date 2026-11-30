@@ -405,12 +405,28 @@
           <form id="evaluation-form">
             <label for="evaluation-dataset">Labeled synthetic dataset (JSON)</label>
             <textarea id="evaluation-dataset" maxlength="196608" rows="8"></textarea>
+            <label for="evaluation-registered-digest">Registered dataset digest (optional)</label>
+            <input id="evaluation-registered-digest" maxlength="64" pattern="[a-f0-9]{64}">
             <div class="button-row">
               <button>Run evaluation</button>
               <button id="evaluation-history" class="secondary">View evaluation history</button>
             </div>
           </form>
 <p id="evaluation-status" role="status"></p><pre id="evaluation-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+        <section aria-labelledby="dataset-registry-title">
+          <h2 id="dataset-registry-title">Synthetic dataset provenance</h2>
+          <p>Registers only metadata for the synthetic dataset above. Operator declarations are not independent validation.</p>
+          <form id="dataset-registration-form">
+            <label for="dataset-revision">Dataset revision</label><input id="dataset-revision" required maxlength="128">
+            <label for="dataset-license-url">License URL (HTTPS)</label><input id="dataset-license-url" type="url" required maxlength="512">
+            <label for="dataset-review-reference">Operator review reference</label><input id="dataset-review-reference" required maxlength="128">
+            <button>Register synthetic dataset</button>
+          </form>
+          <p id="dataset-registration-status" role="status"></p>
+          <form id="dataset-list-form"><button>List registered datasets</button><button id="dataset-list-next" class="secondary" disabled>Next dataset page</button></form>
+          <p id="dataset-list-status" role="status"></p>
+          <pre id="dataset-list-result" hidden tabindex="0" aria-label="Registered dataset metadata"></pre>
         </section>
       </article>
       <article data-views="benchmarks" hidden>

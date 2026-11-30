@@ -728,3 +728,8 @@ validation for the actual deployment.
 - Added bounded digest-keyset model-card pages, with family and effective lifecycle status filters (including expired and retired). Preserved existing list and operator authorization.
 - Added minimized, unexpired privacy summary inventory with cursor paging and configured retention visibility; connected authorized deletion. No source text is persisted by this endpoint.
 - Connected real bounded batch moderation to the text workspace. Added model, privacy and desktop/mobile batch regressions. Fresh CI required; no local execution claimed.
+
+### Tenant-bound synthetic evaluation registry
+
+- Added migration 0027, metadata-only bounded synthetic dataset registration, immutable canonical digest binding, paginated inventory and registered execution through the existing evaluation API. Existing role/scope and per-tenant database boundaries apply; representative datasets remain unsupported by HTTP evaluation.
+- Connected the Evaluation Laboratory to registration and inventory controls. Added migration and API regressions for authorization, provenance conflicts, digest mismatch, pagination and absence of stored samples. New CI pending; no representative validation or local execution claimed.
