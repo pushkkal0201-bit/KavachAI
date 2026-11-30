@@ -183,3 +183,39 @@ def test_review_migration_preserves_historical_resolution_without_attribution(tm
         assert client.post(f"{path}/resolve", headers=tokens["reviewer"],
                            json={"status": "approved"}).status_code == 200
         assert client.get(f"{path}/events", headers=tokens["auditor"]).json() == []
+
+
+def test_review_page_filters_cursor_and_conflicting_resolution(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from uuid import uuid4
+
+    path, keys, _ = keyfile(tmp_path, "review-page")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'reviews.db'}")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    command.upgrade(Config("alembic.ini"), "head")
+    with TestClient(app) as api:
+        admin, reviewer = keys["administrator"], keys["reviewer"]
+        ids = [api.post("/v1/reviews", headers=admin, json={
+            "content_ref": str(uuid4()), "category": category,
+        }).raise_for_status().json()["id"] for category in ("moderation", "privacy", "moderation")]
+        route = "/v1/reviews/page"
+        assert api.get(route, headers=keys["developer"]).status_code == 403
+        first = api.get(route, headers=reviewer, params={"limit": 1}).raise_for_status().json()
+        assert first["items"][0]["id"] == ids[0]
+        rest = api.get(route, headers=reviewer, params={"cursor": first["next_cursor"]}).raise_for_status().json()
+        assert [row["id"] for row in rest["items"]] == ids[1:]
+        newest = api.get(route, headers=reviewer, params={"order": "newest", "category": "moderation"}).json()
+        assert [row["id"] for row in newest["items"]] == [ids[2], ids[0]]
+        assert api.get(route, headers=reviewer, params={"cursor": "bad"}).status_code == 422
+        assert api.get(route, headers=reviewer, params={"limit": 101}).status_code == 422
+        target = f"/v1/reviews/{ids[0]}"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = list(pool.map(lambda status: api.post(target + "/resolve", headers=reviewer,
+                json={"status": status, "reason_code": "other"}), ("approved", "rejected")))
+        assert sorted(reply.status_code for reply in replies) == [200, 409]
+        event = api.get(target + "/events", headers=reviewer).raise_for_status().json()
+        assert len(event) == 1 and event[0]["reason_code"] == "other"
+        resolved = api.get(route, headers=keys["auditor"], params={"status": event[0]["outcome"]}).json()
+        assert [row["id"] for row in resolved["items"]] == [ids[0]]
+        assert len(api.get("/v1/reviews", headers=reviewer).json()) == 2

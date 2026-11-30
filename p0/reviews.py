@@ -4,9 +4,9 @@ from time import time
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
-from sqlalchemy import select, update
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.engine import Connection, Engine
 
 from authorization import Principal
@@ -96,6 +96,52 @@ def pending(engine: Database) -> list[ReviewRecord]:
             reviews.c.created_at, reviews.c.id,
         ).limit(100)).mappings()
         return [ReviewRecord.model_validate(row) for row in rows]
+
+
+class ReviewPage(BaseModel):
+    items: list[ReviewRecord]
+    next_cursor: str | None
+
+
+class ReviewCursor(BaseModel):
+    created_at: float = Field(ge=0, allow_inf_nan=False)
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+@router.get("/page", response_model=ReviewPage)
+def review_page(
+    engine: Database,
+    status: Literal["open", "approved", "rejected", "all"] = "open",
+    category: Category | None = None,
+    order: Literal["oldest", "newest"] = "oldest",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
+) -> ReviewPage:
+    query = select(reviews)
+    if status != "all":
+        query = query.where(reviews.c.status == status)
+    if category is not None:
+        query = query.where(reviews.c.category == category)
+    created, ident = reviews.c.created_at, reviews.c.id
+    if cursor is not None:
+        try:
+            stamp, key = cursor.split(",", 1)
+            position = ReviewCursor(created_at=float(stamp), id=key)
+        except ValueError:
+            raise HTTPException(422, "Invalid review cursor") from None
+        if order == "oldest":
+            query = query.where(or_(created > position.created_at,
+                                    and_(created == position.created_at, ident > position.id)))
+        else:
+            query = query.where(or_(created < position.created_at,
+                                    and_(created == position.created_at, ident < position.id)))
+    query = query.order_by(created.asc(), ident.asc()) if order == "oldest" else query.order_by(
+        created.desc(), ident.desc())
+    with engine.connect() as conn:
+        rows = conn.execute(query.limit(limit + 1)).mappings().all()
+    items = [ReviewRecord.model_validate(row) for row in rows[:limit]]
+    next_cursor = f"{items[-1].created_at},{items[-1].id}" if len(rows) > limit else None
+    return ReviewPage(items=items, next_cursor=next_cursor)
 
 
 @router.get("/{ident}", response_model=ReviewRecord)

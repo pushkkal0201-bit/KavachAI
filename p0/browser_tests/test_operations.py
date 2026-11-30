@@ -722,3 +722,28 @@ def test_policy_simulation_and_approval(api, width):
         playwright.expect(page.locator("#policy-review-summary")).to_contain_text("administrator-fixture")
         assert api.get(f"/v1/policies/{candidate}/approval").json()["status"] == "approved"
         browser.close()
+
+
+@pytest.mark.parametrize("width", [390, 1240])
+def test_review_filters_reason_and_history(api, width):
+    ref = str(uuid4())
+    review = api.post("/v1/reviews", json={"content_ref": ref, "category": "privacy"}).raise_for_status().json()
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(str(api.base_url.join("/dashboard/")))
+        page.get_by_label("API key").fill(API_KEY)
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_role("link", name="Review queue").click()
+        page.get_by_label("Review category").select_option("privacy")
+        page.get_by_role("button", name="Apply review filters").click()
+        page.get_by_label(f"Reason for {ref}").select_option("insufficient_evidence")
+        page.get_by_role("button", name=f"Reject {ref}").click()
+        playwright.expect(page.locator("#review-history-result")).to_contain_text("insufficient_evidence")
+        page.get_by_label("Review status").select_option("rejected")
+        page.get_by_role("button", name="Apply review filters").click()
+        page.get_by_role("button", name=f"History for {ref}").click()
+        playwright.expect(page.locator("#review-history-result")).to_contain_text("rejected")
+        assert api.get(f"/v1/reviews/{review['id']}/events").json()[0]["reason_code"] == "insufficient_evidence"
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        browser.close()

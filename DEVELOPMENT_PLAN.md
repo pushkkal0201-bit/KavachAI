@@ -702,3 +702,16 @@ validation for the actual deployment.
   and both container jobs but failed Ubuntu mypy on missing count mapping
   annotations (Windows was cancelled). Added explicit dictionary types;
   fresh regression verification remains pending. [First CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46372637516)
+
+### Review workflow completion increment
+
+- Added backward-compatible `/v1/reviews/page` with bounded keyset pagination,
+  status/category filters and deterministic ordering. Connected reason selection
+  and existing attributed resolution history to the queue; stale asynchronous
+  responses are discarded after a filter or authentication change.
+- Added API regressions for cursor validation, conflicting resolutions and
+  tenant isolation, and desktop/mobile browser tests. Fresh CI pending.
+
+- Independently confirmed all three experimental distroless compatibility
+  jobs succeeded at 46e30d1 (run 46373091768). Optional PyTorch and full
+  FFmpeg/video remain unverified; no default image change.

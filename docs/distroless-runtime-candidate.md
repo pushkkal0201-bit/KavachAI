@@ -74,3 +74,8 @@ counts must be compared separately, because optional native libraries add
 different package sets. An engineering-compatible candidate is still
 blocked unless security, representative validation and independent
 authorization are satisfied.
+
+The [46e30d1 experimental CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46373091768)
+completed successfully across base, ONNX and native audio profiles. This
+establishes the scoped compatibility checks described above, not full media
+execution or optional PyTorch compatibility. Security clearance remains open.

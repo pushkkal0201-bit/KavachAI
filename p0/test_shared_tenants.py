@@ -58,6 +58,7 @@ def test_shared_process_routes_by_credential_and_preserves_separate_data(tmp_pat
         assert api.post(f"{decision}/replay", headers=right).status_code == 404
         assert api.get("/v1/activity", headers=right).json()["items"] == []
         assert api.get(f"/v1/reviews/{record['review_id']}", headers=right).status_code == 404
+        assert api.get("/v1/reviews/page", headers=right).raise_for_status().json()["items"] == []
         assert api.get("/v1/auth/whoami", headers=right).json()["tenant"] == "library"
         assert api.get("/metrics", headers=right).status_code == 404
         job = api.post("/v1/jobs", headers=tokens[0]["developer"],

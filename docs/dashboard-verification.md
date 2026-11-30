@@ -24,7 +24,7 @@ where the table does not name it.
 | Video Playground | Upload, inspect, poll and cancel video jobs | Timeline navigation, partial evidence explanation | Desktop workflow. Verify invalid media and mobile controls |
 | LLM Guardrails Studio | Input/output event inspection and results | Pipeline management and approval controls for existing APIs | Desktop happy path. Add validation feedback and keyboard tests |
 | Privacy Studio | Inspect, save and delete stored summaries | Paginated report inventory and retention administration | Desktop inspect/delete. Add role and failure coverage |
-| Human Review Queue | Pending list and approve/reject | History and reason-code controls for existing APIs, sorting | Desktop resolution. Verify conflicting resolution, mobile rows and keyboard focus |
+| Human Review Queue | Pending list, status/category filters, cursor pagination, sort order, approve/reject with reason codes and attributed history | Richer review prioritization and assignment remain open | New concurrent conflict, tenant isolation and desktop/mobile browser regressions await CI |
 | Decision Explorer | Decision creation and persisted list | Cross-page search, comparison and audit export endpoints | Desktop decision submission. Verify empty and error states on mobile |
 | Safety Graph | Standalone and Passport views of stored graph, keyboard-expandable evidence and JSON export | Historical resource links from individual graph nodes | Desktop and mobile keyboard expansion and export, Passport replay |
 | Policy Studio | List, save, activate, inspect approval and record a named independent decision | Rich policy history and optimistic activation controls | Desktop save/activate and desktop/mobile approval with role denial |

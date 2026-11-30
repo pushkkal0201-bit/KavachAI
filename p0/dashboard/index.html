@@ -82,13 +82,30 @@
     </section>
     <section id="reviews" data-views="overview reviews" aria-labelledby="reviews-title">
       <h2 id="reviews-title">Human review queue</h2>
+      <form id="review-filter">
+        <div class="fields">
+          <div><label for="review-filter-status">Review status</label><select id="review-filter-status"><option value="open">Open</option><option value="all">All</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
+          <div><label for="review-filter-category">Review category</label><select id="review-filter-category"><option value="">All categories</option><option value="moderation">Moderation</option><option value="guardrail">Guardrail</option><option value="privacy">Privacy</option><option value="appeal">Appeal</option></select></div>
+          <div><label for="review-filter-order">Review order</label><select id="review-filter-order"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></div>
+        </div>
+        <button type="submit" class="secondary">Apply review filters</button>
+      </form>
       <p id="review-status" role="status">Checking queue</p>
       <div class="table-wrap" hidden id="review-table">
         <table>
-          <thead><tr><th scope="col">Content reference</th><th scope="col">Category</th><th scope="col">Received</th><th scope="col">Resolution</th></tr></thead>
+          <thead><tr><th scope="col">Content reference</th><th scope="col">Category</th><th scope="col">Received</th><th scope="col">Status and resolution</th></tr></thead>
           <tbody id="review-rows"></tbody>
         </table>
       </div>
+      <div class="button-row">
+        <button id="review-first" type="button" class="secondary" disabled>First review page</button>
+        <button id="review-next" type="button" class="secondary" disabled>Next review page</button>
+      </div>
+      <section aria-labelledby="review-history-title">
+        <h3 id="review-history-title">Resolution history</h3>
+        <p id="review-history-status" role="status">Select a review to inspect its history.</p>
+        <pre id="review-history-result" hidden tabindex="0" aria-label="Review history"></pre>
+      </section>
     </section>
     <section id="jobs" data-views="overview jobs" aria-labelledby="jobs-title">
       <h2 id="jobs-title">Moderation job lookup</h2>
