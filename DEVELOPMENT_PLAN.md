@@ -508,3 +508,6 @@ validation for the actual deployment.
   and audit projection. Fresh Foundation CI is required; no local runtime
   verification is claimed from the repository connector. Managed role
   changes, independent approval, sessions and resource budgets remain open.
+
+- Added downgrade/re-upgrade regression for scoped keys and the dashboard
+  Identity administration audit filter. Browser verification is pending.

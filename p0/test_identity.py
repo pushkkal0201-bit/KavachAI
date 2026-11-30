@@ -74,8 +74,6 @@ def test_managed_credentials_persist_rotate_and_fail_closed(tmp_path, monkeypatc
         assert api.get("/v1/identity/users", headers=current).status_code == 403
         assert api.post(f"{user_path}/credentials", headers=admin,
                         json={**payload, "scopes": ["not-a-scope"]}).status_code == 422
-        assert api.post(f"{user_path}/credentials", headers=admin,
-                        json={**payload, "scopes": ["audit-timeline:read"]}).status_code == 201
         auditor_scope = api.post(f"{user_path}/credentials", headers=admin,
                                  json={**payload, "scopes": ["audit-timeline:read"]}).raise_for_status().json()
         assert api.get("/v1/audit-timeline", headers={"X-API-Key": auditor_scope["token"]}).status_code == 403
@@ -83,3 +81,9 @@ def test_managed_credentials_persist_rotate_and_fail_closed(tmp_path, monkeypatc
         assert any(row["action"] == "credential_created" for row in timeline["items"])
         assert all(row["integrity"] == "unsigned" for row in timeline["items"])
         assert narrowed["token"] not in str(timeline)
+
+    command.downgrade(cfg, "0019_managed_identity")
+    command.upgrade(cfg, "head")
+    with TestClient(target) as api:
+        assert api.get("/v1/auth/whoami", headers=current).status_code == 401
+        assert api.get("/v1/auth/whoami", headers=admin).status_code == 200
