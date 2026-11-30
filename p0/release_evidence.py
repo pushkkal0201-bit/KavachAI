@@ -73,7 +73,9 @@ def load_report(directory: Path, image_id: str) -> ReleaseEvidence:
         image_id=image_id, scan_created_at=summary["scan_created_at"], sbom_spec=summary["sbom_spec"],
         sbom_components=summary["sbom_components"], severity_counts=summary["severity_counts"],
         image_bytes=image["bytes"], runtime_user=image["user"],
-        os_package_count=len(inventory["os_packages"]), python_package_count=len(inventory["installed"]),
+        os_package_count=len(inventory["os_packages"]),
+        python_package_count=sum(len(group.get("Packages") or []) for group in scan["Results"]
+                                 if group.get("Type") == "python-pkg"),
         blocker_count=summary["release_blockers"], fix_count=summary["fix_available"],
         findings=[ReleaseFinding.model_validate(item) for item in summary["findings"] if item["release_blocking"]],
         gates=gates,

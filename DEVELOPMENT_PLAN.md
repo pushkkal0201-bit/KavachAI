@@ -652,3 +652,18 @@ validation for the actual deployment.
   [Demonstration and setup](docs/governance-demo.md)
 - The release and SDK increment passed all ten Foundation jobs.
   [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46369223538)
+
+### Distroless comparison and managed worker authorization
+
+- Built and scanned a digest-pinned Linux amd64 Debian 13 distroless
+  Python 3.13 candidate. SQLite migrations, HTTP readiness and benign
+  moderation ran with a read-only root filesystem, dropped capabilities
+  and an unprivileged user. The scan found 35 confirmed HIGH blockers
+  with no listed fixes. Trixie remains the default with 53 HIGH
+  blockers. The candidate is larger and real database, model and media
+  compatibility remain to be verified for that image.
+  [Actual scan and compatibility evidence](docs/distroless-runtime-candidate.md)
+- Disabled managed-identity profiles now reject managed job execution
+  at claim, with a SQLite restart regression. Scoped job tests passed.
+- The typed governance demo increment passed all ten Foundation jobs.
+  [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370873479)

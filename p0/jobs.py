@@ -49,7 +49,7 @@ class Claim:
 class JobQueue:
     def __init__(self, engine: Engine, settings: Settings, policy: AuthPolicy | None = None) -> None:
         self.engine = engine
-        self.policy = policy
+        self.policy = policy if settings.managed_identity else None
         self.capacity = settings.job_capacity
         self.governed = settings.resource_governor
         self.max_attempts = settings.job_attempts

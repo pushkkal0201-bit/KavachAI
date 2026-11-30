@@ -177,3 +177,26 @@ def test_independent_role_approval(tmp_path, monkeypatch):
             ("role_change_approved", "second-admin"),
             ("role_change_executed", "administrator-fixture"),
         }
+
+
+def test_workers_stop_managed_jobs_when_identity_profile_is_disabled(tmp_path, monkeypatch):
+    path, keys, _ = keyfile(tmp_path, "disabled-managed-fixture")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'disabled.db'}")
+    monkeypatch.setenv("KAVACH_MANAGED_IDENTITY", "true")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    command.upgrade(Config("alembic.ini"), "head")
+    admin = keys["administrator"]
+    with TestClient(app) as api:
+        api.post("/v1/identity/users", headers=admin, json={
+            "principal": "worker-fixture", "role": "developer",
+        }).raise_for_status()
+        key = api.post("/v1/identity/users/worker-fixture/credentials", headers=admin, json={
+            "name": "Worker", "lifetime_seconds": 600, "scopes": ["jobs:create"],
+        }).raise_for_status().json()["token"]
+        job = api.post("/v1/jobs", headers={"X-API-Key": key}, json={"text": "Garden"}).raise_for_status().json()
+
+    monkeypatch.setenv("KAVACH_MANAGED_IDENTITY", "false")
+    with TestClient(app) as api:
+        assert app.state.queue.claim() is None
+        assert api.get(f"/v1/jobs/{job['id']}", headers=admin).json()["status"] == "cancelled"

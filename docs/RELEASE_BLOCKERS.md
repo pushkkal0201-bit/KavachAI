@@ -48,3 +48,8 @@ set. All entries remain open.
 
 The [Release Trust Center](release-trust-center.md) verifies the identity
 of the selected scan and SBOM and displays each blocking finding.
+
+The [distroless experiment](distroless-runtime-candidate.md) found 35
+HIGH blockers in a different pinned Debian 13 runtime. It passed the
+non-root read-only SQLite smoke test. The candidate remains blocked
+and keeps separate experimental evidence.

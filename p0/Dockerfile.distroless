@@ -1,0 +1,13 @@
+FROM python:3.13-slim-trixie@sha256:e123d49d13f666b842ae2b925bf30703910481c67c89edc0a6b42e09d2b2168d AS dependencies
+WORKDIR /build
+COPY requirements.txt .
+RUN --mount=type=secret,id=pip_ca PIP_CERT=/run/secrets/pip_ca python -m pip install --no-cache-dir --only-binary=:all: --target /dependencies -r requirements.txt
+
+FROM gcr.io/distroless/python3-debian13:nonroot@sha256:1929816372bb66828cc6f57c9bb2458d6fb07b5ec0dd50de33429a999cbb007d
+WORKDIR /app
+COPY --from=dependencies /dependencies /dependencies
+COPY --chmod=u=rwX,go=rX . .
+ENV PYTHONPATH=/dependencies PYTHONDONTWRITEBYTECODE=1 KAVACH_DATABASE_URL=sqlite:////data/kavach.db
+USER 65532
+ENTRYPOINT ["/usr/bin/python3"]
+CMD ["-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

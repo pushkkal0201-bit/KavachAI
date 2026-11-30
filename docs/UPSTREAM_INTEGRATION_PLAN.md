@@ -151,3 +151,18 @@ Observed Fairlearn Linux and Windows integration tests, all nine dependency audi
 U2/U3 increment: [MLflow and Evidently offline adapters](upstream-mlops.md) implemented with separate optional dependencies and cross-platform CI. Native serving and approval unchanged; real-library verification pending. Live lifecycle and monitoring still pending.
 
 U4: [IndicLID first-stage candidate adapter](indiclid-integration.md) implemented; real upstream artifacts and redistribution review remain pending. Existing Lingua is default. No unsafe BERT checkpoint loader or remote download. Linux synthetic runtime CI and dependency audit pending.
+
+## Governance continuation
+
+The [Cosign verifier and Release Trust Center](release-trust-center.md)
+now support digest-pinned verification and inspection of scanner evidence.
+The Linux amd64 verifier was independently authenticated. Local blob
+and registry signature tests passed against upstream release fixtures.
+A complete KavachAI signed attestation bundle remains pending.
+
+The [CPU governance demonstration](governance-demo.md) runs native
+identity controls, audit and review, and the separate ONNX shadow and
+advisory rollout exercise. Representative data and artifact licensing
+review remain necessary for pretrained IndicLID and Detoxify validation.
+Osprey and Coop version-specific adapters and live KServe, Triton, KEDA
+and Argo rollout verification remain open.
