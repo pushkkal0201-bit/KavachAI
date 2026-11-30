@@ -81,7 +81,7 @@ function submit(id, status, task) {
     } catch (error) {
       element(status).textContent = error.message;
     } finally {
-      if (button) button.disabled = false;
+      if (button && button.id !== "privacy-inventory-next" && button.id !== "model-page-next") button.disabled = false;
     }
   });
 }
@@ -104,6 +104,78 @@ submit("text-form", "text-status", async () => {
   chart("text-chart", result.scores);
   show("text-result", result);
   return result.decision;
+});
+
+let inventoryGeneration = 0;
+let privacyCursor = null;
+let modelCursor = null;
+let modelFilters = null;
+
+addEventListener("kavach-auth-changed", () => {
+  inventoryGeneration++;
+  privacyCursor = modelCursor = modelFilters = null;
+  for (const id of ["text-batch-result", "privacy-inventory-result", "model-page-result"]) reset(id);
+  for (const id of ["privacy-inventory-next", "model-page-next"]) element(id).disabled = true;
+  for (const id of ["text-batch-status", "privacy-inventory-status", "privacy-inventory-delete-status", "model-page-message"]) element(id).textContent = "";
+  element("privacy-inventory-id").value = "";
+});
+
+submit("text-batch-form", "text-batch-status", async () => {
+  const generation = inventoryGeneration;
+  reset("text-batch-result");
+  const items = value("text-batch-input").split(/\r?\n/).map(text => text.trim()).filter(Boolean);
+  if (!items.length || items.length > 16 || items.some(text => text.length > 4096)) {
+    throw new Error("Enter 1–16 nonblank lines, each up to 4096 characters.");
+  }
+  const results = await post("/v1/moderate/batch", { items: items.map(text => ({ text })) });
+  if (generation !== inventoryGeneration) return "";
+  show("text-batch-result", results.map((result, index) => ({ item: index + 1, ...result })));
+  return `${results.length} items assessed in input order.`;
+});
+
+submit("privacy-inventory-form", "privacy-inventory-status", async (event) => {
+  const generation = inventoryGeneration;
+  reset("privacy-inventory-result");
+  const query = new URLSearchParams({ limit: "25" });
+  if (event.submitter === element("privacy-inventory-next") && privacyCursor) query.set("cursor", privacyCursor);
+  privacyCursor = null;
+  element("privacy-inventory-next").disabled = true;
+  const page = await request(`/v1/privacy/reports?${query}`);
+  if (generation !== inventoryGeneration) return "";
+  privacyCursor = page.next_cursor;
+  element("privacy-inventory-next").disabled = !privacyCursor;
+  show("privacy-inventory-result", page.items.length ? page.items : "No retained summaries.");
+  return `${page.items.length} summaries · configured retention ${page.retention_seconds} seconds.`;
+});
+
+submit("privacy-inventory-delete-form", "privacy-inventory-delete-status", async () => {
+  if (!confirm("Delete this retained summary?")) return "";
+  const generation = inventoryGeneration;
+  await request(`/v1/privacy/reports/${encodeURIComponent(value("privacy-inventory-id"))}`, { method: "DELETE" });
+  if (generation !== inventoryGeneration) return "";
+  element("privacy-inventory-id").value = "";
+  privacyCursor = null;
+  element("privacy-inventory-next").disabled = true;
+  reset("privacy-inventory-result");
+  return "Deletion requested. Reload the inventory to see remaining summaries.";
+});
+
+submit("model-page-form", "model-page-message", async (event) => {
+  const generation = inventoryGeneration;
+  reset("model-page-result");
+  const next = event.submitter === element("model-page-next");
+  if (!next) modelFilters = { family: value("model-page-family").trim(), status: value("model-page-status") };
+  const query = new URLSearchParams({ limit: "25" });
+  for (const [key, val] of Object.entries(modelFilters || {})) if (val) query.set(key, val);
+  if (next && modelCursor) query.set("cursor", modelCursor);
+  modelCursor = null;
+  element("model-page-next").disabled = true;
+  const page = await request(`/v1/model-lifecycle/versions/page?${query}`, { headers: modelOperatorHeaders() });
+  if (generation !== inventoryGeneration) return "";
+  modelCursor = page.next_cursor;
+  element("model-page-next").disabled = !modelCursor;
+  show("model-page-result", page.items.length ? page.items : "No matching model cards.");
+  return `${page.items.length} model cards on this page.`;
 });
 
 submit("image-form", "image-status", async () => {

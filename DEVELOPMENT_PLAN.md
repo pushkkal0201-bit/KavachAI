@@ -722,3 +722,9 @@ validation for the actual deployment.
 - Extended both SDKs with review paging, reason-coded resolution and
   history methods, with contract tests and a TypeScript live API exercise.
   Added an additional dashboard stale-response guard. Fresh CI pending.
+
+### Model inventory, privacy inventory and batch text increment
+
+- Added bounded digest-keyset model-card pages, with family and effective lifecycle status filters (including expired and retired). Preserved existing list and operator authorization.
+- Added minimized, unexpired privacy summary inventory with cursor paging and configured retention visibility; connected authorized deletion. No source text is persisted by this endpoint.
+- Connected real bounded batch moderation to the text workspace. Added model, privacy and desktop/mobile batch regressions. Fresh CI required; no local execution claimed.

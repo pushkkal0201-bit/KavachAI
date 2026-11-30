@@ -63,6 +63,14 @@ def test_bound_model_lifecycle_and_signed_comparison(tmp_path, monkeypatch):
             assert api.post(root, headers=tokens["ml_engineer"], json=card).status_code == 409
             digests.append(digest)
         baseline, candidate = digests
+        page_route = root + "/page"
+        assert api.get(page_route, headers=tokens["developer"]).status_code == 403
+        first = api.get(page_route, headers=tokens["auditor"], params={"limit": 1, "family": "fixture"}).raise_for_status().json()
+        second = api.get(page_route, headers=tokens["auditor"], params={"cursor": first["next_cursor"]}).raise_for_status().json()
+        assert [row["card"]["sha256"] for row in first["items"] + second["items"]] == sorted(digests)
+        assert second["next_cursor"] is None
+        assert api.get(page_route, headers=tokens["auditor"], params={"family": "absent"}).json()["items"] == []
+        assert api.get(page_route, headers=tokens["auditor"], params={"cursor": "invalid"}).status_code == 422
         path = f"{root}/{candidate}"
         assert api.post(f"{root}/{baseline}/review", headers=tokens["administrator"], json=review).status_code == 403
         assert api.post(f"{path}/review", headers=tokens["ml_engineer"], json=review).status_code == 403
@@ -82,6 +90,8 @@ def test_bound_model_lifecycle_and_signed_comparison(tmp_path, monkeypatch):
         with engine.begin() as conn:
             conn.execute(model_versions.update().where(model_versions.c.sha256 == candidate).values(expires_at=1))
         assert api.get(path, headers=tokens["auditor"]).json()["status"] == "expired"
+        expired = api.get(page_route, headers=tokens["auditor"], params={"status": "expired"}).raise_for_status().json()
+        assert [row["card"]["sha256"] for row in expired["items"]] == [candidate]
         revoke = api.post(f"{path}/review", headers=tokens["administrator"],
                           json={"action": "revoke", "reason": "Review withdrawn"})
         assert revoke.json()["status"] == "revoked"
@@ -93,6 +103,8 @@ def test_bound_model_lifecycle_and_signed_comparison(tmp_path, monkeypatch):
         assert history[0]["event"]["actor"]["tenant"] == "orchard"
         assert api.put(f"/v1/models/{candidate}/retire", headers=tokens["ml_engineer"]).status_code == 200
         assert api.get(path, headers=tokens["auditor"]).json()["status"] == "retired"
+        retired = api.get(root + "/page", headers=tokens["auditor"], params={"status": "retired"}).raise_for_status().json()
+        assert [row["card"]["sha256"] for row in retired["items"]] == [candidate]
         with app.state.storage.engine.begin() as conn:
             conn.execute(model_version_events.update().values(signature="0" * 64))
         assert api.get(f"{path}/events", headers=tokens["auditor"]).status_code == 409

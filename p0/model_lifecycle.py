@@ -7,9 +7,9 @@ from time import time
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select, update
+from sqlalchemy import and_, case, select, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
@@ -164,6 +164,39 @@ def list_versions(request: Request, engine: Database, key: AuditKey, family: Ide
     with engine.connect() as conn:
         ids = conn.scalars(query.order_by(model_versions.c.family, model_versions.c.revision).limit(100)).all()
         return [load_version(conn, digest) for digest in ids]
+
+
+class ModelVersionPage(BaseModel):
+    items: list[ModelVersion]
+    next_cursor: Digest | None
+
+
+@router.get("/versions/page", response_model=ModelVersionPage)
+def page_versions(
+    request: Request, engine: Database, key: AuditKey,
+    family: Identifier | None = None, status: State | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: Digest | None = None,
+) -> ModelVersionPage:
+    actor(request, "administrator", "ml_engineer", "auditor")
+    digest = model_versions.c.sha256
+    query = select(digest).join(artifacts, artifacts.c.sha256 == digest)
+    if family is not None:
+        query = query.where(model_versions.c.family == family)
+    if status is not None:
+        effective = case(
+            (artifacts.c.status == "retired", "retired"),
+            (and_(model_versions.c.state == "advisory_approved",
+                  model_versions.c.expires_at <= time()), "expired"),
+            else_=model_versions.c.state,
+        )
+        query = query.where(effective == status)
+    if cursor is not None:
+        query = query.where(digest > cursor)
+    with engine.connect() as conn:
+        ids = conn.scalars(query.order_by(digest).limit(limit + 1)).all()
+        items = [load_version(conn, ident) for ident in ids[:limit]]
+    return ModelVersionPage(items=items, next_cursor=ids[limit - 1] if len(ids) > limit else None)
 
 
 @router.get("/versions/{digest}")

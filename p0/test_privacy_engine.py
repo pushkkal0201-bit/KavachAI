@@ -87,3 +87,20 @@ def test_optional_local_ner_adapters(database, tmp_path, monkeypatch, provider):
         assert result["report"]["ner_coverage"] == provider
         assert result["text"] == "Say hello to [PERSON]."
         assert result["entities"][0]["detector"] == provider
+
+
+def test_minimized_privacy_inventory_pages_and_expiry(database):
+    with TestClient(app) as client:
+        reports = [client.post("/v1/privacy/inspect", json={
+            "text": "Contact person@example.test.", "retain_summary": True,
+        }).raise_for_status().json()["report"] for _ in range(3)]
+        first = client.get("/v1/privacy/reports", params={"limit": 1}).raise_for_status().json()
+        second = client.get("/v1/privacy/reports", params={"cursor": first["next_cursor"]}).raise_for_status().json()
+        assert [row["id"] for row in first["items"] + second["items"]] == sorted(row["id"] for row in reports)
+        assert second["next_cursor"] is None
+        assert "person@example.test" not in json.dumps(first)
+        assert first["retention_seconds"] > 0
+        assert client.get("/v1/privacy/reports", params={"cursor": "invalid"}).status_code == 422
+        with app.state.storage.engine.begin() as conn:
+            conn.execute(privacy_reports.update().where(privacy_reports.c.id == reports[0]["id"]).values(expires_at=0))
+        assert len(client.get("/v1/privacy/reports").json()["items"]) == 2

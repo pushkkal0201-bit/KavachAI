@@ -60,3 +60,5 @@ prune expired aggregates. Neither submitted text nor individual predictions
 are persisted by shadow evaluation. Named ML engineers, administrators and
 auditors can read aggregate history at `GET /v1/model-lifecycle/shadow` with
 the operator key or through the Model registry dashboard.
+
+`GET /v1/model-lifecycle/versions/page` accepts optional `family`, effective `status`, `cursor` (last digest) and bounded `limit` (1–100). Results use digest order; expiry and retirement are reflected in status filtering. The existing operator-key and named role checks remain in force, and the original array endpoint is unchanged.

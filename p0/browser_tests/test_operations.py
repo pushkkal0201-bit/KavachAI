@@ -177,6 +177,9 @@ def test_connected_moderation_and_provenance(api):
         page.get_by_label("Store summary").check()
         page.get_by_role("button", name="Inspect privacy").click()
         playwright.expect(page.locator("#privacy-result")).to_contain_text("[EMAIL]")
+        page.get_by_role("button", name="List retained summaries").click()
+        playwright.expect(page.locator("#privacy-inventory-result")).to_contain_text('"counts"')
+        assert "person@example.test" not in page.locator("#privacy-inventory-result").inner_text()
         page.get_by_role("button", name="Delete stored summary").click()
         playwright.expect(page.locator("#privacy-status")).to_have_text("Stored report deleted.")
 
@@ -363,6 +366,10 @@ def test_model_card_submission_and_verified_history(api, tmp_path):
         }))
         page.get_by_role("button", name="Submit model candidate").click()
         playwright.expect(page.locator("#model-status")).to_have_text("Model candidate submitted.")
+        page.get_by_label("Filter model family").fill("fixture")
+        page.get_by_label("Filter lifecycle status").select_option("candidate")
+        page.get_by_role("button", name="Filter model cards").click()
+        playwright.expect(page.locator("#model-page-result")).to_contain_text(digest)
         page.get_by_role("button", name="View model reviews").click()
         playwright.expect(page.locator("#model-result")).to_contain_text('"verified": true')
         page.get_by_role("button", name="View shadow metrics").click()
@@ -746,4 +753,21 @@ def test_review_filters_reason_and_history(api, width):
         playwright.expect(page.locator("#review-history-result")).to_contain_text("rejected")
         assert api.get(f"/v1/reviews/{review['id']}/events").json()[0]["reason_code"] == "insufficient_evidence"
         assert page.evaluate("document.documentElement.scrollWidth") == width
+        browser.close()
+
+
+@pytest.mark.parametrize("width", [390, 1240])
+def test_batch_text_playground(api, width):
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(str(api.base_url.join("/dashboard/#text")))
+        page.get_by_label("API key").fill(API_KEY)
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("One text per line (up to 16)").fill("The garden opens today.\nThe library closes at six.")
+        page.get_by_role("button", name="Moderate batch").click()
+        playwright.expect(page.locator("#text-batch-status")).to_have_text("2 items assessed in input order.")
+        results = json.loads(page.locator("#text-batch-result").inner_text())
+        assert [item["item"] for item in results] == [1, 2]
+        assert all(item["decision"] == "REVIEW" for item in results)
         browser.close()

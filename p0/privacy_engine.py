@@ -8,7 +8,7 @@ from time import time
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.engine import Engine
@@ -108,6 +108,32 @@ async def inspect_privacy(body: PrivacyRequest, request: Request, engine: Databa
         report = await asyncio.to_thread(persist_report, engine, report, settings.privacy_retention)
     return PrivacyInspection(
         text=transform(body, entities, key.get_secret_value() if key else ""), entities=entities, report=report,
+    )
+
+
+class PrivacyReportPage(BaseModel):
+    items: list[PrivacySummary]
+    next_cursor: PrivacyId | None
+    retention_seconds: int
+
+
+@router.get("/reports", response_model=PrivacyReportPage)
+def list_reports(
+    request: Request, engine: Database,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: PrivacyId | None = None,
+) -> PrivacyReportPage:
+    query = select(privacy_reports.c.id, privacy_reports.c.report).where(
+        privacy_reports.c.expires_at > time(),
+    )
+    if cursor is not None:
+        query = query.where(privacy_reports.c.id > cursor)
+    with engine.connect() as conn:
+        rows = conn.execute(query.order_by(privacy_reports.c.id).limit(limit + 1)).all()
+    return PrivacyReportPage(
+        items=[PrivacySummary.model_validate(row.report) for row in rows[:limit]],
+        next_cursor=rows[limit - 1].id if len(rows) > limit else None,
+        retention_seconds=request.app.state.settings.privacy_retention,
     )
 
 

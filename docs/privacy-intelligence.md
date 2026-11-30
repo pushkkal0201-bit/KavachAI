@@ -36,3 +36,5 @@ Integration tests exercised both spaCy and Presidio with a locally generated
 synthetic entity-ruler pipeline, and verified the built-in offsets, checksum
 validation, masking, pseudonyms, expiration and deletion. Precision and recall
 on representative personal-data samples remain unmeasured.
+
+`GET /v1/privacy/reports?limit=25&cursor=<previous-next-cursor>` returns unexpired minimized summaries in opaque ID order, plus configured retention seconds. The cursor is optional; list permissions match report reads. Retention remains operator-configured. The existing delete endpoint removes an identified summary.

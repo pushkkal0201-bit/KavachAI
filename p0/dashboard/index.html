@@ -128,6 +128,16 @@
           </form>
 <p id="text-status" role="status"></p><ul id="text-chart" class="chart" hidden aria-label="Category scores"></ul><pre id="text-result" hidden tabindex="0" aria-label="Results"></pre>
         </section>
+        <section aria-labelledby="text-batch-title">
+          <h2 id="text-batch-title">Batch moderation</h2>
+          <form id="text-batch-form">
+            <label for="text-batch-input">One text per line (up to 16)</label>
+            <textarea id="text-batch-input" required maxlength="65551" rows="6"></textarea>
+            <button>Moderate batch</button>
+          </form>
+          <p id="text-batch-status" role="status"></p>
+          <pre id="text-batch-result" hidden tabindex="0" aria-label="Batch results"></pre>
+        </section>
       </article>
       <article data-views="image" hidden>
         <h1>Image moderation</h1>
@@ -205,6 +215,22 @@
           </form>
           <pre id="privacy-summary" hidden tabindex="0" aria-label="Entity summary"></pre>
 <p id="privacy-status" role="status"></p><pre id="privacy-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+        <section aria-labelledby="privacy-inventory-title">
+          <h2 id="privacy-inventory-title">Retained summaries</h2>
+          <p>Only minimized counts and coverage are retained. Existing expiry is enforced by the server.</p>
+          <form id="privacy-inventory-form">
+            <button>List retained summaries</button>
+            <button id="privacy-inventory-next" class="secondary" disabled>Next summary page</button>
+          </form>
+          <p id="privacy-inventory-status" role="status"></p>
+          <pre id="privacy-inventory-result" hidden tabindex="0" aria-label="Retained summaries"></pre>
+          <form id="privacy-inventory-delete-form">
+            <label for="privacy-inventory-id">Summary ID to delete</label>
+            <input id="privacy-inventory-id" required pattern="[a-f0-9]{32}" maxlength="32">
+            <button class="secondary">Delete selected summary</button>
+          </form>
+          <p id="privacy-inventory-delete-status" role="status"></p>
         </section>
       </article>
       <article data-views="decisions" hidden>
@@ -340,6 +366,16 @@
               <button id="models-shadow" class="secondary">View shadow metrics</button>
             </div>
           </form>
+          <form id="model-page-form">
+            <div class="fields">
+              <div><label for="model-page-family">Filter model family</label><input id="model-page-family" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\\-]{0,63}"></div>
+              <div><label for="model-page-status">Filter lifecycle status</label><select id="model-page-status"><option value="">All statuses</option><option value="candidate">Candidate</option><option value="advisory_approved">Advisory approved</option><option value="rejected">Rejected</option><option value="revoked">Revoked</option><option value="expired">Expired</option><option value="retired">Retired</option></select></div>
+            </div>
+            <button>Filter model cards</button>
+            <button id="model-page-next" class="secondary" disabled>Next model page</button>
+          </form>
+          <p id="model-page-message" role="status"></p>
+          <pre id="model-page-result" hidden tabindex="0" aria-label="Filtered model cards"></pre>
           <form id="model-card-form">
             <label for="model-card">Model card (JSON)</label>
             <textarea id="model-card" required maxlength="16384" rows="5"></textarea>
