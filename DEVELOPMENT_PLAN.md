@@ -684,3 +684,16 @@ validation for the actual deployment.
 - The connector cannot access the interrupted Codex workspace, and the
   current environment lacks Docker and direct Git DNS. Default Trixie
   remains blocked by the recorded 53 findings; distroless is experimental.
+
+
+### Distroless compatibility CI continuation
+
+- Added a separate experimental compatibility workflow for pinned base,
+  ONNX and native audio variants, with optional manual CPU PyTorch testing.
+  Each built profile is scanned independently and receives an inventory
+  read from installed Debian metadata rather than requiring dpkg-query.
+  The workflow exercises hardened SQLite migration, PostgreSQL migration
+  and passport persistence, and Redis readiness and read/write access.
+  ONNX and PyTorch use benign generated fixtures; the audio exercise
+  checks decoding and CPU runtime availability, not pretrained ASR or
+  external FFmpeg. CI results remain pending. Trixie is unchanged.

@@ -53,3 +53,8 @@ The [distroless experiment](distroless-runtime-candidate.md) found 35
 HIGH blockers in a different pinned Debian 13 runtime. It passed the
 non-root read-only SQLite smoke test. The candidate remains blocked
 and keeps separate experimental evidence.
+
+The experimental distroless compatibility workflow adds separate base,
+ONNX, media and opt-in CPU PyTorch checks and scans. It does not replace
+the Trixie release image or resolve any blocker until actual matched
+compatibility and security evidence is reviewed.

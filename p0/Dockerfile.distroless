@@ -1,7 +1,22 @@
 FROM python:3.13-slim-trixie@sha256:e123d49d13f666b842ae2b925bf30703910481c67c89edc0a6b42e09d2b2168d AS dependencies
 WORKDIR /build
-COPY requirements.txt .
-RUN --mount=type=secret,id=pip_ca PIP_CERT=/run/secrets/pip_ca python -m pip install --no-cache-dir --only-binary=:all: --target /dependencies -r requirements.txt
+COPY requirements*.txt ./
+ARG RUNTIME_PROFILE=base
+RUN --mount=type=secret,id=pip_ca \
+    export PIP_CERT=/run/secrets/pip_ca; \
+    set -eu; \
+    case "$RUNTIME_PROFILE" in \
+      base) set -- ;; \
+      onnx) set -- -r requirements-onnx.txt -r requirements-signing.txt onnx ;; \
+      media) set -- -r requirements-audio.txt ;; \
+      torch) mkdir -p /cpu-wheels; \
+        python -m pip download --no-cache-dir --only-binary=:all: --no-deps \
+          --index-url https://download.pytorch.org/whl/cpu \
+          --dest /cpu-wheels 'torch>=2.6,<3' torchvision; \
+        set -- -r requirements-model.txt /cpu-wheels/*.whl ;; \
+      *) echo "Unsupported experimental runtime profile" >&2; exit 1 ;; \
+    esac; \
+    python -m pip install --no-cache-dir --only-binary=:all: --target /dependencies -r requirements.txt "$@"
 
 FROM gcr.io/distroless/python3-debian13:nonroot@sha256:1929816372bb66828cc6f57c9bb2458d6fb07b5ec0dd50de33429a999cbb007d
 WORKDIR /app

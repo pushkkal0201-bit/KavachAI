@@ -50,3 +50,27 @@ trivy image --format cyclonedx --output container-sbom.cdx.json kavach-candidate
 
 Python dependencies resolve when the candidate builds. Use the attached
 inventory and image ID for the measured result.
+
+
+## Automated compatibility continuation
+
+The separate [experimental compatibility workflow](../.github/workflows/distroless-compatibility.yml)
+builds base, ONNX and media variants with the same pinned runtime; a manual
+dispatch may include the optional larger CPU PyTorch profile. Each built
+image receives independent scanner, SBOM, runtime package and eligibility
+evidence. The default Trixie release pipeline is unchanged.
+
+The workflow runs hardened SQLite migration, live PostgreSQL migration and
+passport persistence, and Redis readiness plus a synthetic read/write
+exercise. ONNX uses the generated constant-logit graph and actual local
+adapter. The media profile checks PyAV native decoding, CTranslate2 CPU
+support and faster-whisper import; it does not claim pretrained ASR or
+external FFmpeg/video execution. The optional torch profile uses CPU
+wheels and the existing tiny text and image checkpoint tests. No model
+download or production promotion is performed.
+
+These checks were authored for CI; their results are pending. Profile
+counts must be compared separately, because optional native libraries add
+different package sets. An engineering-compatible candidate is still
+blocked unless security, representative validation and independent
+authorization are satisfied.

@@ -1,0 +1,153 @@
+name: Experimental distroless compatibility
+on:
+  push:
+    branches: [codex/kavachai-development]
+    paths:
+      - p0/Dockerfile.distroless
+      - p0/distroless_*.py
+      - p0/requirements*.txt
+      - .github/workflows/distroless-compatibility.yml
+  workflow_dispatch:
+    inputs:
+      include_torch:
+        description: Also build the larger experimental CPU PyTorch profile
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  candidate:
+    name: Distroless (${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(inputs.include_torch && '["base","onnx","media","torch"]' || '["base","onnx","media"]') }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: kavach_fixture
+          POSTGRES_USER: kavach_fixture
+          POSTGRES_PASSWORD: local-fixture-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kavach_fixture"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7.4
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: p0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pinned experimental image
+        id: build
+        run: |
+          docker build --secret id=pip_ca,src=/etc/ssl/certs/ca-certificates.crt \
+            --build-arg RUNTIME_PROFILE=${{ matrix.profile }} \
+            -f Dockerfile.distroless -t kavach-distroless:ci .
+      - name: Hardened SQLite migrations
+        run: |
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /data:uid=65532,gid=65532 --tmpfs /tmp:uid=65532,gid=65532 \
+            kavach-distroless:ci -m alembic upgrade head
+      - name: Live PostgreSQL migration and Redis API readiness
+        env:
+          KAVACH_DATABASE_URL: postgresql+psycopg://kavach_fixture:local-fixture-only@127.0.0.1:5432/kavach_fixture
+          KAVACH_REDIS_URL: redis://127.0.0.1:6379/0
+          KAVACH_JOB_WORKER: 'false'
+        run: |
+          set -eu
+          docker run --rm --network host --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:uid=65532,gid=65532 -e KAVACH_DATABASE_URL \
+            kavach-distroless:ci -m alembic upgrade head
+          docker run -d --name kavach-distroless-api --network host --read-only \
+            --cap-drop=ALL --security-opt=no-new-privileges --tmpfs /tmp:uid=65532,gid=65532 \
+            -e KAVACH_DATABASE_URL -e KAVACH_REDIS_URL -e KAVACH_JOB_WORKER \
+            kavach-distroless:ci -m uvicorn main:app --host 127.0.0.1 --port 8000
+          curl --retry 15 --retry-connrefused --retry-all-errors -fsS http://127.0.0.1:8000/ready | tee candidate-readiness.json
+          jq -e '.checks.database == "ok" and .checks.redis == "ok"' candidate-readiness.json
+          curl -fsS -X POST http://127.0.0.1:8000/v1/decisions -H 'Content-Type: application/json' \
+            -d '{"text":"The garden opens today."}' > candidate-decision.json
+          jq -e '.id and .review_id' candidate-decision.json
+          ident=$(jq -r .id candidate-decision.json)
+          curl -fsS "http://127.0.0.1:8000/v1/decisions/$ident" | jq -e --arg ident "$ident" '.id == $ident'
+          docker run --rm --network host --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            -e KAVACH_REDIS_URL kavach-distroless:ci -c 'import os; from redis import Redis; r=Redis.from_url(os.environ["KAVACH_REDIS_URL"]); assert r.set("fixture:distroless", b"garden", ex=60); assert r.get("fixture:distroless")==b"garden"; r.delete("fixture:distroless")'
+      - name: CPU ONNX adapter
+        if: matrix.profile == 'onnx'
+        run: |
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /data:uid=65532,gid=65532 --tmpfs /tmp:uid=65532,gid=65532 \
+            -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e HF_HOME=/tmp/hf \
+            -v "$PWD/test_optional_models.py:/app/test_optional_models.py:ro" \
+            kavach-distroless:ci -c 'import onnx, onnxruntime, transformers; import pytest; raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", "test_optional_models.py::test_local_onnx_runtime_and_api"]))'
+      - name: Native audio decode and CPU speech runtime
+        if: matrix.profile == 'media'
+        run: |
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:uid=65532,gid=65532 -e HF_HUB_OFFLINE=1 -e HF_HOME=/tmp/hf \
+            kavach-distroless:ci distroless_media_smoke.py
+      - name: CPU PyTorch text and image adapters
+        if: matrix.profile == 'torch'
+        run: |
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:uid=65532,gid=65532 -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e HF_HOME=/tmp/hf \
+            -v "$PWD/test_cpu_model_smoke.py:/app/test_cpu_model_smoke.py:ro" \
+            kavach-distroless:ci -c 'import torch, torchvision, transformers; assert torch.version.cuda is None; import pytest; raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", "test_cpu_model_smoke.py"]))'
+      - if: always()
+        run: docker rm -f kavach-distroless-api || true
+      - name: Scan image
+        if: always() && steps.build.outcome == 'success'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: kavach-distroless:ci
+          format: json
+          output: p0/container-scan.json
+          exit-code: '0'
+      - name: Generate SBOM
+        if: always() && steps.build.outcome == 'success'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: kavach-distroless:ci
+          format: cyclonedx
+          output: p0/container-sbom.cdx.json
+          exit-code: '0'
+      - name: Capture independent runtime inventory
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            kavach-distroless:ci distroless_inventory.py > runtime-package-inventory.json
+          docker image inspect kavach-distroless:ci --format '{"id":{{json .Id}},"bytes":{{.Size}},"user":{{json .Config.User}},"layers":{{json .RootFS.Layers}}}' > image-runtime.json
+          python3 security_report.py container-scan.json container-sbom.cdx.json \
+            --runtime-inventory runtime-package-inventory.json --eligibility release-eligibility.json \
+            --output container-security-summary.json
+          jq '{image_id,severity_counts,release_blockers,fix_available}' container-security-summary.json
+          jq -c '.findings[] | select(.release_blocking) | {id,package,installed,fixed_version,advisory,runtime_attribution}' container-security-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.build.outcome == 'success'
+        with:
+          name: experimental-distroless-${{ matrix.profile }}
+          path: |
+            p0/candidate-readiness.json
+            p0/container-scan.json
+            p0/container-sbom.cdx.json
+            p0/runtime-package-inventory.json
+            p0/image-runtime.json
+            p0/container-security-summary.json
+            p0/release-eligibility.json
+          if-no-files-found: error
