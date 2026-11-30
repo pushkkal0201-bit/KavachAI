@@ -199,6 +199,8 @@ replaces the full configuration, applying defaults to omitted fields.
 | `candidate_sample_percent` | 100 | 0–100%, capped by the deployment stage |
 | `media_job_seconds` | 180 | 1–180 seconds, subject to existing media limits |
 | `webhook_attempts` | 5 | 1–5 attempts per delivery |
+| `pending_webhooks` | 1000 | 1–10000 queued or leased deliveries |
+| `retained_webhooks` | 10000 | 1–100000 unexpired delivery records |
 | `job_retention_seconds` | 86400 | 60–86400 seconds, subject to existing retention |
 | `media_body_bytes` | 8388608 | 1024–8388608 bytes of encoded request body |
 

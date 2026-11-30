@@ -203,6 +203,8 @@ export interface ResourceBudget {
   candidate_sample_percent: number;
   media_job_seconds: number;
   webhook_attempts: number;
+  pending_webhooks: number;
+  retained_webhooks: number;
   job_retention_seconds: number;
 }
 
@@ -216,6 +218,8 @@ export interface ResourceUsage {
   completed_jobs: number;
   active_inference: number;
   failed_jobs: number;
+  pending_webhooks: number;
+  retained_webhooks: number;
 }
 
 export interface TenantOverview {

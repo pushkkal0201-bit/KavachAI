@@ -152,3 +152,49 @@ def test_inference_batch_evaluation_and_webhook_budgets(tmp_path, monkeypatch):
         with engine.connect() as conn:
             row = conn.execute(webhook_deliveries.select()).one()
         assert row.status == "failed" and row.attempts == 1
+
+
+def test_webhook_admission_is_atomic_and_retention_bounded(tmp_path, monkeypatch):
+    from sqlalchemy import func, select, update
+
+    from storage import decisions, reviews, webhook_deliveries
+
+    path, keys, _ = keyfile(tmp_path, "webhook-budget")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'webhook.db'}")
+    monkeypatch.setenv("KAVACH_RESOURCE_GOVERNOR", "true")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    monkeypatch.setenv("KAVACH_DECISION_WEBHOOK_URL", "http://127.0.0.1:9999/events")
+    monkeypatch.setenv("KAVACH_DECISION_WEBHOOK_SECRET", "synthetic-webhook-budget-secret-32-bytes")
+    monkeypatch.setenv("KAVACH_DECISION_IDEMPOTENCY_KEY", "synthetic-idempotency-budget-secret")
+    command.upgrade(Config("alembic.ini"), "head")
+    admin, developer = keys["administrator"], keys["developer"]
+    with TestClient(app) as api, ThreadPoolExecutor(max_workers=2) as pool:
+        api.put("/v1/resources/budget", headers=admin, json={
+            "pending_webhooks": 1, "retained_webhooks": 1,
+        }).raise_for_status()
+
+        def submit(number):
+            headers = {**developer, "Idempotency-Key": f"synthetic-{number}"}
+            return api.post("/v1/decisions", headers=headers, json={"text": "Garden"})
+
+        responses = list(pool.map(submit, (1, 2)))
+        assert sorted(response.status_code for response in responses) == [201, 429]
+        accepted = next(index + 1 for index, response in enumerate(responses) if response.status_code == 201)
+        denied = next(response for response in responses if response.status_code == 429)
+        assert denied.json()["quota"] == "webhook_capacity"
+        assert submit(accepted).json() == responses[accepted - 1].json()
+        engine = app.state.storage.engine
+        with engine.begin() as conn:
+            for table in (decisions, reviews, webhook_deliveries):
+                assert conn.scalar(select(func.count()).select_from(table)) == 1
+            conn.execute(update(webhook_deliveries).values(status="sent"))
+        usage = api.get("/v1/resources/budget", headers=admin).raise_for_status().json()
+        assert usage["pending_webhooks"] == 0 and usage["retained_webhooks"] == 1
+        assert submit(3).json()["quota"] == "webhook_retention"
+        with engine.begin() as conn:
+            conn.execute(update(webhook_deliveries).values(expires_at=1))
+        assert submit(3).status_code == 201
+        with engine.connect() as conn:
+            assert conn.scalar(select(func.count()).select_from(decisions)) == 2
+            assert conn.scalar(select(func.count()).select_from(webhook_deliveries)) == 1

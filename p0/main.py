@@ -430,7 +430,7 @@ async def storage_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
 
 @app.exception_handler(QuotaExhausted)
 async def quota_exhausted(request: Request, exc: QuotaExhausted) -> JSONResponse:
-    retry = {"Retry-After": "1"} if exc.quota == "inference_concurrency" else {}
+    retry = {"Retry-After": "1"} if exc.quota in {"inference_concurrency", "webhook_capacity"} else {}
     return JSONResponse({"detail": "Tenant quota exhausted", "quota": exc.quota}, status_code=429, headers=retry)
 
 

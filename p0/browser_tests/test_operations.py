@@ -639,9 +639,11 @@ def test_identity_center_manages_users_keys_approvals_and_budget(api, width):
 
         page.get_by_role("button", name="Read budget and utilization").click()
         page.get_by_label("Pending jobs", exact=True).fill("5")
+        page.get_by_label("Pending webhooks", exact=True).fill("12")
         page.get_by_role("button", name="Save resource budget").click()
         playwright.expect(page.locator("#identity-budget-status")).to_have_text("Resource budget saved.")
         assert api.get("/v1/resources/budget").json()["budget"]["pending_jobs"] == 5
+        assert api.get("/v1/resources/budget").json()["budget"]["pending_webhooks"] == 12
         page.get_by_role("button", name="Refresh tenant overview").click()
         playwright.expect(page.locator("#identity-metrics")).to_contain_text("Active credentials")
         assert page.evaluate("document.documentElement.scrollWidth") == width

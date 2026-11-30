@@ -28,3 +28,17 @@ The integration test uses a loopback HTTP receiver and a migrated database.
 Two concurrent requests with the same idempotency key produced one passport,
 one review and one notification. The receiver returned a transient error
 and verified the signature and stable event ID on the retry.
+
+
+## Governed outbox admission
+
+When the Resource Governor is enabled, the per-tenant delivery lock
+serializes admission against pending and retained webhook row limits.
+A full outbox returns HTTP 429 with `webhook_capacity` or
+`webhook_retention`. The passport, review and idempotency record roll
+back with the denied delivery; no notification is silently dropped.
+An already committed idempotent replay does not consume another slot.
+Expired delivery records are removed before admission. Usage reports
+include aggregate pending and retained delivery counts. This is a
+row-count budget, not a database-file byte limit. Existing ungoverned
+deployments retain their previous behavior.

@@ -11,11 +11,11 @@ from uuid import uuid4
 
 import httpx
 from prometheus_client import Counter
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from governor import read_budget
+from governor import QuotaExhausted, read_budget
 from storage import decision_idempotency, service_metadata, webhook_deliveries
 
 MAX_ATTEMPTS = 5
@@ -35,7 +35,22 @@ def lock_delivery(conn: Connection) -> None:
     ).values(value="1"))
 
 
-def enqueue(conn: Connection, url: str, decision_id: str, review_id: str, occurred: float) -> None:
+def enqueue(conn: Connection, url: str, decision_id: str, review_id: str, occurred: float,
+            *, governed: bool = False) -> None:
+    if governed:
+        # All governed producers serialize on the existing outbox lock. Count
+        # retained rows as well as pending deliveries so a fast receiver cannot
+        # bypass the retained-record budget. Expired rows are purged under lock.
+        lock_delivery(conn)
+        now = time()
+        conn.execute(delete(webhook_deliveries).where(webhook_deliveries.c.expires_at <= now))
+        budget = read_budget(conn)
+        counts = dict(conn.execute(select(webhook_deliveries.c.status, func.count())
+                                   .group_by(webhook_deliveries.c.status)).all())
+        if counts.get("queued", 0) + counts.get("running", 0) >= budget.pending_webhooks:
+            raise QuotaExhausted("webhook_capacity")
+        if sum(counts.values()) >= budget.retained_webhooks:
+            raise QuotaExhausted("webhook_retention")
     event = uuid4().hex
     conn.execute(webhook_deliveries.insert().values(
         id=event, destination=hashlib.sha256(url.encode()).hexdigest(),

@@ -12,7 +12,7 @@ from sqlalchemy.engine import Connection, Engine
 from authorization import Principal
 from identity import event
 from reviews import Database
-from storage import jobs, resource_governor
+from storage import jobs, resource_governor, webhook_deliveries
 
 router = APIRouter(prefix="/v1/resources")
 WINDOW_SECONDS = 60
@@ -28,6 +28,8 @@ class Budget(BaseModel):
     active_jobs: int = Field(default=3, ge=1, le=3)
     media_job_seconds: int = Field(default=180, ge=1, le=180)
     webhook_attempts: int = Field(default=5, ge=1, le=5)
+    pending_webhooks: int = Field(default=1000, ge=1, le=10000)
+    retained_webhooks: int = Field(default=10000, ge=1, le=100000)
     job_retention_seconds: int = Field(default=86400, ge=60, le=86400)
     inference_concurrency: int = Field(default=8, ge=1, le=8)
     moderation_batch_size: int = Field(default=16, ge=1, le=16)
@@ -108,6 +110,8 @@ class Usage(BaseModel):
     active_inference: int
     completed_jobs: int
     failed_jobs: int
+    pending_webhooks: int
+    retained_webhooks: int
 
 
 def require_admin(request: Request) -> Principal:
@@ -129,13 +133,18 @@ def usage(request: Request, engine: Database) -> Usage:
                 jobs.c.expires_at > time(),
             ).group_by(jobs.c.status))
         }
+        delivery_counts = dict(conn.execute(select(webhook_deliveries.c.status, func.count()).where(
+            webhook_deliveries.c.expires_at > time(),
+        ).group_by(webhook_deliveries.c.status)).all())
     window = int(time()) // WINDOW_SECONDS
     return Usage(budget=Budget.model_validate(row.budget), window_started_at=window * WINDOW_SECONDS,
                  accepted_requests=row.accepted if row.window == window else 0,
                  rejected_requests=row.rejected if row.window == window else 0,
                  pending_jobs=job_counts.get("queued", 0), active_jobs=job_counts.get("running", 0),
                  active_inference=request.app.state.inference.active,
-                 completed_jobs=job_counts.get("succeeded", 0), failed_jobs=job_counts.get("failed", 0))
+                 completed_jobs=job_counts.get("succeeded", 0), failed_jobs=job_counts.get("failed", 0),
+                 pending_webhooks=delivery_counts.get("queued", 0) + delivery_counts.get("running", 0),
+                 retained_webhooks=sum(delivery_counts.values()))
 
 
 @router.put("/budget")

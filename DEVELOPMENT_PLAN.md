@@ -667,3 +667,20 @@ validation for the actual deployment.
   at claim, with a SQLite restart regression. Scoped job tests passed.
 - The typed governance demo increment passed all ten Foundation jobs.
   [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370873479)
+
+
+### Transactional webhook resource admission
+
+- Independently confirmed all ten Foundation jobs passed at 3aedffd
+  ([run 46371538787](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46371538787)).
+- Added opt-in per-tenant outbox pending and retained-row budgets. Admission
+  uses the existing database delivery lock and rolls back the passport,
+  review and idempotency record on exhaustion. Expired deliveries are purged
+  before counting. Existing JSON budget rows receive bounded defaults.
+- Connected aggregate counts and limits to Identity Center and TypeScript
+  types. Added concurrent SQLite admission, idempotency, retention, and
+  browser form assertions. Fresh CI is required; no local runtime test
+  or PostgreSQL concurrency result is claimed for this increment.
+- The connector cannot access the interrupted Codex workspace, and the
+  current environment lacks Docker and direct Git DNS. Default Trixie
+  remains blocked by the recorded 53 findings; distroless is experimental.

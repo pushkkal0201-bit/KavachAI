@@ -356,8 +356,9 @@ def persist(
 ) -> dict:
     ident = uuid4()
     with engine.begin() as conn:
-        if idempotency is not None:
+        if idempotency is not None or (settings.resource_governor and settings.decision_webhook_url):
             lock_delivery(conn)
+        if idempotency is not None:
             existing = existing_decision(conn, *idempotency)
             if existing is not None:
                 return existing
@@ -382,7 +383,8 @@ def persist(
                 key=token, payload_digest=digest, decision_id=record.id, expires_at=record.created_at + RETENTION,
             ))
         if settings.decision_webhook_url:
-            enqueue(conn, settings.decision_webhook_url, record.id, record.review_id, record.created_at)
+            enqueue(conn, settings.decision_webhook_url, record.id, record.review_id, record.created_at,
+                    governed=settings.resource_governor)
     return document
 
 

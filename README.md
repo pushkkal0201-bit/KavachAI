@@ -21,14 +21,14 @@
 
 <table>
 <tr>
-<td align="center" width="25%"><h3>137</h3>Reported Python tests passed<br><sub>2 optional skips</sub></td>
-<td align="center" width="25%"><h3>6 / 6</h3>Reported SDK tests passed<br><sub>TypeScript</sub></td>
-<td align="center" width="25%"><h3>8 / 8</h3>Foundation CI jobs passed<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159">cd671a7</a></sub></td>
-<td align="center" width="25%"><h3>13 / 13</h3>Dependency audit profiles<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304477556">1831217</a></sub></td>
+<td align="center" width="25%"><h3>130</h3>Reported API tests passed<br><sub>16 optional skips · managed governance</sub></td>
+<td align="center" width="25%"><h3>8 / 8</h3>Reported TypeScript tests passed<br><sub>Live API contract</sub></td>
+<td align="center" width="25%"><h3>10 / 10</h3>Foundation CI jobs passed<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46371538787">3aedffd</a></sub></td>
+<td align="center" width="25%"><h3>13 / 13</h3>Dependency audit profiles<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370790036">5344565</a></sub></td>
 </tr>
 </table>
 
-<sub>Recorded engineering baseline before the security and shared API increments; not representative model accuracy or production approval.</sub>
+<sub>Recorded engineering snapshots from the managed governance and distroless increments; different optional profiles have different skip counts. Not representative model accuracy or production approval.</sub>
 
 > [!IMPORTANT]
 > **Engineering prototype · Production release blocked.** Deployment Guardian supports advisory shadow, canary and rollback. The active branch is `codex/kavachai-development`. See the [release blocker register](docs/RELEASE_BLOCKERS.md).
@@ -339,11 +339,11 @@ These measurements come from different workloads, runtimes and runners; they are
 
 ### Verification snapshot
 
-At [cd671a7](https://github.com/pushkkal0201-bit/KavachAI/commit/cd671a7a75b43a76a5e843cd0a34e906fa4f4edd), all eight Foundation jobs passed. The development log records 137 passing Python tests and two optional PyTorch skips. Six TypeScript tests were reported passing against a live API. All thirteen dependency profiles passed at [1831217](https://github.com/pushkkal0201-bit/KavachAI/commit/1831217d0ea2a3360ddb700503bfd5d7038a91a9).
+At [3aedffd](https://github.com/pushkkal0201-bit/KavachAI/commit/3aedffdda51bbc2fe947c335edf6187acf09e23b), all ten Foundation jobs passed. The latest completed [dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370790036) passed at 5344565. Passing dependency audits do not establish container security clearance.
 
-[Foundation evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304712159) · [Dependency audits](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46304477556)
+[Foundation evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46371538787) · [Governance demo](docs/governance-demo.md) · [Distroless experiment](docs/distroless-runtime-candidate.md)
 
-The staged runtime and initial shared API profile were added subsequently; consult their current CI and the development log before claiming verification. Passing dependency audits do not establish container security clearance.
+The default Trixie runtime retains 53 HIGH blockers. The experimental distroless runtime recorded 35 HIGH blockers and passed hardened SQLite smoke; broader compatibility remains pending. The candidate is not approved as the default.
 
 The managed governance increment passed 130 Linux API tests with 16
 optional skips, 19 Playwright browser tests with one optional audio
