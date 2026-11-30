@@ -125,6 +125,25 @@ class KavachClient:
     def set_resource_budget(self, **limits: int) -> dict:
         return self._request("PUT", "/v1/resources/budget", json=limits)
 
+    def list_reviews(
+        self, *, status: Literal["open", "approved", "rejected", "all"] = "open",
+        category: Literal["moderation", "guardrail", "privacy", "appeal"] | None = None,
+        order: Literal["oldest", "newest"] = "oldest", limit: int = 25,
+        cursor: str | None = None,
+    ) -> dict:
+        params = {"status": status, "category": category, "order": order, "limit": limit, "cursor": cursor}
+        return self._request("GET", "/v1/reviews/page", params={k: v for k, v in params.items() if v is not None})
+
+    def review_history(self, ident: str) -> list[dict]:
+        return self._request("GET", f"/v1/reviews/{self._resource_id(ident)}/events")
+
+    def resolve_review(
+        self, ident: str, status: Literal["approved", "rejected"],
+        reason_code: Literal["policy_applies", "policy_does_not_apply", "insufficient_evidence", "other"] | None = None,
+    ) -> dict:
+        return self._request("POST", f"/v1/reviews/{self._resource_id(ident)}/resolve",
+                             json={"status": status, "reason_code": reason_code})
+
     def activity(self, **filters: Any) -> dict:
         return self._request("GET", "/v1/activity", params=filters)
 

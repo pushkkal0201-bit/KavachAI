@@ -58,3 +58,10 @@ The experimental distroless compatibility workflow adds separate base,
 ONNX, media and opt-in CPU PyTorch checks and scans. It does not replace
 the Trixie release image or resolve any blocker until actual matched
 compatibility and security evidence is reviewed.
+
+Foundation [46373091692](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46373091692)
+passed all ten jobs at 46e30d1, including the transactional outbox
+regressions. Experimental [46373091768](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46373091768)
+passed all three compatibility profiles; each reported 35 blockers and
+zero scanner-listed fixes. Broader media and optional CPU PyTorch tests
+remain open. The security gate is unchanged.

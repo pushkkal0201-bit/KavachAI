@@ -30,3 +30,10 @@ The SDK also supports role-change review, session inventory and revocation,
 tenant budgets, activity, audit, Decision Passports, graphs, and release
 evidence. The live identity contract test uses `KAVACH_SDK_IDENTITY_URL`
 and `KAVACH_SDK_IDENTITY_KEY` targeting a disposable managed tenant.
+
+### Human review queue
+
+Use `client.list_reviews(status="open", limit=25)` and pass `next_cursor`
+from the returned page to the next request. `resolve_review(id, "approved",
+"policy_applies")` records an authorized decision; `review_history(id)`
+reads its existing attributed event. Existing role and tenant checks apply.

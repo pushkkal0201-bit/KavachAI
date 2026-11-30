@@ -715,3 +715,10 @@ validation for the actual deployment.
 - Independently confirmed all three experimental distroless compatibility
   jobs succeeded at 46e30d1 (run 46373091768). Optional PyTorch and full
   FFmpeg/video remain unverified; no default image change.
+
+- Verified all ten Foundation jobs at 46e30d1. Experimental CI logs
+  confirm 35 blockers and zero scanner-listed fixes per base, ONNX and
+  media profile. No security clearance is implied.
+- Extended both SDKs with review paging, reason-coded resolution and
+  history methods, with contract tests and a TypeScript live API exercise.
+  Added an additional dashboard stale-response guard. Fresh CI pending.

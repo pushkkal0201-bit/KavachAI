@@ -237,6 +237,34 @@ export interface TenantOverview {
 }
 
 export interface Page<T> { items: T[]; next_cursor: string | null }
+export type ReviewStatus = "open" | "approved" | "rejected";
+export type ReviewCategory = "moderation" | "guardrail" | "privacy" | "appeal";
+export type ReviewReason = "policy_applies" | "policy_does_not_apply" | "insufficient_evidence" | "other";
+export interface ReviewRecord {
+  id: string;
+  content_ref: string;
+  category: ReviewCategory;
+  status: ReviewStatus;
+  created_at: number;
+  resolved_at: number | null;
+}
+export interface ReviewFilters {
+  status?: ReviewStatus | "all";
+  category?: ReviewCategory;
+  order?: "oldest" | "newest";
+  limit?: number;
+  cursor?: string;
+}
+export interface ReviewEvent {
+  review_id: string;
+  decision_id: string | null;
+  policy_id: string | null;
+  actor: { principal: string; role: string; tenant: string } | null;
+  authorization: "tenant_role" | "legacy_api_key" | "local";
+  outcome: "approved" | "rejected";
+  reason_code: ReviewReason | null;
+  occurred_at: number;
+}
 
 export type Query = Record<string, string | number | boolean | undefined>;
 
@@ -397,6 +425,20 @@ export class KavachClient {
 
   setResourceBudget(budget: Partial<ResourceBudget>, signal?: AbortSignal): Promise<ResourceBudget> {
     return this.send("PUT", "/v1/resources/budget", budget, signal);
+  }
+
+  listReviews(filters: ReviewFilters = {}, signal?: AbortSignal): Promise<Page<ReviewRecord>> {
+    return this.send("GET", withQuery("/v1/reviews/page", { ...filters }), undefined, signal);
+  }
+
+  reviewHistory(id: string, signal?: AbortSignal): Promise<ReviewEvent[]> {
+    return this.send("GET", `/v1/reviews/${resourceId(id)}/events`, undefined, signal);
+  }
+
+  resolveReview(id: string, status: "approved" | "rejected", reasonCode?: ReviewReason, signal?: AbortSignal): Promise<ReviewRecord> {
+    return this.send("POST", `/v1/reviews/${resourceId(id)}/resolve`, {
+      status, reason_code: reasonCode ?? null,
+    }, signal);
   }
 
   activity(filters: Query = {}, signal?: AbortSignal): Promise<Page<Record<string, unknown>>> {

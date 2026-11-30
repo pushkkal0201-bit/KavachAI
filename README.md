@@ -23,7 +23,7 @@
 <tr>
 <td align="center" width="25%"><h3>130</h3>Reported API tests passed<br><sub>16 optional skips · managed governance</sub></td>
 <td align="center" width="25%"><h3>8 / 8</h3>Reported TypeScript tests passed<br><sub>Live API contract</sub></td>
-<td align="center" width="25%"><h3>10 / 10</h3>Foundation CI jobs passed<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46371538787">3aedffd</a></sub></td>
+<td align="center" width="25%"><h3>10 / 10</h3>Foundation CI jobs passed<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46373091692">46e30d1</a></sub></td>
 <td align="center" width="25%"><h3>13 / 13</h3>Dependency audit profiles<br><sub><a href="https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370790036">5344565</a></sub></td>
 </tr>
 </table>
@@ -339,11 +339,11 @@ These measurements come from different workloads, runtimes and runners; they are
 
 ### Verification snapshot
 
-At [3aedffd](https://github.com/pushkkal0201-bit/KavachAI/commit/3aedffdda51bbc2fe947c335edf6187acf09e23b), all ten Foundation jobs passed. The latest completed [dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370790036) passed at 5344565. Passing dependency audits do not establish container security clearance.
+At [46e30d1](https://github.com/pushkkal0201-bit/KavachAI/commit/46e30d1240d29b1b35a5d77953e02976b886ce1f), all ten Foundation jobs passed. The latest completed [dependency audit](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46370790036) passed at 5344565. Passing dependency audits do not establish container security clearance.
 
-[Foundation evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46371538787) · [Governance demo](docs/governance-demo.md) · [Distroless experiment](docs/distroless-runtime-candidate.md)
+[Foundation evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46373091692) · [Governance demo](docs/governance-demo.md) · [Distroless experiment](docs/distroless-runtime-candidate.md)
 
-The default Trixie runtime retains 53 HIGH blockers. The experimental distroless runtime recorded 35 HIGH blockers and passed hardened SQLite smoke; broader compatibility remains pending. The candidate is not approved as the default.
+The default Trixie runtime retains 53 HIGH blockers. The three experimental distroless base, ONNX and media profiles each recorded 35 blockers and passed scoped compatibility checks including hardened SQLite, PostgreSQL persistence and Redis. Full media execution and optional CPU PyTorch remain pending. The candidate is not approved as the default.
 
 The managed governance increment passed 130 Linux API tests with 16
 optional skips, 19 Playwright browser tests with one optional audio

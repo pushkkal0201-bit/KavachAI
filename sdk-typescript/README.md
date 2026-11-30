@@ -43,3 +43,10 @@ review, session inventory and revocation, budgets, activity, audit,
 Safety Graph, and release evidence. Set `KAVACH_SDK_IDENTITY_URL` and
 `KAVACH_SDK_IDENTITY_KEY` for the live identity contract fixture. Use a
 disposable managed tenant for mutation tests.
+
+### Human review queue
+
+`listReviews({status: "open", limit: 25})` returns a typed page; pass its
+`next_cursor` as `cursor` for the next page. `resolveReview(id, "approved",
+"policy_applies")` submits an authorized resolution, and `reviewHistory(id)`
+retrieves the attributed event. Existing role and tenant checks apply.

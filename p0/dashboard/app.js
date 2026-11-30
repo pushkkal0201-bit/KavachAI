@@ -69,9 +69,11 @@ async function resolveReview(record, status, actions, reason, generation) {
       body: JSON.stringify({ status, reason_code: reason.value || null }),
     });
     if (generation !== reviewGeneration) return;
+    const refreshed = reviewGeneration + 1;
     await refreshReviews();
+    if (refreshed !== reviewGeneration) return;
     await inspectReview(record);
-    element("review-filter-status").focus();
+    if (refreshed === reviewGeneration) element("review-filter-status").focus();
   } catch (error) {
     if (generation !== reviewGeneration) return;
     element("review-status").textContent = error.message;
@@ -159,6 +161,7 @@ element("review-next").addEventListener("click", () => {
 });
 addEventListener("kavach-auth-changed", () => {
   reviewGeneration++;
+  reviewCursor = null;
   clearReviewHistory();
   element("review-rows").replaceChildren();
   element("review-table").hidden = true;

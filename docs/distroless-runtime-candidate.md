@@ -79,3 +79,9 @@ The [46e30d1 experimental CI](https://github.com/pushkkal0201-bit/KavachAI/actio
 completed successfully across base, ONNX and native audio profiles. This
 establishes the scoped compatibility checks described above, not full media
 execution or optional PyTorch compatibility. Security clearance remains open.
+
+CI log summaries for run 46373091768 (46e30d1) confirmed independent
+image-bound counts: base 35 blockers, ONNX 35 blockers, native media
+35 blockers, each with zero scanner-listed fixes. The ONNX adapter
+reported one passing test; native media decoded 1600 generated samples.
+These results are taken from the CI logs, not a new raw artifact download.

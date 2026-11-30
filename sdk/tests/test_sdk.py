@@ -91,3 +91,30 @@ def test_live_managed_identity_sdk():
             assert operator.audit_timeline(kind="identity")["items"]
         finally:
             operator.set_user_status(principal, False)
+
+
+def test_paginated_review_sdk_contract():
+    ident = "a" * 32
+    seen = []
+
+    def server(request):
+        seen.append((request.method, request.url.path))
+        assert request.headers["X-API-Key"] == "fixture"
+        if request.url.path.endswith("/page"):
+            assert request.url.params["cursor"] == "1.0," + ident
+            assert request.url.params["category"] == "privacy"
+            assert request.url.params["status"] == "rejected"
+            return httpx.Response(200, json={"items": [], "next_cursor": None})
+        if request.url.path.endswith("/resolve"):
+            assert json.loads(request.content) == {"status": "rejected", "reason_code": "insufficient_evidence"}
+            return httpx.Response(200, json={"id": ident, "status": "rejected"})
+        return httpx.Response(200, json=[])
+
+    with KavachClient("https://fixture.invalid", "fixture", transport=httpx.MockTransport(server)) as client:
+        assert client.list_reviews(status="rejected", category="privacy", cursor="1.0," + ident)["items"] == []
+        assert client.resolve_review(ident, "rejected", "insufficient_evidence")["status"] == "rejected"
+        assert client.review_history(ident) == []
+        with pytest.raises(ValueError):
+            client.review_history("../unsafe")
+    assert seen == [("GET", "/v1/reviews/page"), ("POST", f"/v1/reviews/{ident}/resolve"),
+                    ("GET", f"/v1/reviews/{ident}/events")]

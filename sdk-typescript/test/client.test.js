@@ -73,6 +73,10 @@ test("live API supports text, durable jobs, and decision replay", { skip: !proce
   const passport = await client.createDecision({text: "The garden is open."});
   assert.deepEqual(await client.getDecision(passport.id), passport);
   assert.deepEqual(await client.replayDecision(passport.id), passport.assessment);
+  const open = await client.listReviews({status: "open", category: "moderation"});
+  assert.ok(open.items.some((review) => review.id === passport.review_id));
+  await client.resolveReview(passport.review_id, "approved", "policy_applies");
+  assert.equal((await client.reviewHistory(passport.review_id))[0].reason_code, "policy_applies");
 });
 
 test("managed identity sends encoded filters and scoped credential payloads", async () => {
@@ -121,4 +125,29 @@ test("live scoped credential rotation, authorization and identity audit", {
   } finally {
     await operator.setUserStatus(principal, false);
   }
+});
+
+
+test("review pagination and resolution use typed query and reason fields", async () => {
+  const id = "a".repeat(32);
+  const client = new KavachClient({apiKey: "fixture", fetch: async (url, options) => {
+    const parsed = new URL(url);
+    assert.equal(options.headers.get("x-api-key"), "fixture");
+    if (parsed.pathname.endsWith("/page")) {
+      assert.equal(parsed.searchParams.get("cursor"), "1.0," + id);
+      assert.equal(parsed.searchParams.get("category"), "privacy");
+      return Response.json({items: [], next_cursor: null});
+    }
+    if (options.method === "POST") {
+      assert.equal(parsed.pathname, `/v1/reviews/${id}/resolve`);
+      assert.deepEqual(JSON.parse(options.body), {status: "rejected", reason_code: "insufficient_evidence"});
+      return Response.json({id, status: "rejected"});
+    }
+    assert.equal(parsed.pathname, `/v1/reviews/${id}/events`);
+    return Response.json([]);
+  }});
+  assert.deepEqual((await client.listReviews({category: "privacy", cursor: "1.0," + id})).items, []);
+  assert.equal((await client.resolveReview(id, "rejected", "insufficient_evidence")).status, "rejected");
+  assert.deepEqual(await client.reviewHistory(id), []);
+  assert.throws(() => client.reviewHistory("../unsafe"));
 });
