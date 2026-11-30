@@ -484,3 +484,14 @@ validation for the actual deployment.
   Trixie returned 53 blockers and Bookworm returned 97. Retained Trixie.
   The shared startup regression verifies unbound databases remain unclaimed
   and encoded Redis default usernames are rejected. [Runtime comparison](docs/security-release.md#pinned-debian-runtime-comparison)
+
+### Managed identity foundation
+
+- Added opt-in per-tenant managed service users and expiring credentials
+  with digest-only storage, atomic rotation, revocation, activation,
+  deactivation and administrative history. Existing keyfile administrators
+  remain the bootstrap and recovery authority.
+- Verified migration 0019 upgrade, downgrade and re-upgrade on SQLite and
+  PostgreSQL, managed key persistence across restart, role denial,
+  rotation invalidation and shared API authentication.
+  [Managed identity setup](docs/tenant-authorization.md#managed-service-identities)

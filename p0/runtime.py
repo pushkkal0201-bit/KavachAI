@@ -1,5 +1,6 @@
 """HTTP controls and request telemetry for the versioned API."""
 
+import asyncio
 import hmac
 import os
 import time
@@ -8,7 +9,9 @@ from prometheus_client import Histogram
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
-from authorization import AuthPolicy, permitted
+from authorization import AuthPolicy, Principal, permitted
+from identity import TOKEN_PREFIX, authenticate_managed
+from sqlalchemy.exc import SQLAlchemyError
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
 REQUEST_DURATION = Histogram(
@@ -16,6 +19,21 @@ REQUEST_DURATION = Histogram(
     "Time to produce the response headers on a versioned API route.",
     ("route", "status"),
 )
+
+
+async def authenticate(state, token: str) -> Principal | None:
+    policy: AuthPolicy | None = getattr(state, "auth_policy", None)
+    if policy is None:
+        return None
+    principal = policy.authenticate(token)
+    if principal is not None:
+        return principal
+    if state.settings.managed_identity and token.startswith(TOKEN_PREFIX) and len(token) == len(TOKEN_PREFIX) + 43:
+        try:
+            return await asyncio.to_thread(authenticate_managed, state.storage.engine, policy, token)
+        except SQLAlchemyError:
+            return None
+    return None
 
 
 class RuntimeMiddleware:
@@ -50,7 +68,7 @@ class RuntimeMiddleware:
         role_policy: AuthPolicy | None = getattr(scope["app"].state, "auth_policy", None)
         supplied = Headers(scope=scope).get("x-api-key", "")
         key = os.getenv("API_KEY", "") if role_policy is None else ""
-        principal = role_policy.authenticate(supplied) if role_policy else None
+        principal = await authenticate(scope["app"].state, supplied)
         if (role_policy is not None and principal is None) or (
             key and not hmac.compare_digest(key.encode(), supplied.encode())
         ):

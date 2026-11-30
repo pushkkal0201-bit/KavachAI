@@ -76,3 +76,24 @@ tenant-derived digests. Configure separate network access and credentials
 for each instance. Existing runtime fallback applies after startup if
 Redis becomes unavailable. The existing per-deployment profile
 continues to support PostgreSQL and Redis.
+
+## Managed service identities
+
+After applying migration 0019, set `KAVACH_MANAGED_IDENTITY=true` or enable
+`managed_identity` in the shared tenant's settings. Keep a named
+administrator in the tenant's operator-managed keyfile. The identity
+API manages the five non-administrator roles and reserves keyfile
+principal names. Managed authentication checks current database state
+on every request. Database lookup failures reject managed authentication.
+
+Administrators can create and list users at `/v1/identity/users`, set their
+active status, and create or list expiring credentials under each user.
+The credentials endpoint returns a new secret only on creation or rotation.
+Store it securely. The service stores only its SHA-256 digest. Rotation
+revokes the prior key in the same transaction. Deactivation revokes current
+keys, and reactivation requires a new key. The administrative events
+endpoint returns persisted actor, action, target and timestamp.
+
+This profile uses the existing role permission matrix. Credential-specific
+scopes, browser sessions, managed administrators and multi-party approval
+remain future increments. The keyfile remains the recovery authority.

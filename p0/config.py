@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cache_secret: SecretStr | None = None
     operator_key: SecretStr | None = None
     audit_key: SecretStr | None = None
+    managed_identity: bool = False
     role_keyfile: str | None = None
     decision_signing_key_path: str | None = None
     decision_verification_keys_path: str | None = None

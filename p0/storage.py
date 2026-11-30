@@ -283,3 +283,28 @@ review_resolution_events = Table(
     Column("tenant", String(64)),
     Column("event", JSON, nullable=False),
 )
+
+
+managed_identities = Table(
+    "managed_identities", metadata,
+    Column("principal", String(64), primary_key=True),
+    Column("role", String(32), nullable=False),
+    Column("active", Integer, nullable=False),
+)
+
+managed_credentials = Table(
+    "managed_credentials", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("principal", String(64), ForeignKey("managed_identities.principal"), nullable=False),
+    Column("digest", String(64), nullable=False, unique=True),
+    Column("name", String(80), nullable=False),
+    Column("expires_at", Float, nullable=False),
+    Column("revoked_at", Float),
+)
+
+identity_events = Table(
+    "identity_events", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("occurred_at", Float, nullable=False),
+    Column("event", JSON, nullable=False),
+)
