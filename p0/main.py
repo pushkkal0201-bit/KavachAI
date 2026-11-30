@@ -38,6 +38,7 @@ from evaluation_api import router as evaluation_router
 from decision_graph import router as decision_graph_router
 from activity import router as activity_router
 from browser_sessions import router as browser_session_router
+from release_evidence import router as release_evidence_router
 from governor import Governor, read_budget, router as governor_router
 from identity import router as identity_router
 from deployment_guardian import router as deployment_router
@@ -281,6 +282,7 @@ app = FastAPI(title="KavachAI", lifespan=lifespan)
 configure_runtime(app)
 app.include_router(auth_router)
 app.include_router(browser_session_router)
+app.include_router(release_evidence_router)
 app.include_router(review_router)
 app.include_router(media_router)
 app.include_router(image_analysis_router)

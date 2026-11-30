@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "identity", "settings",
+  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "identity", "settings", "release",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -858,4 +858,30 @@ submit("session-actions", "session-status", async (event) => {
   });
   showSession(session);
   return rotate ? "Browser session rotated." : "Browser session active.";
+});
+
+
+submit("release-form", "release-status", async () => {
+  for (const id of ["release-summary", "release-gates", "release-findings"]) element(id).replaceChildren();
+  const report = await request("/v1/release-evidence");
+  displayFields("release-summary", [
+    ["Scanned image ID", report.image_id],
+    ["Scan time", new Date(report.scan_created_at).toLocaleString()],
+    ["CycloneDX version", report.sbom_spec], ["SBOM components", report.sbom_components],
+    ["Image bytes", report.image_bytes.toLocaleString()], ["Runtime user", report.runtime_user],
+    ["OS packages", report.os_package_count], ["Python packages", report.python_package_count],
+    ["Blocking findings", report.blocker_count], ["Scanner-listed fixes", report.fix_count],
+    ["Production eligibility", report.production_eligible ? "Eligible" : "Blocked"],
+    ...Object.entries(report.severity_counts),
+  ]);
+  displayFields("release-gates", Object.entries(report.gates)
+    .map(([key, state]) => [key.replaceAll("_", " "), state.replaceAll("_", " ")]));
+  for (const finding of report.findings) {
+    const row = element("release-findings").insertRow();
+    for (const cell of [finding.id, finding.severity, finding.package, finding.installed,
+                        finding.fixed_version || "Unavailable", finding.layer_index ?? "Unavailable"]) {
+      addText(row, cell);
+    }
+  }
+  return report.findings.length ? "Container evidence loaded. Release gates remain active." : "No scanner blockers in this image.";
 });

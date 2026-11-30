@@ -23,3 +23,23 @@ server-side client for browser applications that cannot keep secrets.
 Requests accept an AbortSignal and use a bounded per-attempt deadline. Only
 reads retry automatically. A timed-out write may have reached the service.
 Handle non-success responses with `KavachHttpError.status`.
+
+## Managed identity
+
+```ts
+const admin = new KavachClient({ baseUrl, apiKey: adminKey });
+await admin.createUser("job-reader", "developer");
+const issued = await admin.issueCredential("job-reader", {
+  name: "Reporting", lifetime_seconds: 3600, scopes: ["jobs:read"],
+});
+const reader = new KavachClient({ baseUrl, apiKey: issued.token });
+const account = await reader.whoami();
+await admin.revokeCredential(issued.id);
+```
+
+Use a named keyfile administrator for administrative operations.
+Keep returned tokens out of logs. The client also supports role-change
+review, session inventory and revocation, budgets, activity, audit,
+Safety Graph, and release evidence. Set `KAVACH_SDK_IDENTITY_URL` and
+`KAVACH_SDK_IDENTITY_KEY` for the live identity contract fixture. Use a
+disposable managed tenant for mutation tests.

@@ -51,9 +51,23 @@ Numbers in parentheses are zero-based layer indexes from Trivy.
   feasible. Review package and library dependencies in a candidate image
   and rescan it before treating any entries as remediated.
 - **Verification constraints.** CI produced Trivy and CycloneDX evidence.
-  Direct artifact downloads from the development environment returned
-  HTTP 403. The comparison job exposed individual blocker rows. A local
+  Direct GitHub CLI downloads returned HTTP 403. The GitHub connector
+  recovered the full subsequent CI artifact, including raw scan, SBOM,
+  package inventory and build metadata. The comparison job also
+  exposed the individual blocker rows. A local
   rebuild with the configured PyPI CA passed dependency installation
   and exhausted the container storage during the final filesystem copy.
   No minimal-runtime candidate or individual patch was cleared in this
   review.
+
+
+The recovered [Trixie artifact](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46368024350/artifacts/15352928113)
+also provides Trivy package dependency edges. The recorded graph includes
+`liblastlog2-2` → `libsqlite3-0`, `libmount1` → `libblkid1`,
+`passwd` → `libacl1`, and `libreadline8t64` → `libtinfo6`.
+The graph records both `apt` and `libapt-pkg7.0` depending on
+`libssl3t64` and `libsystemd0`. `libssl3t64` and
+`openssl-provider-legacy` depend on each other in the recorded inventory.
+Package graph evidence is useful for candidate design. It does not
+establish whether native Python extensions or other runtime executables
+load a library at runtime.

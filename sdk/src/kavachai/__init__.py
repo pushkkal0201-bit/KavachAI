@@ -1,8 +1,14 @@
 """Synchronous client for the KavachAI HTTP API."""
+import re
 from types import TracebackType
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import httpx
+
+
+ManagedRole = Literal["ml_engineer", "reviewer", "developer", "policy_manager", "auditor"]
+RoleReason = Literal["assignment", "least_privilege", "incident_response", "correction"]
+RoleTransition = Literal["approve", "reject", "cancel", "execute"]
 
 
 class KavachClient:
@@ -50,6 +56,111 @@ class KavachClient:
 
     def retry_job(self, ident: str) -> None:
         self._request("POST", self._job_path(ident) + "/retry")
+
+    def whoami(self) -> dict:
+        return self._request("GET", "/v1/auth/whoami")
+
+    def tenant_overview(self) -> dict:
+        return self._request("GET", "/v1/identity/overview")
+
+    def identity_roles(self) -> dict:
+        return self._request("GET", "/v1/identity/metadata")["roles"]
+
+    def list_users(
+        self, *, search: str | None = None, role: ManagedRole | None = None,
+        active: bool | None = None, after: str | None = None, limit: int = 25,
+    ) -> list[dict]:
+        params = {"search": search, "role": role, "active": active, "after": after, "limit": limit}
+        return self._request("GET", "/v1/identity/users", params={k: v for k, v in params.items() if v is not None})
+
+    def create_user(self, principal: str, role: ManagedRole) -> dict:
+        return self._request("POST", "/v1/identity/users", json={"principal": principal, "role": role})
+
+    def get_user(self, principal: str) -> dict:
+        return self._request("GET", self._user_path(principal))
+
+    def set_user_status(self, principal: str, active: bool) -> dict:
+        return self._request("PUT", self._user_path(principal) + "/status", json={"active": active})
+
+    def list_credentials(self, principal: str) -> list[dict]:
+        return self._request("GET", self._user_path(principal) + "/credentials")
+
+    def issue_credential(self, principal: str, name: str, lifetime_seconds: int, scopes: list[str]) -> dict:
+        return self._request("POST", self._user_path(principal) + "/credentials", json={
+            "name": name, "lifetime_seconds": lifetime_seconds, "scopes": scopes,
+        })
+
+    def rotate_credential(
+        self, ident: str, name: str, lifetime_seconds: int, scopes: list[str] | None = None,
+    ) -> dict:
+        payload: dict[str, Any] = {"name": name, "lifetime_seconds": lifetime_seconds}
+        if scopes is not None:
+            payload["scopes"] = scopes
+        return self._request("POST", f"/v1/identity/credentials/{self._resource_id(ident)}/rotate", json=payload)
+
+    def revoke_credential(self, ident: str) -> None:
+        self._request("DELETE", f"/v1/identity/credentials/{self._resource_id(ident)}")
+
+    def request_role_change(self, principal: str, role: ManagedRole, reason: RoleReason) -> dict:
+        return self._request("POST", self._user_path(principal) + "/role-changes", json={"role": role, "reason": reason})
+
+    def list_role_changes(self) -> list[dict]:
+        return self._request("GET", "/v1/identity/role-changes")
+
+    def transition_role_change(self, ident: str, transition: RoleTransition, request_digest: str) -> dict:
+        if transition not in {"approve", "reject", "cancel", "execute"}:
+            raise ValueError("Unknown role-change transition")
+        return self._request("POST", f"/v1/identity/role-changes/{self._resource_id(ident)}/{transition}",
+                             json={"request_digest": request_digest})
+
+    def list_sessions(self) -> list[dict]:
+        return self._request("GET", "/v1/auth/sessions")
+
+    def revoke_session(self, ident: str) -> None:
+        self._request("DELETE", f"/v1/auth/sessions/{self._resource_id(ident)}")
+
+    def resource_usage(self) -> dict:
+        return self._request("GET", "/v1/resources/budget")
+
+    def set_resource_budget(self, **limits: int) -> dict:
+        return self._request("PUT", "/v1/resources/budget", json=limits)
+
+    def activity(self, **filters: Any) -> dict:
+        return self._request("GET", "/v1/activity", params=filters)
+
+    def audit_timeline(self, **filters: Any) -> dict:
+        return self._request("GET", "/v1/audit-timeline", params=filters)
+
+    def release_evidence(self) -> dict:
+        return self._request("GET", "/v1/release-evidence")
+
+    def create_decision(self, assessment: dict, *, idempotency_key: str | None = None) -> dict:
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        return self._request("POST", "/v1/decisions", json=assessment, headers=headers)
+
+    def get_decision(self, ident: str) -> dict:
+        return self._request("GET", f"/v1/decisions/{self._resource_id(ident)}")
+
+    def replay_decision(self, ident: str) -> dict:
+        return self._request("POST", f"/v1/decisions/{self._resource_id(ident)}/replay")
+
+    def verify_decision(self, ident: str) -> dict:
+        return self._request("GET", f"/v1/decisions/{self._resource_id(ident)}/verify")
+
+    def safety_graph(self, ident: str) -> dict:
+        return self._request("GET", f"/v1/decisions/{self._resource_id(ident)}/graph")
+
+    @staticmethod
+    def _resource_id(ident: str) -> str:
+        if re.fullmatch(r"[0-9a-f]{32}", ident) is None:
+            raise ValueError("Expected a 32-character resource identifier")
+        return ident
+
+    @staticmethod
+    def _user_path(principal: str) -> str:
+        if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}", principal) is None:
+            raise ValueError("Invalid managed user identifier")
+        return f"/v1/identity/users/{principal}"
 
     @staticmethod
     def _job_path(ident: str) -> str:

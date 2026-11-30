@@ -33,3 +33,61 @@ def test_supports_authenticated_moderation_and_job_smoke():
         with pytest.raises(ValueError, match="job identifier"):
             client.retry_job("../invalid")
     assert observed[-1] == ("POST", f"/v1/jobs/{ident}/cancel")
+
+
+def test_managed_identity_sdk_contract_and_path_validation():
+    seen = []
+
+    def server(request):
+        seen.append((request.method, request.url.path))
+        assert request.headers["X-API-Key"] == "fixture"
+        if request.url.path.endswith("/credentials"):
+            assert json.loads(request.content)["scopes"] == ["jobs:read"]
+            return httpx.Response(201, json={"id": "a" * 32, "token": "one-time"})
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        assert request.url.params["active"] == "false"
+        return httpx.Response(200, json=[])
+
+    with KavachClient("https://fixture.invalid", "fixture", transport=httpx.MockTransport(server)) as client:
+        assert client.list_users(active=False) == []
+        issued = client.issue_credential("fixture-user", "short-lived", 60, ["jobs:read"])
+        assert issued["token"] == "one-time"
+        client.revoke_credential(issued["id"])
+        with pytest.raises(ValueError, match="managed user identifier"):
+            client.get_user("../unsafe")
+    assert seen == [
+        ("GET", "/v1/identity/users"), ("POST", "/v1/identity/users/fixture-user/credentials"),
+        ("DELETE", "/v1/identity/credentials/" + "a" * 32),
+    ]
+
+
+def test_live_managed_identity_sdk():
+    import os
+    from uuid import uuid4
+
+    url = os.getenv("KAVACH_SDK_IDENTITY_URL")
+    admin = os.getenv("KAVACH_SDK_IDENTITY_KEY")
+    if not url or not admin:
+        pytest.skip("Live managed-identity service is optional")
+    principal = f"python-{uuid4().hex}"
+    with KavachClient(url, admin) as operator:
+        assert operator.tenant_overview()["tenant"]
+        try:
+            operator.create_user(principal, "developer")
+            assert operator.list_users(search=principal)[0]["principal"] == principal
+            issued = operator.issue_credential(principal, "Identity test", 120, ["jobs:read"])
+            with KavachClient(url, issued["token"]) as limited:
+                assert limited.whoami()["scopes"] == ["jobs:read"]
+                with pytest.raises(httpx.HTTPStatusError) as denied:
+                    limited.moderate("Garden")
+                assert denied.value.response.status_code == 403
+                replacement = operator.rotate_credential(issued["id"], "Replacement", 120)
+                assert replacement["scopes"] == ["jobs:read"]
+                with pytest.raises(httpx.HTTPStatusError) as revoked:
+                    limited.whoami()
+                assert revoked.value.response.status_code == 401
+                operator.revoke_credential(replacement["id"])
+            assert operator.audit_timeline(kind="identity")["items"]
+        finally:
+            operator.set_user_status(principal, False)

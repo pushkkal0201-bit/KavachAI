@@ -50,6 +50,7 @@
         <a href="#audit" data-view="audit">Audit timeline</a>
         <a href="#integrations" data-view="integrations">Developer integrations</a>
         <a href="#monitoring" data-view="monitoring">Monitoring</a>
+        <a href="#release" data-view="release">Release Trust Center</a>
         <a href="#identity" data-view="identity">Identity Center</a>
         <a href="#settings" data-view="settings">Settings</a>
         <a href="#jobs" data-view="jobs">Text job lookup</a>
@@ -448,6 +449,20 @@
             <table><thead><tr><th scope="col">Delivery</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Available</th></tr></thead><tbody id="integrations-rows"></tbody></table>
           </div>
           <p>Webhook destinations are configured by the service operator. Verify signatures over the timestamp, event ID and original request body.</p>
+        </section>
+      </article>
+      <article data-views="release" hidden>
+        <h1>Release Trust Center</h1>
+        <section>
+          <form id="release-form"><button class="secondary">Inspect release evidence</button></form>
+          <p id="release-status" role="status"></p>
+          <dl id="release-summary" class="stats"></dl>
+          <h2>Release gates</h2>
+          <dl id="release-gates" class="stats"></dl>
+          <h2>Blocking findings</h2>
+          <div class="table-wrap" tabindex="0" aria-label="Release blockers">
+            <table><thead><tr><th scope="col">Advisory</th><th scope="col">Severity</th><th scope="col">Package</th><th scope="col">Installed</th><th scope="col">Scanner fix</th><th scope="col">Layer</th></tr></thead><tbody id="release-findings"></tbody></table>
+          </div>
         </section>
       </article>
       <article data-views="identity" hidden>

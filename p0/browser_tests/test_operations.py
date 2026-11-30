@@ -30,7 +30,7 @@ def api(tmp_path, request):
     )
     credentials = {"X-API-Key": API_KEY}
     mode = getattr(request, "param", None)
-    if mode in {"lifecycle", "guardian", "identity", "session", "identity-center"}:
+    if mode in {"lifecycle", "guardian", "identity", "session", "identity-center", "release"}:
         from test_authorization import keyfile
 
         role_file, tokens, expired = keyfile(tmp_path, "browser-lifecycle")
@@ -49,6 +49,16 @@ def api(tmp_path, request):
             })
             role_file.write_text(json.dumps(policy), encoding="utf-8")
             env.update(KAVACH_RESOURCE_GOVERNOR="true", KAVACH_IDENTITY_ROLE_APPROVAL_REQUIRED="true")
+    if mode == "release":
+        from test_release_evidence import write_bundle
+
+        from_ci = os.environ.get("KAVACH_BROWSER_RELEASE_BUNDLE")
+        if from_ci:
+            bundle = Path(from_ci)
+            image = json.loads((bundle / "image-runtime.json").read_text())["id"]
+        else:
+            bundle, image = tmp_path, write_bundle(tmp_path)
+        env.update(KAVACH_RELEASE_EVIDENCE_DIRECTORY=str(bundle), KAVACH_RELEASE_IMAGE_ID=image)
     if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
         env.update(
             KAVACH_AUDIO_MODEL_PATH=snapshot,
@@ -633,4 +643,26 @@ def test_identity_center_manages_users_keys_approvals_and_budget(api, width):
         connect(api.expired_fixture)
         page.get_by_role("button", name="Refresh tenant overview").click()
         playwright.expect(page.locator("#identity-overview-status")).to_have_text("Enter a valid API key.")
+        browser.close()
+
+
+@pytest.mark.parametrize("api", ["release"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_release_trust_center_shows_scanned_image_and_blocks_production(api, width):
+    report = api.get("/v1/release-evidence").raise_for_status().json()
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(str(api.base_url.join("/dashboard/#release")))
+        page.locator("#key").fill(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_role("button", name="Inspect release evidence").click()
+        playwright.expect(page.locator("#release-summary")).to_contain_text(report["image_id"])
+        playwright.expect(page.locator("#release-summary")).to_contain_text("Blocked")
+        playwright.expect(page.locator("#release-findings tr")).to_have_count(report["blocker_count"])
+        playwright.expect(page.locator("#release-gates")).to_contain_text("representative validation")
+        assert report["production_eligible"] is False
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        if prefix := os.environ.get("KAVACH_BROWSER_RELEASE_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
         browser.close()

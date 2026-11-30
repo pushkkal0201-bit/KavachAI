@@ -134,3 +134,89 @@ def test_shared_startup_never_claims_unbound_database(tmp_path, monkeypatch):
     })
     with pytest.raises(ValueError, match="named ACL"):
         build_shared_api([encoded_default])
+
+
+def test_sqlite_backup_preserves_owner_identity_and_resource_budget(tmp_path, monkeypatch):
+    from sqlite3 import connect
+
+    from pydantic import SecretStr
+
+    original, restored = tmp_path / "original.db", tmp_path / "restored.db"
+    path, keys, _ = keyfile(tmp_path, "restore-owner")
+    other_path, _, _ = keyfile(tmp_path, "different-tenant")
+    database = f"sqlite:///{original.as_posix()}"
+    monkeypatch.setenv("KAVACH_DATABASE_URL", database)
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_RESOURCE_GOVERNOR", "true")
+    monkeypatch.setenv("KAVACH_MANAGED_IDENTITY", "true")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    command.upgrade(Config("alembic.ini"), "head")
+    admin = keys["administrator"]
+    with TestClient(app) as api:
+        api.post("/v1/identity/users", headers=admin, json={
+            "principal": "restore-fixture", "role": "developer",
+        }).raise_for_status()
+        issued = api.post("/v1/identity/users/restore-fixture/credentials", headers=admin, json={
+            "name": "Snapshot fixture", "lifetime_seconds": 600, "scopes": ["passports:create", "passports:read"],
+        }).raise_for_status().json()
+        managed = {"X-API-Key": issued["token"]}
+        passport = api.post("/v1/decisions", headers=managed, json={"text": "Garden"}).raise_for_status().json()
+        api.put("/v1/resources/budget", headers=admin, json={"pending_jobs": 4}).raise_for_status()
+        source, target = connect(original), connect(restored)
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
+
+    restored_url = f"sqlite:///{restored.as_posix()}"
+    settings = Settings(database_url=restored_url)
+    wrong_tenant = settings.model_copy(update={"role_keyfile": str(other_path)})
+    with pytest.raises(RuntimeError, match="different tenant"), TestClient(build_shared_api([wrong_tenant])):
+        pass
+    with TestClient(build_shared_api([settings])) as api:
+        assert api.get(f"/v1/decisions/{passport['id']}", headers=managed).json()["id"] == passport["id"]
+        assert api.get("/v1/resources/budget", headers=admin).json()["budget"]["pending_jobs"] == 4
+        assert api.get("/v1/auth/whoami", headers=managed).json()["tenant"] == "restore-owner"
+        assert api.get("/v1/audit-timeline?kind=identity", headers=admin).json()["items"]
+
+    other = settings.model_copy(update={"database_url": SecretStr(database)})
+    with pytest.raises(RuntimeError, match="Tenant identity"), TestClient(build_shared_api([settings, other])):
+        pass
+
+
+def test_failed_tenant_lookup_does_not_fall_through_to_another_tenant(tmp_path, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    import runtime
+
+    settings, headers = [], []
+    for name in ("up", "down"):
+        path, keys, _ = keyfile(tmp_path, name)
+        database = f"sqlite:///{tmp_path / (name + '.db')}"
+        monkeypatch.setenv("KAVACH_DATABASE_URL", database)
+        monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+        monkeypatch.setenv("KAVACH_MANAGED_IDENTITY", "true")
+        command.upgrade(Config("alembic.ini"), "head")
+        with TestClient(app) as api:
+            api.post("/v1/identity/users", headers=keys["administrator"],
+                     json={"principal": "same-name", "role": "developer"}).raise_for_status()
+            credential = api.post("/v1/identity/users/same-name/credentials", headers=keys["administrator"], json={
+                "name": "Synthetic fixture", "lifetime_seconds": 600, "scopes": [],
+            }).raise_for_status().json()
+        settings.append(Settings(database_url=database, role_keyfile=str(path), job_worker=False))
+        headers.append({"X-API-Key": credential["token"]})
+
+    authenticate = runtime.authenticate_managed
+
+    def unavailable(engine, policy, token):
+        if policy.tenant == "down":
+            raise OperationalError("fixture outage", {}, Exception("unavailable"))
+        return authenticate(engine, policy, token)
+
+    with TestClient(build_shared_api(settings)) as api:
+        with monkeypatch.context() as outage:
+            outage.setattr(runtime, "authenticate_managed", unavailable)
+            assert api.get("/v1/auth/whoami", headers=headers[1]).status_code == 401
+            assert api.get("/v1/auth/whoami", headers=headers[0]).json()["tenant"] == "up"
+        assert api.get("/v1/auth/whoami", headers=headers[1]).json()["tenant"] == "down"

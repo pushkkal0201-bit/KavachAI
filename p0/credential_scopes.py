@@ -12,7 +12,7 @@ Scope = Literal[
     "deployments:read", "deployments:manage", "drift:read", "drift:manage",
     "audit:read", "audit:export", "credentials:manage", "tenants:manage",
     "integrations:read", "integrations:manage", "privacy:read", "privacy:process",
-    "privacy:delete", "guardrails:approve", "operations:read",
+    "privacy:delete", "guardrails:approve", "operations:read", "release:read",
 ]
 
 # Format 1 was published by migration 0020. Retain its exact resource boundary.
@@ -38,6 +38,7 @@ RESOURCE_SCOPES: dict[str, dict[str, Scope]] = {
     "classify": {"POST": "moderation:execute"},
     "activity": {"GET": "moderation:read"},
     "audit-timeline": {"GET": "audit:read"},
+    "release-evidence": {"GET": "release:read"},
     "integrations": {"GET": "integrations:read"},
     "jobs": {"GET": "jobs:read", "POST": "jobs:create"},
     "media": {"GET": "media:read", "POST": "media:process"},
@@ -90,7 +91,7 @@ ROLE_SCOPES: dict[str, frozenset[Scope]] = {
     "auditor": frozenset({
         "moderation:read", "passports:read", "graph:read", "models:read", "deployments:read",
         "reviews:read", "evaluations:read", "drift:read", "operations:read", "policies:read",
-        "audit:read", "audit:export", "integrations:read",
+        "audit:read", "audit:export", "integrations:read", "release:read",
     }),
 }
 

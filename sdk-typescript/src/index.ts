@@ -126,6 +126,119 @@ function resourceId(id: string): string {
   return id;
 }
 
+export type ManagedRole = "ml_engineer" | "reviewer" | "developer" | "policy_manager" | "auditor";
+export type RoleReason = "assignment" | "least_privilege" | "incident_response" | "correction";
+export type RoleTransition = "approve" | "reject" | "cancel" | "execute";
+
+export interface Caller {
+  tenant: string;
+  principal: string;
+  role: ManagedRole | "administrator";
+  credential_id?: string;
+  scopes?: string[];
+}
+
+export interface ManagedUser {
+  principal: string;
+  role: ManagedRole;
+  active: boolean;
+  role_revision: number;
+}
+
+export interface CredentialInput {
+  name: string;
+  lifetime_seconds: number;
+  scopes?: string[];
+}
+
+export interface CredentialRecord {
+  id: string;
+  principal: string;
+  name: string;
+  expires_at: number;
+  revoked_at: number | null;
+  scopes: string[] | null;
+}
+
+export interface IssuedCredential extends CredentialRecord { token: string }
+
+export interface RoleChange {
+  id: string;
+  request_digest: string;
+  status: "pending" | "approved" | "rejected" | "cancelled" | "executed";
+  reviewer: string | null;
+  reviewed_at: number | null;
+  executed_at: number | null;
+  action: {
+    tenant: string;
+    principal: string;
+    current_role: ManagedRole;
+    proposed_role: ManagedRole;
+    role_revision: number;
+    requester: string;
+    reason: RoleReason;
+    created_at: number;
+    expires_at: number;
+    approval_required: boolean;
+  };
+}
+
+export interface BrowserSession {
+  id: string;
+  tenant: string;
+  credential_id: string;
+  created_at: number;
+  expires_at: number;
+}
+
+export interface ResourceBudget {
+  requests_per_minute: number;
+  concurrent_requests: number;
+  pending_jobs: number;
+  active_jobs: number;
+  media_body_bytes: number;
+}
+
+export interface ResourceUsage {
+  budget: ResourceBudget;
+  window_started_at: number;
+  accepted_requests: number;
+  rejected_requests: number;
+  pending_jobs: number;
+  active_jobs: number;
+  completed_jobs: number;
+  failed_jobs: number;
+}
+
+export interface TenantOverview {
+  tenant: string;
+  database: string;
+  redis: string;
+  job_worker: boolean;
+  resource_governor: boolean;
+  browser_sessions: boolean;
+  role_approval_required: boolean;
+  active_users: number;
+  credentials: number;
+  active_credentials: number;
+  active_sessions: number;
+}
+
+export interface Page<T> { items: T[]; next_cursor: string | null }
+
+export type Query = Record<string, string | number | boolean | undefined>;
+
+function withQuery(path: string, filters: Query): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined) search.set(key, String(value));
+  return search.size ? `${path}?${search}` : path;
+}
+
+function userPath(principal: string): string {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(principal)) throw new TypeError("Invalid managed user identifier");
+  return `/v1/identity/users/${principal}`;
+}
+
 export class KavachClient {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
@@ -201,13 +314,102 @@ export class KavachClient {
     return this.send("GET", `/v1/decisions/${resourceId(id)}/verify`, undefined, signal);
   }
 
+  whoami(signal?: AbortSignal): Promise<Caller> {
+    return this.send("GET", "/v1/auth/whoami", undefined, signal);
+  }
+
+  tenantOverview(signal?: AbortSignal): Promise<TenantOverview> {
+    return this.send("GET", "/v1/identity/overview", undefined, signal);
+  }
+
+  identityRoles(signal?: AbortSignal): Promise<{ roles: Record<ManagedRole, string[]> }> {
+    return this.send("GET", "/v1/identity/metadata", undefined, signal);
+  }
+
+  listUsers(filters: Query = {}, signal?: AbortSignal): Promise<ManagedUser[]> {
+    return this.send("GET", withQuery("/v1/identity/users", filters), undefined, signal);
+  }
+
+  createUser(principal: string, role: ManagedRole, signal?: AbortSignal): Promise<ManagedUser> {
+    return this.send("POST", "/v1/identity/users", { principal, role }, signal);
+  }
+
+  getUser(principal: string, signal?: AbortSignal): Promise<ManagedUser> {
+    return this.send("GET", userPath(principal), undefined, signal);
+  }
+
+  setUserStatus(principal: string, active: boolean, signal?: AbortSignal): Promise<ManagedUser> {
+    return this.send("PUT", `${userPath(principal)}/status`, { active }, signal);
+  }
+
+  listCredentials(principal: string, signal?: AbortSignal): Promise<CredentialRecord[]> {
+    return this.send("GET", `${userPath(principal)}/credentials`, undefined, signal);
+  }
+
+  issueCredential(principal: string, input: CredentialInput & { scopes: string[] }, signal?: AbortSignal): Promise<IssuedCredential> {
+    return this.send("POST", `${userPath(principal)}/credentials`, input, signal);
+  }
+
+  rotateCredential(id: string, input: CredentialInput, signal?: AbortSignal): Promise<IssuedCredential> {
+    return this.send("POST", `/v1/identity/credentials/${resourceId(id)}/rotate`, input, signal);
+  }
+
+  revokeCredential(id: string, signal?: AbortSignal): Promise<void> {
+    return this.send("DELETE", `/v1/identity/credentials/${resourceId(id)}`, undefined, signal);
+  }
+
+  requestRoleChange(principal: string, role: ManagedRole, reason: RoleReason, signal?: AbortSignal): Promise<RoleChange> {
+    return this.send("POST", `${userPath(principal)}/role-changes`, { role, reason }, signal);
+  }
+
+  listRoleChanges(signal?: AbortSignal): Promise<RoleChange[]> {
+    return this.send("GET", "/v1/identity/role-changes", undefined, signal);
+  }
+
+  transitionRoleChange(id: string, transition: RoleTransition, requestDigest: string, signal?: AbortSignal): Promise<RoleChange> {
+    if (!["approve", "reject", "cancel", "execute"].includes(transition)) throw new TypeError("Unknown role-change transition");
+    return this.send("POST", `/v1/identity/role-changes/${resourceId(id)}/${transition}`, { request_digest: requestDigest }, signal);
+  }
+
+  listSessions(signal?: AbortSignal): Promise<BrowserSession[]> {
+    return this.send("GET", "/v1/auth/sessions", undefined, signal);
+  }
+
+  revokeSession(id: string, signal?: AbortSignal): Promise<void> {
+    return this.send("DELETE", `/v1/auth/sessions/${resourceId(id)}`, undefined, signal);
+  }
+
+  resourceUsage(signal?: AbortSignal): Promise<ResourceUsage> {
+    return this.send("GET", "/v1/resources/budget", undefined, signal);
+  }
+
+  setResourceBudget(budget: Partial<ResourceBudget>, signal?: AbortSignal): Promise<ResourceBudget> {
+    return this.send("PUT", "/v1/resources/budget", budget, signal);
+  }
+
+  activity(filters: Query = {}, signal?: AbortSignal): Promise<Page<Record<string, unknown>>> {
+    return this.send("GET", withQuery("/v1/activity", filters), undefined, signal);
+  }
+
+  auditTimeline(filters: Query = {}, signal?: AbortSignal): Promise<Page<Record<string, unknown>>> {
+    return this.send("GET", withQuery("/v1/audit-timeline", filters), undefined, signal);
+  }
+
+  safetyGraph(id: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("GET", `/v1/decisions/${resourceId(id)}/graph`, undefined, signal);
+  }
+
+  releaseEvidence(signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("GET", "/v1/release-evidence", undefined, signal);
+  }
+
   private jobPath(kind: MediaKind | "text", id: string): string {
     const collection = kind === "text" ? "/v1/jobs" : `/v1/media/${kind}/jobs`;
     return `${collection}/${resourceId(id)}`;
   }
 
   private async send<T>(
-    method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal, requestHeaders?: HeadersInit,
+    method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, signal?: AbortSignal, requestHeaders?: HeadersInit,
   ): Promise<T> {
     const headers = new Headers(requestHeaders);
     headers.set("Accept", "application/json");

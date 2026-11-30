@@ -45,3 +45,6 @@ The [individual Trixie blocker review](trixie-blocker-review.md) maps all
 53 affected binary-package entries to 13 Debian advisories. The 30
 November tracker snapshot confirms no published Trixie fix across that
 set. All entries remain open.
+
+The [Release Trust Center](release-trust-center.md) verifies the identity
+of the selected scan and SBOM and displays each blocking finding.

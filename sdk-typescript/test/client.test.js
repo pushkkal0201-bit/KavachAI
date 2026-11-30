@@ -74,3 +74,51 @@ test("live API supports text, durable jobs, and decision replay", { skip: !proce
   assert.deepEqual(await client.getDecision(passport.id), passport);
   assert.deepEqual(await client.replayDecision(passport.id), passport.assessment);
 });
+
+test("managed identity sends encoded filters and scoped credential payloads", async () => {
+  const called = [];
+  const client = new KavachClient({apiKey: "fixture", fetch: async (url, options) => {
+    const parsed = new URL(url);
+    called.push(options.method);
+    assert.equal(options.headers.get("x-api-key"), "fixture");
+    if (options.method === "GET") {
+      assert.equal(parsed.searchParams.get("active"), "false");
+      return Response.json([]);
+    }
+    if (options.method === "POST") {
+      assert.deepEqual(JSON.parse(options.body).scopes, ["jobs:read"]);
+      return Response.json({id: "a".repeat(32), token: "one-time"});
+    }
+    return new Response(null, {status: 204});
+  }});
+  assert.deepEqual(await client.listUsers({active: false}), []);
+  const key = await client.issueCredential("fixture-user", {name: "Fixture", lifetime_seconds: 60, scopes: ["jobs:read"]});
+  await client.revokeCredential(key.id);
+  assert.throws(() => client.getUser("../unsafe"), /managed user identifier/);
+  assert.deepEqual(called, ["GET", "POST", "DELETE"]);
+});
+
+test("live scoped credential rotation, authorization and identity audit", {
+  skip: !process.env.KAVACH_SDK_IDENTITY_URL || !process.env.KAVACH_SDK_IDENTITY_KEY,
+}, async () => {
+  const baseUrl = process.env.KAVACH_SDK_IDENTITY_URL;
+  const operator = new KavachClient({baseUrl, apiKey: process.env.KAVACH_SDK_IDENTITY_KEY});
+  const principal = `ts-${globalThis.crypto.randomUUID()}`;
+  await operator.createUser(principal, "developer");
+  try {
+    assert.equal((await operator.listUsers({search: principal}))[0].principal, principal);
+    const issued = await operator.issueCredential(principal, {
+      name: "Identity test", lifetime_seconds: 120, scopes: ["jobs:read"],
+    });
+    const limited = new KavachClient({baseUrl, apiKey: issued.token});
+    assert.deepEqual((await limited.whoami()).scopes, ["jobs:read"]);
+    await assert.rejects(limited.moderate("Garden"), (error) => error instanceof KavachHttpError && error.status === 403);
+    const replacement = await operator.rotateCredential(issued.id, {name: "Replacement", lifetime_seconds: 120});
+    assert.deepEqual(replacement.scopes, ["jobs:read"]);
+    await assert.rejects(limited.whoami(), (error) => error instanceof KavachHttpError && error.status === 401);
+    assert.ok((await operator.auditTimeline({kind: "identity"})).items.length);
+    await operator.revokeCredential(replacement.id);
+  } finally {
+    await operator.setUserStatus(principal, false);
+  }
+});

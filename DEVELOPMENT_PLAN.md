@@ -597,3 +597,27 @@ validation for the actual deployment.
   Each remains open for Trixie, with no fixed release version in the
   retrieved vendor evidence. The findings remain blocking.
   [Advisory and binary inventory](docs/trixie-blocker-review.md)
+
+### SDK contracts, recovery checks and Release Trust Center
+
+- Both SDKs now cover scoped credential administration, role changes,
+  session administration, tenant configuration, audit and activity,
+  graph inspection and release evidence. The local HTTP fixture passed
+  three Python SDK tests and all eight TypeScript tests, including live
+  denial and credential rotation.
+- An online SQLite backup and restore retained ownership, scopes,
+  passports, identity audit events and the tenant budget. The shared
+  startup path refused the wrong keyfile or duplicate tenant. An injected
+  tenant database lookup failure left the other tenant available and
+  recovery restored access. A separate PostgreSQL 17 dump/restore
+  preserved the owner binding and credential inventory.
+- Release Trust Center consumes actual scan, CycloneDX, image and
+  inventory files and rejects mismatched or stale evidence. Desktop
+  and mobile displayed 53 blockers from the verified Foundation artifact.
+  The pinned Cosign v3.1.6 verifier was independently authenticated
+  and verified an upstream blob and named registry image by digest.
+  Required attestations for that sample were unavailable; production
+  eligibility remains false.
+  [Release Trust Center](docs/release-trust-center.md)
+- All ten Foundation jobs passed for the Identity Center increment.
+  [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46368024350)

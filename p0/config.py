@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     decision_idempotency_key: SecretStr | None = None
     decision_webhook_url: str | None = None
     decision_webhook_secret: SecretStr | None = None
+    release_evidence_directory: str | None = None
+    release_image_id: str | None = Field(default=None, pattern=r"^sha256:[a-f0-9]{64}$")
     cache_ttl: int = Field(default=300, ge=1, le=3600)
     model_artifact_directory: str | None = None
     shadow_candidate_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
@@ -82,6 +84,8 @@ class Settings(BaseSettings):
             raise ValueError("Invalid database URL") from None
         if driver not in {"sqlite", "postgresql+psycopg"}:
             raise ValueError("Expected sqlite or postgresql+psycopg database URL")
+        if bool(self.release_evidence_directory) != bool(self.release_image_id):
+            raise ValueError("Release evidence requires a directory and exact scanned image ID")
         if self.browser_session_origin:
             origin = urlsplit(self.browser_session_origin)
             if (not self.managed_identity or not self.role_keyfile or origin.scheme != "https"
