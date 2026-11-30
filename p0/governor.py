@@ -26,6 +26,13 @@ class Budget(BaseModel):
     concurrent_requests: int = Field(default=16, ge=1, le=MAX_CONCURRENT_REQUESTS)
     pending_jobs: int = Field(default=100, ge=1, le=1000)
     active_jobs: int = Field(default=3, ge=1, le=3)
+    media_job_seconds: int = Field(default=180, ge=1, le=180)
+    webhook_attempts: int = Field(default=5, ge=1, le=5)
+    job_retention_seconds: int = Field(default=86400, ge=60, le=86400)
+    inference_concurrency: int = Field(default=8, ge=1, le=8)
+    moderation_batch_size: int = Field(default=16, ge=1, le=16)
+    evaluation_samples: int = Field(default=32, ge=2, le=32)
+    candidate_sample_percent: int = Field(default=100, ge=0, le=100)
     media_body_bytes: int = Field(default=MAX_BODY_BYTES, ge=1024, le=MAX_BODY_BYTES)
 
 
@@ -77,9 +84,18 @@ class Governor:
             conn.execute(update(resource_governor).values(**values))
             return Admission(budget, denied, retry)
 
+    def budget(self) -> Budget:
+        with self.engine.connect() as conn:
+            return read_budget(conn)
+
     def release(self) -> None:
         with self.lock:
             self.active -= 1
+
+
+class QuotaExhausted(Exception):
+    def __init__(self, quota: str) -> None:
+        self.quota = quota
 
 
 class Usage(BaseModel):
@@ -89,6 +105,7 @@ class Usage(BaseModel):
     rejected_requests: int
     pending_jobs: int
     active_jobs: int
+    active_inference: int
     completed_jobs: int
     failed_jobs: int
 
@@ -117,6 +134,7 @@ def usage(request: Request, engine: Database) -> Usage:
                  accepted_requests=row.accepted if row.window == window else 0,
                  rejected_requests=row.rejected if row.window == window else 0,
                  pending_jobs=job_counts.get("queued", 0), active_jobs=job_counts.get("running", 0),
+                 active_inference=request.app.state.inference.active,
                  completed_jobs=job_counts.get("succeeded", 0), failed_jobs=job_counts.get("failed", 0))
 
 

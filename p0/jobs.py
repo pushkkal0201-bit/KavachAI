@@ -43,6 +43,7 @@ class Claim:
     attempts: int
     kind: JobKind = "text"
     issuer: str | None = None
+    process_seconds: int | None = None
 
 
 class JobQueue:
@@ -101,10 +102,13 @@ class JobQueue:
             now = time.time()
             self.maintain(conn, now)
             self.check_capacity(conn, kind)
+            retention = self.retention
+            if self.governed:
+                retention = min(retention, read_budget(conn).job_retention_seconds)
             conn.execute(jobs.insert().values(
                 id=ident, kind=kind, status="queued", payload=content, attempts=0,
                 issuer_credential_id=actor._credential_id if actor is not None else None,
-                available_at=now, expires_at=now + self.retention,
+                available_at=now, expires_at=now + retention,
             ))
         JOB_EVENTS.labels("submitted").inc()
         return ident
@@ -157,22 +161,24 @@ class JobQueue:
         with self.write() as conn:
             now = time.time()
             self.maintain(conn, now)
-            if self.governed:
+            budget = read_budget(conn) if self.governed else None
+            if budget is not None:
                 active = conn.scalar(select(func.count()).select_from(jobs).where(jobs.c.status == "running")) or 0
-                if active >= read_budget(conn).active_jobs:
+                if active >= budget.active_jobs:
                     return None
             row = conn.execute(select(jobs.c.id, jobs.c.payload, jobs.c.attempts, jobs.c.issuer_credential_id).where(
                 jobs.c.kind == kind, jobs.c.status == "queued", jobs.c.available_at <= now,
             ).order_by(jobs.c.available_at, jobs.c.id).limit(1)).first()
             if row is None:
                 return None
-            claim = Claim(row.id, uuid4().hex, row.payload, row.attempts + 1, kind, row.issuer_credential_id)
+            limit = budget.media_job_seconds if budget is not None and kind != "text" else None
+            claim = Claim(row.id, uuid4().hex, row.payload, row.attempts + 1, kind, row.issuer_credential_id, limit)
             if not self.issuer_allowed(conn, claim):
                 self.cancel_unauthed(conn, claim.id)
                 return None
             conn.execute(update(jobs).where(jobs.c.id == claim.id).values(
                 status="running", attempts=claim.attempts, lease_token=claim.token,
-                lease_until=now + self.leases[kind],
+                lease_until=now + (min(self.leases[kind], limit + 15) if limit is not None else self.leases[kind]),
             ))
             return claim
 
@@ -224,7 +230,8 @@ async def process_queue(
             claim = await asyncio.to_thread(queue.claim, kind)
             if claim:
                 try:
-                    result = await process(claim)
+                    async with asyncio.timeout(claim.process_seconds):
+                        result = await process(claim)
                 except Exception:
                     result = None
                 await asyncio.to_thread(queue.finish, claim, result)

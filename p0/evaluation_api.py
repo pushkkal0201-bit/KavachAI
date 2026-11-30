@@ -18,6 +18,7 @@ from sqlalchemy.engine import Engine
 from config import Settings
 from evaluation import Dataset, Sample, evaluate_dataset
 from evaluation_comparison import compare_reports
+from governor import Budget, QuotaExhausted
 from inference import Inference, InferenceUnavailable
 from reviews import Database
 from storage import evaluation_runs
@@ -49,6 +50,9 @@ def save_evaluation(engine: Engine, run: EvaluationRun) -> None:
 
 @router.post("", status_code=201)
 async def run_evaluation(body: SyntheticDataset, request: Request, engine: Database) -> EvaluationRun:
+    budget: Budget | None = getattr(request.state, "resource_budget", None)
+    if budget is not None and len(body.samples) > budget.evaluation_samples:
+        raise QuotaExhausted("evaluation_samples")
     settings: Settings = request.app.state.settings
     inference: Inference = request.app.state.inference
     version = settings.model_version or settings.model_sha256

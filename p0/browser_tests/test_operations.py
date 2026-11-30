@@ -30,7 +30,7 @@ def api(tmp_path, request):
     )
     credentials = {"X-API-Key": API_KEY}
     mode = getattr(request, "param", None)
-    if mode in {"lifecycle", "guardian", "identity", "session", "identity-center", "release"}:
+    if mode in {"lifecycle", "guardian", "identity", "session", "identity-center", "release", "policy"}:
         from test_authorization import keyfile
 
         role_file, tokens, expired = keyfile(tmp_path, "browser-lifecycle")
@@ -97,6 +97,10 @@ def api(tmp_path, request):
                 client.expired_fixture = expired["X-API-Key"]
             if mode == "identity-center":
                 client.approval_fixture = second_admin
+            if mode == "policy":
+                client.policy_manager_fixture = tokens["policy_manager"]["X-API-Key"]
+            if mode == "lifecycle":
+                client.model_reviewer_fixture = tokens["administrator"]["X-API-Key"]
             yield client
     finally:
         server.terminate()
@@ -366,6 +370,16 @@ def test_model_card_submission_and_verified_history(api, tmp_path):
         assert page.evaluate("document.documentElement.scrollWidth") == 390
         if screenshot := os.environ.get("KAVACH_BROWSER_LIFECYCLE_SCREENSHOT"):
             page.screenshot(path=screenshot, full_page=True)
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.get_by_label("Digest to review").fill(digest)
+        page.get_by_label("Review action", exact=True).select_option("reject")
+        page.get_by_label("Model review reason").fill("Synthetic rejection with independent reviewer")
+        page.get_by_role("button", name="Record model review").click()
+        playwright.expect(page.locator("#model-review-status")).to_have_text("Named lifecycle role required")
+        page.locator("#key").fill(api.model_reviewer_fixture)
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_role("button", name="Record model review").click()
+        playwright.expect(page.locator("#model-review-status")).to_contain_text("rejected")
         browser.close()
 
 
@@ -665,4 +679,44 @@ def test_release_trust_center_shows_scanned_image_and_blocks_production(api, wid
         assert page.evaluate("document.documentElement.scrollWidth") == width
         if prefix := os.environ.get("KAVACH_BROWSER_RELEASE_SCREENSHOT_PREFIX"):
             page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
+        browser.close()
+
+
+@pytest.mark.parametrize("api", ["policy"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_policy_simulation_and_approval(api, width):
+    author = {"X-API-Key": api.policy_manager_fixture}
+    baseline, candidate = [api.post("/v1/policies", headers=author, json={
+        "weights": {"possible_email": weight}, "escalation_threshold": 7,
+    }).raise_for_status().json()["id"] for weight in (3, 9)]
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.goto(str(api.base_url.join("/dashboard/#simulation")))
+        page.locator("#key").fill(author["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Baseline policy version").fill(baseline)
+        page.get_by_label("Candidate policy version").fill(candidate)
+        page.get_by_label("Scenario signals").fill("possible_email")
+        page.get_by_role("button", name="Compare and simulate").click()
+        playwright.expect(page.locator("#simulation-status")).to_have_text("Advisory simulation completed.")
+        playwright.expect(page.locator("#simulation-summary")).to_contain_text("escalated")
+        playwright.expect(page.locator("#simulation-rows")).to_contain_text("possible_email")
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        if prefix := os.environ.get("KAVACH_BROWSER_POLICY_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
+        page.get_by_role("link", name="Policy studio").click()
+        page.get_by_label("Version to review").fill(candidate)
+        page.get_by_role("button", name="Check policy approval").click()
+        playwright.expect(page.locator("#policy-review-status")).to_have_text("This version has no recorded decision.")
+        page.get_by_label("Policy operator key").fill(api.headers["X-Operator-Key"])
+        page.get_by_role("button", name="Approve policy").click()
+        playwright.expect(page.locator("#policy-review-status")).to_have_text("Insufficient permissions")
+        page.locator("#key").fill(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Policy operator key").fill(api.headers["X-Operator-Key"])
+        page.get_by_role("button", name="Approve policy").click()
+        playwright.expect(page.locator("#policy-review-summary")).to_contain_text("administrator-fixture")
+        assert api.get(f"/v1/policies/{candidate}/approval").json()["status"] == "approved"
         browser.close()

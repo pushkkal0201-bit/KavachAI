@@ -39,7 +39,7 @@ from decision_graph import router as decision_graph_router
 from activity import router as activity_router
 from browser_sessions import router as browser_session_router
 from release_evidence import router as release_evidence_router
-from governor import Governor, read_budget, router as governor_router
+from governor import Budget, Governor, QuotaExhausted, read_budget, router as governor_router
 from identity import router as identity_router
 from deployment_guardian import router as deployment_router
 from model_lifecycle import router as model_lifecycle_router
@@ -158,7 +158,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if storage.redis is not None and cache_version and cache_key
         else None
     )
-    inference = Inference(load_classifier(settings), settings, cache)
+    inference = Inference(load_classifier(settings), settings, cache, app.state.governor)
     queue = JobQueue(storage.engine, settings, app.state.auth_policy)
     stop = asyncio.Event()
     worker = asyncio.create_task(run_worker(queue, inference, stop)) if settings.job_worker else None
@@ -232,6 +232,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     delivery_worker = asyncio.create_task(run_delivery_worker(
         storage.engine, stop, settings.decision_webhook_url,
         webhook_secret.get_secret_value().encode() if webhook_secret else b"",
+        governed=settings.resource_governor,
     )) if settings.job_worker else None
     app.state.image_scorer = image_scorer
     app.state.output_schema = output_schema
@@ -383,12 +384,19 @@ async def moderate(body: ModerationRequest, inference: InferenceDependency, requ
     decisions.labels(decision=result["decision"]).inc()
     shadow = getattr(request.app.state, "shadow", None)
     if shadow is not None:
-        shadow.observe(body.text, result["scores"])
+        budget: Budget | None = getattr(request.state, "resource_budget", None)
+        if budget is None:
+            shadow.observe(body.text, result["scores"])
+        else:
+            shadow.observe(body.text, result["scores"], sample_cap=budget.candidate_sample_percent)
     return result
 
 
 @app.post("/v1/moderate/batch", response_model=list[ModerationResponse])
 async def batch(body: BatchRequest, inference: InferenceDependency, request: Request) -> list[ModerationResult]:
+    budget: Budget | None = getattr(request.state, "resource_budget", None)
+    if budget is not None and len(body.items) > budget.moderation_batch_size:
+        raise QuotaExhausted("moderation_batch_size")
     return [await moderate(item, inference, request) for item in body.items]
 
 
@@ -418,6 +426,12 @@ QueueDependency = Annotated[JobQueue, Depends(get_queue)]
 @app.exception_handler(SQLAlchemyError)
 async def storage_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
     return JSONResponse({"detail": "Storage unavailable"}, status_code=503)
+
+
+@app.exception_handler(QuotaExhausted)
+async def quota_exhausted(request: Request, exc: QuotaExhausted) -> JSONResponse:
+    retry = {"Retry-After": "1"} if exc.quota == "inference_concurrency" else {}
+    return JSONResponse({"detail": "Tenant quota exhausted", "quota": exc.quota}, status_code=429, headers=retry)
 
 
 @app.exception_handler(QueueFull)

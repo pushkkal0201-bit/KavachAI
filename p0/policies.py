@@ -40,10 +40,14 @@ def read_version(conn: Connection, policy_id: str) -> PolicyVersion:
 
 
 @router.post("/policies", status_code=201)
-def create_policy(body: PolicySpec, engine: Database) -> PolicyVersion:
+def create_policy(body: PolicySpec, engine: Database, request: Request) -> PolicyVersion:
     ident, created_at = uuid4().hex, time()
+    actor: Principal | None = getattr(request.state, "principal", None)
     with engine.begin() as conn:
-        conn.execute(policies.insert().values(id=ident, spec=body.model_dump(), created_at=created_at))
+        conn.execute(policies.insert().values(
+            id=ident, spec=body.model_dump(), created_at=created_at,
+            created_by=actor.principal if actor else None, created_tenant=actor.tenant if actor else None,
+        ))
     return PolicyVersion(id=ident, created_at=created_at, **body.model_dump())
 
 
@@ -92,6 +96,9 @@ def approve_policy(
             service_metadata.c.key == "job_queue_lock",
         ).values(value="1"))
         read_version(conn, policy_id)
+        author = conn.scalar(select(policies.c.created_by).where(policies.c.id == policy_id))
+        if principal is not None and author == principal.principal:
+            raise HTTPException(403, "Independent policy reviewer required")
         row = conn.execute(select(policy_approvals).where(
             policy_approvals.c.policy_id == policy_id,
         )).mappings().first()

@@ -139,6 +139,7 @@ class RuntimeMiddleware:
             if admission.denied is not None:
                 await quota_response(admission.denied, admission.retry_after)
                 return
+            scope.setdefault("state", {})["resource_budget"] = admission.budget
             max_bytes = admission.budget.media_body_bytes if scope["path"].startswith("/v1/media/") else MAX_BODY_BYTES
             await self.dispatch(scope, receive, measure, observe, max_bytes)
         finally:

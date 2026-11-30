@@ -42,6 +42,7 @@
         <a href="#graph" data-view="graph">Safety graph</a>
         <a href="#provenance" data-view="provenance">Decision provenance</a>
         <a href="#policy" data-view="policy">Policy studio</a>
+        <a href="#simulation" data-view="simulation">Policy simulation</a>
         <a href="#models" data-view="models">Model registry</a>
         <a href="#evaluation" data-view="evaluation">Evaluation laboratory</a>
         <a href="#benchmarks" data-view="benchmarks">Benchmark comparison</a>
@@ -266,6 +267,42 @@
           </form>
 <p id="policy-status" role="status"></p><pre id="policy-result" hidden tabindex="0" aria-label="Results"></pre>
         </section>
+        <section aria-labelledby="policy-approval-title">
+          <h2 id="policy-approval-title">Version approval</h2>
+          <form id="policy-approval-form">
+            <div class="fields">
+              <div><label for="policy-review-id">Version to review</label><input id="policy-review-id" required maxlength="32" pattern="[a-f0-9]{32}"></div>
+              <div><label for="policy-operator">Policy operator key</label><input id="policy-operator" type="password" autocomplete="off"></div>
+            </div>
+            <div class="button-row">
+              <button value="inspect" class="secondary">Check policy approval</button>
+              <button value="approved">Approve policy</button>
+              <button value="rejected" class="secondary">Reject policy</button>
+            </div>
+          </form>
+          <p id="policy-review-status" role="status"></p>
+          <dl id="policy-review-summary" class="stats"></dl>
+        </section>
+      </article>
+      <article data-views="simulation" hidden>
+        <h1>Policy simulation</h1>
+        <section aria-labelledby="simulation-title">
+          <h2 id="simulation-title">Compare a scenario</h2>
+          <form id="simulation-form">
+            <div class="fields">
+              <div><label for="simulation-baseline">Baseline policy version</label><input id="simulation-baseline" required maxlength="32" pattern="[a-f0-9]{32}"></div>
+              <div><label for="simulation-candidate">Candidate policy version</label><input id="simulation-candidate" required maxlength="32" pattern="[a-f0-9]{32}"></div>
+            </div>
+            <label for="simulation-signals">Scenario signals (comma-separated)</label>
+            <input id="simulation-signals" maxlength="512" placeholder="possible_email">
+            <button>Compare and simulate</button>
+          </form>
+          <p id="simulation-status" role="status"></p>
+          <dl id="simulation-summary" class="stats"></dl>
+          <div class="table-wrap" aria-label="Policy version differences" tabindex="0" id="simulation-table" hidden>
+            <table><thead><tr><th scope="col">Signal</th><th scope="col">Weight change</th><th scope="col">Baseline contribution</th><th scope="col">Candidate contribution</th></tr></thead><tbody id="simulation-rows"></tbody></table>
+          </div>
+        </section>
       </article>
       <article data-views="models" hidden>
         <h1>Model registry</h1>
@@ -293,6 +330,20 @@
           </form>
           <p id="model-status" role="status"></p>
           <pre id="model-result" hidden tabindex="0" aria-label="Results"></pre>
+        </section>
+        <section aria-labelledby="model-review-title">
+          <h2 id="model-review-title">Review model version</h2>
+          <form id="model-review-form">
+            <div class="fields">
+              <div><label for="model-review-digest">Digest to review</label><input id="model-review-digest" required maxlength="64" pattern="[a-f0-9]{64}"></div>
+              <div><label for="model-review-action">Review action</label><select id="model-review-action"><option value="approve_advisory">Approve advisory use</option><option value="reject">Reject candidate</option><option value="revoke">Revoke approval</option></select></div>
+              <div><label for="model-valid-days">Advisory validity in days</label><input id="model-valid-days" type="number" min="1" max="90" value="30" required></div>
+            </div>
+            <label for="model-review-reason">Model review reason</label><input id="model-review-reason" maxlength="400" required>
+            <button>Record model review</button>
+          </form>
+          <p id="model-review-status" role="status"></p>
+          <pre id="model-review-result" hidden tabindex="0" aria-label="Model review result"></pre>
         </section>
       </article>
       <article data-views="evaluation" hidden>
@@ -561,6 +612,13 @@
               <div><label for="budget-concurrency">Concurrent requests</label><input id="budget-concurrency" name="concurrent_requests" type="number" min="1" max="32" required></div>
               <div><label for="budget-pending">Pending jobs</label><input id="budget-pending" name="pending_jobs" type="number" min="1" max="1000" required></div>
               <div><label for="budget-active">Active jobs</label><input id="budget-active" name="active_jobs" type="number" min="1" max="3" required></div>
+              <div><label for="budget-inference">Concurrent inference</label><input id="budget-inference" name="inference_concurrency" type="number" min="1" max="8" required></div>
+              <div><label for="budget-batch">Moderation batch size</label><input id="budget-batch" name="moderation_batch_size" type="number" min="1" max="16" required></div>
+              <div><label for="budget-evaluations">Evaluation sample limit</label><input id="budget-evaluations" name="evaluation_samples" type="number" min="2" max="32" required></div>
+              <div><label for="budget-shadow">Candidate sampling cap (%)</label><input id="budget-shadow" name="candidate_sample_percent" type="number" min="0" max="100" required></div>
+              <div><label for="budget-media-duration">Media job seconds</label><input id="budget-media-duration" name="media_job_seconds" type="number" min="1" max="180" required></div>
+              <div><label for="budget-webhook">Webhook attempts</label><input id="budget-webhook" name="webhook_attempts" type="number" min="1" max="5" required></div>
+              <div><label for="budget-retention">Job retention seconds</label><input id="budget-retention" name="job_retention_seconds" type="number" min="60" max="86400" required></div>
               <div><label for="budget-media">Encoded media body bytes</label><input id="budget-media" name="media_body_bytes" type="number" min="1024" max="8388608" required></div>
             </div>
             <button>Save resource budget</button>

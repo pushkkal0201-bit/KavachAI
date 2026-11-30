@@ -197,6 +197,13 @@ export interface ResourceBudget {
   pending_jobs: number;
   active_jobs: number;
   media_body_bytes: number;
+  inference_concurrency: number;
+  moderation_batch_size: number;
+  evaluation_samples: number;
+  candidate_sample_percent: number;
+  media_job_seconds: number;
+  webhook_attempts: number;
+  job_retention_seconds: number;
 }
 
 export interface ResourceUsage {
@@ -207,6 +214,7 @@ export interface ResourceUsage {
   pending_jobs: number;
   active_jobs: number;
   completed_jobs: number;
+  active_inference: number;
   failed_jobs: number;
 }
 
@@ -401,6 +409,60 @@ export class KavachClient {
 
   releaseEvidence(signal?: AbortSignal): Promise<Record<string, unknown>> {
     return this.send("GET", "/v1/release-evidence", undefined, signal);
+  }
+
+  evaluate(dataset: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("POST", "/v1/evaluations", dataset, signal);
+  }
+
+  listEvaluations(signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    return this.send("GET", "/v1/evaluations", undefined, signal);
+  }
+
+  compareEvaluations(baseline: string, candidate: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("GET", `/v1/evaluations/${resourceId(baseline)}/compare/${resourceId(candidate)}`, undefined, signal);
+  }
+
+  listModelVersions(operatorKey: string, family?: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    return this.send("GET", withQuery("/v1/model-lifecycle/versions", { family }), undefined, signal, {
+      "X-Operator-Key": operatorKey,
+    });
+  }
+
+  registerModelArtifact(manifest: Record<string, unknown>, operatorKey: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("POST", "/v1/models", manifest, signal, { "X-Operator-Key": operatorKey });
+  }
+
+  submitModelVersion(card: Record<string, unknown>, operatorKey: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("POST", "/v1/model-lifecycle/versions", card, signal, { "X-Operator-Key": operatorKey });
+  }
+
+  reviewModelVersion(digest: string, decision: Record<string, unknown>, operatorKey: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw new TypeError("Expected a lowercase SHA-256 digest");
+    return this.send("POST", `/v1/model-lifecycle/versions/${digest}/review`, decision, signal, {
+      "X-Operator-Key": operatorKey,
+    });
+  }
+
+  listDeployments(operatorKey: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    return this.send("GET", "/v1/deployments", undefined, signal, { "X-Operator-Key": operatorKey });
+  }
+
+  createDeployment(configuration: Record<string, unknown>, operatorKey: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("POST", "/v1/deployments", configuration, signal, { "X-Operator-Key": operatorKey });
+  }
+
+  deploymentHealth(id: string, operatorKey: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("GET", `/v1/deployments/${resourceId(id)}/health`, undefined, signal, {
+      "X-Operator-Key": operatorKey,
+    });
+  }
+
+  transitionDeployment(id: string, transition: Record<string, unknown>, operatorKey: string,
+    signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.send("POST", `/v1/deployments/${resourceId(id)}/transitions`, transition, signal, {
+      "X-Operator-Key": operatorKey,
+    });
   }
 
   private jobPath(kind: MediaKind | "text", id: string): string {

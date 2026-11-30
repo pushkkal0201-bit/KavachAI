@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import secrets
 
 import pytest
@@ -109,7 +110,9 @@ def test_separate_tenant_databases_and_binding(tmp_path, monkeypatch):
 
 def test_policy_approval_gate_and_version_comparison(tmp_path, monkeypatch):
     config, tokens, _ = keyfile(tmp_path, "tenant-a")
-    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'approval.db'}")
+    monkeypatch.setenv("KAVACH_DATABASE_URL", os.getenv(
+        "KAVACH_POLICY_TEST_DATABASE", f"sqlite:///{tmp_path / 'approval.db'}",
+    ))
     monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(config))
     monkeypatch.setenv("KAVACH_POLICY_APPROVAL_REQUIRED", "true")
     monkeypatch.setenv("KAVACH_OPERATOR_KEY", "operator-fixture-key")
@@ -125,6 +128,11 @@ def test_policy_approval_gate_and_version_comparison(tmp_path, monkeypatch):
             "weights": {"possible_email": 8}, "escalation_threshold": 7,
         }).raise_for_status().json()
         path = f"/v1/policies/{candidate['id']}"
+        self_authored = client.post("/v1/policies", headers=admin, json={
+            "weights": {"possible_email": 6}, "escalation_threshold": 7,
+        }).raise_for_status().json()
+        assert client.post(f"/v1/policies/{self_authored['id']}/approval",
+                           headers=admin, json={"status": "approved"}).status_code == 403
         assert client.put(f"{path}/activate", headers=manager).status_code == 409
         assert client.post(f"{path}/approval", headers=manager, json={"status": "approved"}).status_code == 403
         approved = client.post(f"{path}/approval", headers=admin, json={"status": "approved"})

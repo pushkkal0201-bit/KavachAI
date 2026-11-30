@@ -3,12 +3,14 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from prometheus_client import Counter
+from sqlalchemy.exc import SQLAlchemyError
 
 from cache import ModerationCache
 from typing import TypeVar
 
 from config import Settings
 from core import ModerationResult, TextClassifier
+from governor import Governor, QuotaExhausted
 from text_routing import ContextAssessment, TextRouter
 
 T = TypeVar("T")
@@ -16,12 +18,14 @@ INFERENCE_LIMITS = Counter("kavach_inference_limits_total", "Inference limits re
 
 
 class Inference:
-    def __init__(self, classifier: TextClassifier, settings: Settings, cache: ModerationCache | None = None) -> None:
+    def __init__(self, classifier: TextClassifier, settings: Settings, cache: ModerationCache | None = None,
+                 governor: Governor | None = None) -> None:
         self.classifier = classifier
         self.cache = cache
         self.timeout = settings.inference_timeout
         self.capacity = settings.inference_workers
         self.active = 0
+        self.governor = governor
         self.pool = ThreadPoolExecutor(max_workers=self.capacity)
 
     def run(self, text: str, use_cache: bool) -> ModerationResult:
@@ -46,6 +50,14 @@ class Inference:
             return assessment
 
     async def dispatch(self, run: Callable[[], T]) -> T:
+        if self.governor is not None:
+            try:
+                budget = await asyncio.to_thread(self.governor.budget)
+            except SQLAlchemyError:
+                raise InferenceUnavailable("Inference budget unavailable") from None
+            if self.active >= budget.inference_concurrency:
+                INFERENCE_LIMITS.labels("tenant_budget").inc()
+                raise QuotaExhausted("inference_concurrency")
         if self.active >= self.capacity:
             INFERENCE_LIMITS.labels("capacity").inc()
             raise InferenceUnavailable("Inference capacity unavailable")

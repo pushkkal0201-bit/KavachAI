@@ -345,6 +345,12 @@ At [cd671a7](https://github.com/pushkkal0201-bit/KavachAI/commit/cd671a7a75b43a7
 
 The staged runtime and initial shared API profile were added subsequently; consult their current CI and the development log before claiming verification. Passing dependency audits do not establish container security clearance.
 
+The managed governance increment passed 130 Linux API tests with 16
+optional skips, 19 Playwright browser tests with one optional audio
+fixture skip, three Python SDK tests, and eight TypeScript tests against
+a live API. Coverage included SQLite, PostgreSQL 17, separate Redis
+instances, and CPU ONNX exercises. See the [development evidence](DEVELOPMENT_PLAN.md).
+
 <details>
 <summary><b>Additional synthetic workload timings</b></summary>
 
@@ -390,6 +396,8 @@ The opt-in managed identity profile supports scoped, expiring credentials
 and independently approved role changes. An optional tenant Resource
 Governor enforces request, queue and media body budgets in each bound
 database. [Identity and resource configuration](docs/tenant-authorization.md)
+· [CPU governance demonstration](docs/governance-demo.md)
+· [Release Trust Center](docs/release-trust-center.md)
 
 ## Developer SDKs and testing
 

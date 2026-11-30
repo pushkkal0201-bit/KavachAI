@@ -15,6 +15,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from governor import read_budget
 from storage import decision_idempotency, service_metadata, webhook_deliveries
 
 MAX_ATTEMPTS = 5
@@ -54,7 +55,7 @@ class Lease:
     payload: dict
 
 
-def claim(engine: Engine, destination: str) -> Lease | None:
+def claim(engine: Engine, destination: str, *, governed: bool = False) -> Lease | None:
     now = time()
     with engine.begin() as conn:
         lock_delivery(conn)
@@ -67,7 +68,8 @@ def claim(engine: Engine, destination: str) -> Lease | None:
         ).order_by(webhook_deliveries.c.available_at, webhook_deliveries.c.id).limit(1)).first()
         if row is None:
             return None
-        if row.attempts >= MAX_ATTEMPTS:
+        attempts = read_budget(conn).webhook_attempts if governed else MAX_ATTEMPTS
+        if row.attempts >= attempts:
             conn.execute(update(webhook_deliveries).where(webhook_deliveries.c.id == row.id)
                          .values(status="failed", lease_token=None))
             return None
@@ -78,12 +80,13 @@ def claim(engine: Engine, destination: str) -> Lease | None:
         return lease
 
 
-def finish(engine: Engine, lease: Lease, result: DeliveryStatus) -> None:
+def finish(engine: Engine, lease: Lease, result: DeliveryStatus, *, governed: bool = False) -> None:
     now = time()
-    status = "queued" if result == "retry" and lease.attempts < MAX_ATTEMPTS else (
-        "sent" if result == "sent" else "failed"
-    )
     with engine.begin() as conn:
+        attempts = read_budget(conn).webhook_attempts if governed else MAX_ATTEMPTS
+        status = "queued" if result == "retry" and lease.attempts < attempts else (
+            "sent" if result == "sent" else "failed"
+        )
         updated = conn.execute(update(webhook_deliveries).where(
             webhook_deliveries.c.id == lease.event, webhook_deliveries.c.lease_token == lease.token,
             webhook_deliveries.c.available_at > now,
@@ -119,7 +122,8 @@ def purge(engine: Engine) -> None:
         conn.execute(delete(webhook_deliveries).where(webhook_deliveries.c.expires_at <= now))
 
 
-async def run_delivery_worker(engine: Engine, stop: asyncio.Event, url: str | None, secret: bytes) -> None:
+async def run_delivery_worker(engine: Engine, stop: asyncio.Event, url: str | None, secret: bytes,
+                              *, governed: bool = False) -> None:
     destination = hashlib.sha256(url.encode()).hexdigest() if url else None
     next_purge = 0.0
     async with httpx.AsyncClient(timeout=4, trust_env=False, follow_redirects=False) as client:
@@ -129,10 +133,10 @@ async def run_delivery_worker(engine: Engine, stop: asyncio.Event, url: str | No
                     await asyncio.to_thread(purge, engine)
                     next_purge = time() + 60
                 if url and destination:
-                    lease = await asyncio.to_thread(claim, engine, destination)
+                    lease = await asyncio.to_thread(claim, engine, destination, governed=governed)
                     if lease:
                         result = await deliver(client, url, secret, lease)
-                        await asyncio.to_thread(finish, engine, lease, result)
+                        await asyncio.to_thread(finish, engine, lease, result, governed=governed)
                         continue
             except SQLAlchemyError:
                 DELIVERIES.labels("database_error").inc()

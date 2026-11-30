@@ -22,6 +22,7 @@ from decision_signing import DecisionSigner, Signature, VerificationStatus
 from deployment_guardian import State as DeploymentState
 from deployment_guardian import read_current, runtime_pair
 from evaluation_api import RunId
+from governor import Budget
 from guardrails import SIGNALS, LocalGuardrailProvider, Signal, Stage, assess
 from inference import Inference
 from jobs import JobKind, JobQueue
@@ -390,6 +391,9 @@ async def create_decision(
     body: DecisionRequest, request: Request, engine: Database,
     idempotency_key: Annotated[str | None, Header(pattern=r"^[a-zA-Z0-9_.-]{8,128}$")] = None,
 ) -> JSONResponse:
+    budget: Budget | None = getattr(request.state, "resource_budget", None)
+    if budget is not None and body.image is not None and len(body.image.data) > budget.media_body_bytes:
+        raise HTTPException(413, "Encoded image exceeds the tenant media cap")
     settings: Settings = request.app.state.settings
     principal: Principal | None = getattr(request.state, "principal", None)
     idempotency = None

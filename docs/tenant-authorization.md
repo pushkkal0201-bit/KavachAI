@@ -34,7 +34,8 @@ are scoped to the actor. Keep health and metrics on an internal network.
 Set `KAVACH_POLICY_APPROVAL_REQUIRED=true` to require approval before policy
 activation. A policy manager can create, simulate and compare immutable
 versions. An administrator with the operator key can record an approval or
-rejection at `POST /v1/policies/{id}/approval`. A resolved version stays
+rejection. Named authors cannot review their own newly created versions.
+Submit the decision at `POST /v1/policies/{id}/approval`. A resolved version stays
 immutable. Activate or roll back to an approved version. Compare versions
 using `GET /v1/policies/{id}/compare/{candidate_id}`.
 
@@ -192,6 +193,13 @@ replaces the full configuration, applying defaults to omitted fields.
 | `concurrent_requests` | 16 | 1–32 per tenant and API process |
 | `pending_jobs` | 100 | 1–1000, subject to existing queue limits |
 | `active_jobs` | 3 | 1–3 leases per tenant database |
+| `inference_concurrency` | 8 | 1–8 per process, subject to configured executor capacity |
+| `moderation_batch_size` | 16 | 1–16 items |
+| `evaluation_samples` | 32 | 2–32 samples per submission |
+| `candidate_sample_percent` | 100 | 0–100%, capped by the deployment stage |
+| `media_job_seconds` | 180 | 1–180 seconds, subject to existing media limits |
+| `webhook_attempts` | 5 | 1–5 attempts per delivery |
+| `job_retention_seconds` | 86400 | 60–86400 seconds, subject to existing retention |
 | `media_body_bytes` | 8388608 | 1024–8388608 bytes of encoded request body |
 
 The request limit uses a single fixed minute window per tenant database,
@@ -207,9 +215,12 @@ The request concurrency cap applies after authentication to the governed
 API path. Multiple API processes each enforce their own concurrency cap.
 Separate queue workers and bounded backend settings constrain each tenant's
 application resources in a shared host process. Use operating-system
-resource controls for CPU, memory, and host isolation. Dedicated controls
-for inference concurrency allocation, evaluation execution, batch size,
-candidate sampling, webhooks and storage remain open.
+resource controls for CPU, memory, and host isolation. Dedicated request limits govern authenticated inference, moderation batches,
+evaluation sample counts, candidate sampling, media worker duration and
+webhook retries. Admission reports 429 for exhausted request, job,
+inference, batch and evaluation budgets. CPU work already executing in a
+thread may finish after a response or job deadline. Broad storage
+accounting, webhook queue admission and distributed scheduling remain open.
 
 ### Identity Center
 

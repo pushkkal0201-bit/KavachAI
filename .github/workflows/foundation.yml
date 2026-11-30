@@ -26,7 +26,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt ruff mypy
       - run: python -m ruff check --select E4,E7,E9,F .
-      - run: python -m mypy --follow-imports=silent --ignore-missing-imports main.py activity.py advanced.py artifacts.py authorization.py browser_sessions.py audio.py audio_model.py audio_worker.py cache.py config.py core.py credential_scopes.py decision_delivery.py decision_graph.py decision_signing.py deployment_guardian.py drift_monitoring.py evaluation.py evaluation_api.py guardrail_adapters.py guardrail_pipeline.py guardrails.py governor.py image_analysis.py image_inference.py identity.py inference.py jobs.py media.py model_lifecycle.py operations.py opa_parity.py policies.py privacy.py privacy_detection.py privacy_engine.py release_evidence.py reviews.py runtime.py shadow.py shared_tenants.py storage.py structured_output.py text_routing.py unified.py video.py checkpoint_parity.py
+      - run: python -m mypy --follow-imports=silent --ignore-missing-imports main.py activity.py advanced.py artifact_verification.py artifacts.py authorization.py browser_sessions.py audio.py audio_model.py audio_worker.py cache.py config.py core.py credential_scopes.py demo_governance.py decision_delivery.py decision_graph.py decision_signing.py deployment_guardian.py drift_monitoring.py evaluation.py evaluation_api.py guardrail_adapters.py guardrail_pipeline.py guardrails.py governor.py image_analysis.py image_inference.py identity.py inference.py jobs.py media.py model_lifecycle.py operations.py opa_parity.py policies.py privacy.py privacy_detection.py privacy_engine.py release_evidence.py reviews.py runtime.py shadow.py shared_tenants.py storage.py structured_output.py text_routing.py unified.py video.py checkpoint_parity.py
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-eng
         if: runner.os == 'Linux'
       - run: python -m pytest -q
@@ -37,6 +37,11 @@ jobs:
           node-version: '22'
       - run: npm ci && npm test
         working-directory: sdk-typescript
+      - name: Run the live two-tenant governance example
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install -r requirements-signing.txt
+          python demo_governance.py --typescript
   container:
     name: container (${{ matrix.profile }})
     strategy:
@@ -200,6 +205,7 @@ jobs:
           KAVACH_BROWSER_SETTINGS_SCREENSHOT_PREFIX: settings
           KAVACH_BROWSER_IDENTITY_CENTER_SCREENSHOT_PREFIX: identity-center
           KAVACH_BROWSER_RELEASE_SCREENSHOT_PREFIX: release-trust-center
+          KAVACH_BROWSER_POLICY_SCREENSHOT_PREFIX: policy-simulation
       - uses: actions/upload-artifact@v4
         with:
           name: operations-dashboard
@@ -219,6 +225,8 @@ jobs:
             p0/identity-center-1240.png
             p0/release-trust-center-390.png
             p0/release-trust-center-1240.png
+            p0/policy-simulation-390.png
+            p0/policy-simulation-1240.png
           if-no-files-found: error
 
   cpu-model-smoke:

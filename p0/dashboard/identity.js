@@ -315,12 +315,13 @@ async function loadIdentityBudget() {
   displayFields("identity-usage", [
     ["Window start", eventTime(usage.window_started_at)], ["Admitted requests", usage.accepted_requests],
     ["Admission denials", usage.rejected_requests], ["Pending jobs", usage.pending_jobs],
-    ["Active jobs", usage.active_jobs], ["Completed jobs", usage.completed_jobs], ["Failed jobs", usage.failed_jobs],
+    ["Active jobs", usage.active_jobs], ["Active inference", usage.active_inference], ["Completed jobs", usage.completed_jobs], ["Failed jobs", usage.failed_jobs],
   ]);
   chart("identity-utilization", {
     "Request budget": Math.min(1, usage.accepted_requests / usage.budget.requests_per_minute),
     "Pending job budget": Math.min(1, usage.pending_jobs / usage.budget.pending_jobs),
     "Active job budget": Math.min(1, usage.active_jobs / usage.budget.active_jobs),
+    "Inference budget": Math.min(1, usage.active_inference / usage.budget.inference_concurrency),
   });
   form.hidden = false;
 }

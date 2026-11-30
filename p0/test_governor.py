@@ -89,3 +89,66 @@ def test_concurrent_request_quota_releases_capacity(tmp_path, monkeypatch):
             release.set()
         assert running.result(timeout=5).status_code == 200
         assert api.get("/v1/status", headers=keys["developer"]).status_code == 200
+
+
+def test_inference_batch_evaluation_and_webhook_budgets(tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    from decision_delivery import claim, enqueue, finish
+    from storage import webhook_deliveries
+    from test_evaluation import fixture
+
+    path, keys, _ = keyfile(tmp_path, "inference-budget")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", f"sqlite:///{tmp_path / 'inference.db'}")
+    monkeypatch.setenv("KAVACH_RESOURCE_GOVERNOR", "true")
+    monkeypatch.setenv("KAVACH_INFERENCE_WORKERS", "2")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    command.upgrade(Config("alembic.ini"), "head")
+    entered, release = Event(), Event()
+    original = Inference.run
+
+    def hold(inference, text, use_cache):
+        entered.set()
+        if not release.wait(5):
+            raise RuntimeError("Test inference did not release")
+        return original(inference, text, use_cache)
+
+    monkeypatch.setattr(Inference, "run", hold)
+    with TestClient(app) as api, ThreadPoolExecutor(max_workers=1) as pool:
+        url = "/v1/resources/budget"
+        admin, developer = keys["administrator"], keys["developer"]
+        api.put(url, headers=admin, json={
+            "inference_concurrency": 1, "moderation_batch_size": 1,
+            "evaluation_samples": 2, "webhook_attempts": 1, "media_job_seconds": 3,
+        }).raise_for_status()
+        batch = api.post("/v1/moderate/batch", headers=developer, json={"items": [
+            {"text": "Garden"}, {"text": "Library"},
+        ]})
+        assert batch.status_code == 429 and batch.json()["quota"] == "moderation_batch_size"
+        evaluation = api.post("/v1/evaluations", headers=keys["ml_engineer"], json=fixture())
+        assert evaluation.status_code == 429 and evaluation.json()["quota"] == "evaluation_samples"
+        running = pool.submit(api.post, "/v1/moderate", headers=developer, json={"text": "Garden"})
+        try:
+            assert entered.wait(5)
+            blocked = api.post("/v1/moderate", headers=developer, json={"text": "Library"})
+            assert blocked.status_code == 429 and blocked.json()["quota"] == "inference_concurrency"
+            assert api.get(url, headers=admin).json()["active_inference"] == 1
+        finally:
+            release.set()
+        assert running.result(timeout=5).status_code == 200
+        assert api.get(url, headers=admin).json()["active_inference"] == 0
+
+        queue = app.state.queue
+        queue.submit("Synthetic encoded media placeholder", "video")
+        assert queue.claim("video").process_seconds == 3
+        engine, destination = app.state.storage.engine, "https://example.invalid/deliver"
+        decision = api.post("/v1/decisions", headers=developer, json={"text": "Gardens are open."}).json()
+        with engine.begin() as conn:
+            enqueue(conn, destination, decision["id"], decision["review_id"], time())
+        lease = claim(engine, sha256(destination.encode()).hexdigest(), governed=True)
+        assert lease is not None
+        finish(engine, lease, "retry", governed=True)
+        with engine.connect() as conn:
+            row = conn.execute(webhook_deliveries.select()).one()
+        assert row.status == "failed" and row.attempts == 1

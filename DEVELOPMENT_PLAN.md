@@ -621,3 +621,34 @@ validation for the actual deployment.
   [Release Trust Center](docs/release-trust-center.md)
 - All ten Foundation jobs passed for the Identity Center increment.
   [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46368024350)
+
+### Expanded governance controls and reproducible CPU demonstration
+
+- Expanded runtime tenant budgets for inference concurrency, moderation
+  batch size, evaluation samples, candidate sampling, media job duration,
+  job retention and webhook attempts. Existing caps remain in force.
+  Integration observes concurrent inference denial, quota release, batch
+  and evaluation limits, claimed media deadlines and webhook retry bounds.
+- Added named policy author attribution in migration 0026, denial of
+  self-review for newly attributed policy versions, a comparative Policy
+  Simulation workspace and model review controls. SQLite and PostgreSQL 17
+  policy approval tests passed. Desktop/mobile verified policy comparison
+  and approval. Model browser coverage verifies ML engineer denial and
+  independent rejection.
+- Local runtime regression passed 130 tests with 16 optional skips using
+  SQLite, PostgreSQL 17, separate named-ACL Redis 7.4 instances, signing and
+  ONNX profiles. Browser regression passed 19 with one optional audio
+  fixture skip. A controlled outage disabled connections and terminated
+  existing sessions for one synthetic PostgreSQL database. Its requests
+  failed closed, the other tenant remained available, and re-enabling
+  connections restored access.
+- The CPU demo verified identity, quota, signing, media evidence, audit,
+  policy approval, cross-tenant lookup denial and both SDKs over a live
+  gateway. It used a recovered Foundation bundle containing 53 blockers
+  and verified that production eligibility stayed false. The separate
+  ONNX fixture observed one scored sample in each of shadow and canary,
+  and an 8.85 ms advisory rollback HTTP request. These measurements are
+  specific to the constant-logit synthetic graphs.
+  [Demonstration and setup](docs/governance-demo.md)
+- The release and SDK increment passed all ten Foundation jobs.
+  [Foundation](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46369223538)

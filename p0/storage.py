@@ -107,6 +107,8 @@ policies = Table(
     "review_policies", metadata,
     Column("id", String(32), primary_key=True),
     Column("spec", JSON, nullable=False),
+    Column("created_by", String(64)),
+    Column("created_tenant", String(64)),
     Column("created_at", Float, nullable=False),
 )
 

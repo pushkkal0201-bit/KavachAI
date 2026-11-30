@@ -54,13 +54,13 @@ class ShadowRunner:
         self.gap = settings.shadow_disagreement_gap
         self.task: asyncio.Task[None] | None = None
 
-    def observe(self, text: str, primary_scores: dict[str, float]) -> None:
+    def observe(self, text: str, primary_scores: dict[str, float], *, sample_cap: int = 100) -> None:
         if not primary_scores:
             return
         if self.inference.active or (self.task is not None and not self.task.done()):
             OUTCOMES.labels("busy").inc()
             return
-        self.task = asyncio.create_task(self.measure(text, primary_scores.copy()))
+        self.task = asyncio.create_task(self.measure(text, primary_scores.copy(), sample_cap=sample_cap))
 
     def eligibility(self) -> tuple[dict[str, str], Deployment | None, int] | None:
         with self.engine.connect() as conn:
@@ -76,7 +76,7 @@ class ShadowRunner:
                        else deployment.config.stages[deployment.stage])
         return version.card.labels, deployment, percent
 
-    async def measure(self, text: str, primary_scores: dict[str, float]) -> None:
+    async def measure(self, text: str, primary_scores: dict[str, float], *, sample_cap: int = 100) -> None:
         started = perf_counter()
         try:
             selected = await asyncio.to_thread(self.eligibility)
@@ -85,7 +85,7 @@ class ShadowRunner:
                 return
             labels, deployment, percent = selected
             sample = hmac.digest(self.secret, text.encode("utf-8", errors="surrogatepass"), "sha256")
-            if int.from_bytes(sample[:8], "big") >= (2 ** 64 * percent // 100):
+            if int.from_bytes(sample[:8], "big") >= (2 ** 64 * min(percent, sample_cap) // 100):
                 return
             outcome: Outcome = "failed"
             disagreed = False

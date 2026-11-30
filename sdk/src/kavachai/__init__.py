@@ -150,6 +150,45 @@ class KavachClient:
     def safety_graph(self, ident: str) -> dict:
         return self._request("GET", f"/v1/decisions/{self._resource_id(ident)}/graph")
 
+    def evaluate(self, dataset: dict) -> dict:
+        return self._request("POST", "/v1/evaluations", json=dataset)
+
+    def list_evaluations(self) -> list[dict]:
+        return self._request("GET", "/v1/evaluations")
+
+    def compare_evaluations(self, baseline: str, candidate: str) -> dict:
+        return self._request("GET", f"/v1/evaluations/{self._resource_id(baseline)}/compare/{self._resource_id(candidate)}")
+
+    def list_model_versions(self, operator_key: str, *, family: str | None = None) -> list[dict]:
+        return self._request("GET", "/v1/model-lifecycle/versions", headers={"X-Operator-Key": operator_key},
+                             params={"family": family} if family is not None else None)
+
+    def register_model_artifact(self, manifest: dict, operator_key: str) -> dict:
+        return self._request("POST", "/v1/models", headers={"X-Operator-Key": operator_key}, json=manifest)
+
+    def submit_model_version(self, card: dict, operator_key: str) -> dict:
+        return self._request("POST", "/v1/model-lifecycle/versions", headers={"X-Operator-Key": operator_key}, json=card)
+
+    def review_model_version(self, digest: str, decision: dict, operator_key: str) -> dict:
+        if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError("Expected a lowercase SHA-256 digest")
+        return self._request("POST", f"/v1/model-lifecycle/versions/{digest}/review",
+                             headers={"X-Operator-Key": operator_key}, json=decision)
+
+    def list_deployments(self, operator_key: str) -> list[dict]:
+        return self._request("GET", "/v1/deployments", headers={"X-Operator-Key": operator_key})
+
+    def create_deployment(self, configuration: dict, operator_key: str) -> dict:
+        return self._request("POST", "/v1/deployments", headers={"X-Operator-Key": operator_key}, json=configuration)
+
+    def deployment_health(self, ident: str, operator_key: str) -> dict:
+        return self._request("GET", f"/v1/deployments/{self._resource_id(ident)}/health",
+                             headers={"X-Operator-Key": operator_key})
+
+    def transition_deployment(self, ident: str, transition: dict, operator_key: str) -> dict:
+        return self._request("POST", f"/v1/deployments/{self._resource_id(ident)}/transitions",
+                             headers={"X-Operator-Key": operator_key}, json=transition)
+
     @staticmethod
     def _resource_id(ident: str) -> str:
         if re.fullmatch(r"[0-9a-f]{32}", ident) is None:

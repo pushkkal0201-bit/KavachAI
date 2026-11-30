@@ -2,7 +2,7 @@
 
 const views = new Set([
   "overview", "text", "image", "audio", "video", "guardrails", "privacy",
-  "reviews", "decisions", "graph", "provenance", "policy", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "identity", "settings", "release",
+  "reviews", "decisions", "graph", "provenance", "policy", "simulation", "models", "evaluation", "benchmarks", "deployments", "monitoring", "jobs", "activity", "audit", "integrations", "identity", "settings", "release",
 ]);
 const preferences = document.documentElement.dataset;
 
@@ -300,11 +300,14 @@ submit("policy-form", "policy-status", async (event) => {
 });
 
 let operatorKey = "";
-submit("model-form", "model-status", async (event) => {
-  reset("model-result");
+function modelOperatorHeaders() {
   if (value("operator-key")) operatorKey = value("operator-key");
   element("operator-key").value = "";
-  const headers = { "X-Operator-Key": operatorKey };
+  return { "X-Operator-Key": operatorKey };
+}
+submit("model-form", "model-status", async (event) => {
+  reset("model-result");
+  const headers = modelOperatorHeaders();
   const digest = value("model-digest").trim();
   if (event.submitter === element("models-register")) {
     show("model-result", await post("/v1/models", JSON.parse(value("model-manifest")), headers));
@@ -884,4 +887,62 @@ submit("release-form", "release-status", async () => {
     }
   }
   return report.findings.length ? "Container evidence loaded. Release gates remain active." : "No scanner blockers in this image.";
+});
+
+
+submit("policy-approval-form", "policy-review-status", async (event) => {
+  const policy = value("policy-review-id");
+  const action = event.submitter.value;
+  const path = `/v1/policies/${encodeURIComponent(policy)}/approval`;
+  element("policy-review-summary").replaceChildren();
+  const key = element("policy-operator");
+  const operator = key.value;
+  key.value = "";
+  if (action !== "inspect" && !confirm(`Record this policy version as ${action}?`)) return;
+  const result = action === "inspect" ? await request(path) : await post(path, { status: action }, { "X-Operator-Key": operator });
+  if (!result) return "This version has no recorded decision.";
+  displayFields("policy-review-summary", [
+    ["Status", result.status], ["Reviewer", result.resolved_by],
+    ["Recorded", new Date(result.resolved_at * 1000).toLocaleString()],
+  ]);
+  return action === "inspect" ? "Policy approval loaded." : "Policy approval decision recorded.";
+});
+
+submit("simulation-form", "simulation-status", async () => {
+  const baseline = value("simulation-baseline");
+  const candidate = value("simulation-candidate");
+  const signals = value("simulation-signals").split(",").map((signal) => signal.trim()).filter(Boolean);
+  const rows = element("simulation-rows");
+  rows.replaceChildren();
+  element("simulation-summary").replaceChildren();
+  element("simulation-table").hidden = true;
+  const [diff, previous, next] = await Promise.all([
+    request(`/v1/policies/${encodeURIComponent(baseline)}/compare/${encodeURIComponent(candidate)}`),
+    post("/v1/risk/assess", { signals, policy_id: baseline }),
+    post("/v1/risk/assess", { signals, policy_id: candidate }),
+  ]);
+  displayFields("simulation-summary", [
+    ["Baseline score", previous.score], ["Baseline priority", previous.priority],
+    ["Candidate score", next.score], ["Candidate priority", next.priority],
+    ["Escalation threshold change", diff.escalation_threshold_change],
+  ]);
+  const reported = new Set([...signals, ...Object.keys(diff.weight_changes)]);
+  for (const signal of [...reported].sort()) {
+    const row = rows.insertRow();
+    for (const entry of [signal, diff.weight_changes[signal] || 0, previous.contributions[signal] || 0,
+                         next.contributions[signal] || 0]) addText(row, entry);
+  }
+  element("simulation-table").hidden = !reported.size;
+  return "Advisory simulation completed.";
+});
+
+submit("model-review-form", "model-review-status", async () => {
+  reset("model-review-result");
+  const action = value("model-review-action");
+  if (!confirm("Record this model review decision?")) return;
+  const response = await post(`/v1/model-lifecycle/versions/${encodeURIComponent(value("model-review-digest"))}/review`, {
+    action, reason: value("model-review-reason").trim(), validity_days: Number(value("model-valid-days")),
+  }, modelOperatorHeaders());
+  show("model-review-result", response);
+  return `Model review recorded · ${response.status.replaceAll("_", " ")}`;
 });
