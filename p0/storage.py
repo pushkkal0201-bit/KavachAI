@@ -84,6 +84,7 @@ jobs = Table(
     Column("expires_at", Float, nullable=False),
     Column("lease_token", String(32)),
     Column("lease_until", Float),
+    Column("issuer_credential_id", String(32)),
     Index("ix_jobs_available", "status", "available_at"),
     Index("ix_jobs_kind_available", "kind", "status", "available_at"),
     Index("ix_jobs_expiry", "expires_at"),
@@ -290,6 +291,7 @@ managed_identities = Table(
     Column("principal", String(64), primary_key=True),
     Column("role", String(32), nullable=False),
     Column("active", Integer, nullable=False),
+    Column("role_revision", Integer, nullable=False, server_default="0"),
 )
 
 managed_credentials = Table(
@@ -300,7 +302,8 @@ managed_credentials = Table(
     Column("name", String(80), nullable=False),
     Column("expires_at", Float, nullable=False),
     Column("revoked_at", Float),
-    Column("scopes", JSON),
+    Column("scopes", JSON(none_as_null=True)),
+    Column("scope_version", Integer, nullable=False, server_default="1"),
 )
 
 identity_events = Table(
@@ -308,4 +311,20 @@ identity_events = Table(
     Column("id", String(32), primary_key=True),
     Column("occurred_at", Float, nullable=False),
     Column("event", JSON, nullable=False),
+)
+
+identity_role_changes = Table(
+    "identity_role_changes", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("created_at", Float, nullable=False),
+    Column("record", JSON, nullable=False),
+)
+
+resource_governor = Table(
+    "resource_governor", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("budget", JSON, nullable=False),
+    Column("window", Integer, nullable=False),
+    Column("accepted", Integer, nullable=False),
+    Column("rejected", Integer, nullable=False),
 )

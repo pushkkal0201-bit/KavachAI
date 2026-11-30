@@ -1,52 +1,28 @@
 """Optional managed service credentials within an operator-bound tenant."""
 
-from dataclasses import dataclass
 from hashlib import sha256
+from json import dumps
 from secrets import token_urlsafe
 from time import time
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.engine import Connection, Engine
 
 from authorization import AuthPolicy, Identifier, Principal
+from credential_scopes import LEGACY_SCOPE_NAMES, ROLE_SCOPES, Scope
 from reviews import Database
-from storage import identity_events, managed_credentials, managed_identities, service_metadata
+from storage import identity_events, identity_role_changes, managed_credentials, managed_identities, service_metadata
 
 router = APIRouter(prefix="/v1/identity")
 ManagedRole = Literal["ml_engineer", "reviewer", "developer", "policy_manager", "auditor"]
 TOKEN_PREFIX = "kavach_managed_"
+ScopeList = TypeAdapter(tuple[str, ...])
+SCOPE_NAMES = frozenset(get_args(Scope))
 CredentialId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
-RESOURCES = frozenset({
-    "moderate", "classify", "jobs", "media", "privacy", "guardrails",
-    "decisions", "reviews", "policies", "risk", "models", "model-lifecycle",
-    "deployments", "evaluations", "drift", "operations", "activity",
-    "audit-timeline", "integrations",
-})
-VALID_SCOPES = frozenset(f"{resource}:{action}" for resource in RESOURCES for action in ("read", "write"))
-
-
-@dataclass(frozen=True)
-class AuthenticatedIdentity:
-    # Keep scopes out of Principal: historical signed actor records are unchanged.
-    principal: Principal
-    scopes: frozenset[str] | None = None
-
-    def allows(self, method: str, path: str) -> bool:
-        if self.scopes is None:
-            return True
-        if method == "GET" and path in {"/v1/auth/whoami", "/v1/status"}:
-            return True
-        parts = path.strip("/").split("/")
-        if len(parts) < 2 or parts[0] != "v1":
-            return False
-        action = "read" if method == "GET" else "write"
-        if method not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
-            return False
-        return f"{parts[1]}:{action}" in self.scopes
 
 
 class User(BaseModel):
@@ -57,6 +33,7 @@ class User(BaseModel):
 
 class UserRecord(User):
     active: bool
+    role_revision: int
 
 
 class UserStatus(BaseModel):
@@ -73,9 +50,12 @@ class CredentialRequest(BaseModel):
     @field_validator("scopes")
     @classmethod
     def valid_scopes(cls, scopes: list[str] | None) -> list[str] | None:
-        if scopes is not None and (len(set(scopes)) != len(scopes) or not set(scopes) <= VALID_SCOPES):
-            raise ValueError("Unknown or duplicate credential scope")
-        return sorted(scopes) if scopes is not None else None
+        if scopes is None:
+            return None
+        unique = set(scopes)
+        if len(unique) != len(scopes) or not (unique <= SCOPE_NAMES or unique <= LEGACY_SCOPE_NAMES):
+            raise ValueError("Unknown, duplicate or mixed-format credential scopes")
+        return sorted(scopes)
 
 
 class CredentialRecord(BaseModel):
@@ -84,33 +64,50 @@ class CredentialRecord(BaseModel):
     name: str
     expires_at: float
     revoked_at: float | None = None
-    scopes: list[str] | None = None
+    scopes: tuple[str, ...] | None = None
 
 
 class IssuedCredential(CredentialRecord):
     token: str
 
 
-def authenticate_managed(engine: Engine, policy: AuthPolicy, token: str) -> AuthenticatedIdentity | None:
-    credentials, users = managed_credentials.c, managed_identities.c
+def authenticate_managed(engine: Engine, policy: AuthPolicy, token: str) -> Principal | None:
     with engine.connect() as conn:
-        row = conn.execute(select(users.principal, users.role, credentials.scopes)
-                           .join(managed_credentials, credentials.principal == users.principal)
-                           .where(credentials.digest == sha256(token.encode()).hexdigest(),
-                                  credentials.revoked_at.is_(None), credentials.expires_at > time(),
-                                  users.active == 1)).first()
+        return lookup_managed(conn, policy, digest=sha256(token.encode()).hexdigest())
+
+
+def lookup_managed(conn: Connection, policy: AuthPolicy, *, digest: str | None = None,
+                   credential_id: str | None = None) -> Principal | None:
+    credentials, users = managed_credentials.c, managed_identities.c
+    match = credentials.digest == digest if digest is not None else credentials.id == credential_id
+    row = conn.execute(select(users.principal, users.role, credentials.id, credentials.scopes, credentials.scope_version)
+                       .join(managed_credentials, credentials.principal == users.principal)
+                       .where(match, credentials.revoked_at.is_(None), credentials.expires_at > time(),
+                              users.active == 1)).first()
     if row is None or row.role == "administrator" or any(entry.principal == row.principal for entry in policy.credentials):
         return None
-    scopes = row.scopes
-    if scopes is not None and (not isinstance(scopes, list) or any(not isinstance(s, str) or s not in VALID_SCOPES for s in scopes)):
+    ceiling = ROLE_SCOPES.get(row.role, frozenset())
+    try:
+        principal = Principal(tenant=policy.tenant, principal=row.principal, role=row.role)
+        stored = ScopeList.validate_python(row.scopes)
+        if row.scope_version == 1 and set(stored) <= LEGACY_SCOPE_NAMES:
+            scopes = stored
+        elif row.scope_version == 2 and set(stored) <= SCOPE_NAMES:
+            scopes = tuple(scope for scope in ceiling if scope in stored)
+        else:
+            return None
+    except ValidationError:
         return None
-    return AuthenticatedIdentity(Principal(tenant=policy.tenant, principal=row.principal, role=row.role),
-                                 frozenset(scopes) if scopes is not None else None)
+    principal._credential_id = row.id
+    principal._scopes = tuple(sorted(scopes))
+    principal._legacy_scopes = row.scope_version == 1
+    return principal
 
 
 def administrator(request: Request) -> Principal:
     principal: Principal | None = getattr(request.state, "principal", None)
-    if not request.app.state.settings.managed_identity or principal is None or principal.role != "administrator":
+    if (not request.app.state.settings.managed_identity or principal is None
+            or principal.role != "administrator" or principal._credential_id is not None):
         raise HTTPException(403, "Managed identity requires a named administrator")
     return principal
 
@@ -119,11 +116,11 @@ def lock(conn: Connection) -> None:
     conn.execute(update(service_metadata).where(service_metadata.c.key == "job_queue_lock").values(value="1"))
 
 
-def event(conn: Connection, actor: Principal, action: str, target: str) -> None:
+def event(conn: Connection, actor: Principal, action: str, target: str, **details: object) -> None:
     ident, now = uuid4().hex, time()
     conn.execute(identity_events.insert().values(id=ident, occurred_at=now, event={
         "id": ident, "occurred_at": now, "actor": actor.model_dump(), "action": action,
-        "target": target, "result": "success",
+        "target": target, "result": "success", **details,
     }))
 
 
@@ -186,13 +183,20 @@ def credentials(principal: Identifier, request: Request, engine: Database) -> li
         return [CredentialRecord.model_validate(row) for row in rows]
 
 
-def issue(conn: Connection, principal: str, body: CredentialRequest) -> IssuedCredential:
-    if not user_row(conn, principal).active:
+def issue(conn: Connection, principal: str, body: CredentialRequest,
+          *, scope_version: int | None = None) -> IssuedCredential:
+    user = user_row(conn, principal)
+    if not user.active:
         raise HTTPException(409, "Managed user is inactive")
+    ceiling = ROLE_SCOPES[user.role]
+    scopes = ceiling if body.scopes is None else set(body.scopes)
+    version = scope_version if scope_version is not None else (2 if scopes <= SCOPE_NAMES else 1)
+    if version == 2 and not scopes <= ceiling:
+        raise HTTPException(422, "Requested scopes exceed the current role")
     token = TOKEN_PREFIX + token_urlsafe(32)
     record = CredentialRecord(id=uuid4().hex, principal=principal, name=body.name,
-                              expires_at=time() + body.lifetime_seconds, scopes=body.scopes)
-    conn.execute(managed_credentials.insert().values(**record.model_dump(), digest=sha256(token.encode()).hexdigest()))
+                              expires_at=time() + body.lifetime_seconds, scopes=tuple(sorted(scopes)))
+    conn.execute(managed_credentials.insert().values(**record.model_dump(), scope_version=version, digest=sha256(token.encode()).hexdigest()))
     return IssuedCredential(**record.model_dump(), token=token)
 
 
@@ -203,7 +207,7 @@ def create_credential(principal: Identifier, body: CredentialRequest,
     with engine.begin() as conn:
         lock(conn)
         record = issue(conn, principal, body)
-        event(conn, actor, "credential_created", record.id)
+        event(conn, actor, "credential_created", record.id, scopes=record.scopes)
         return record
 
 
@@ -226,19 +230,27 @@ def rotate_credential(ident: CredentialId, body: CredentialRequest,
     actor = administrator(request)
     with engine.begin() as conn:
         lock(conn)
-        previous = conn.execute(select(managed_credentials.c.scopes).where(managed_credentials.c.id == ident)).first()
+        previous = conn.execute(select(managed_credentials).where(managed_credentials.c.id == ident)).mappings().first()
         if previous is None:
             raise HTTPException(404, "Credential not found")
-        if previous.scopes is not None:
-            if body.scopes is None:
-                body = body.model_copy(update={"scopes": previous.scopes})
-            elif not set(body.scopes) <= set(previous.scopes):
-                raise HTTPException(409, "Rotation cannot expand credential scopes")
+        user = user_row(conn, previous["principal"])
+        ceiling = ROLE_SCOPES[user.role]
+        original = previous["scopes"]
+        try:
+            prior = set(ScopeList.validate_python(original))
+            if previous["scope_version"] == 2:
+                prior.intersection_update(ceiling)
+        except ValidationError:
+            raise HTTPException(409, "Credential scope record is invalid") from None
+        scopes = prior if body.scopes is None else set(body.scopes)
+        if not scopes <= prior:
+            raise HTTPException(409, "Rotation cannot expand credential scopes")
         principal = revoke(conn, ident, rotating=True)
         assert principal is not None
-        record = issue(conn, principal, body)
-        event(conn, actor, "credential_rotated", ident)
-        event(conn, actor, "credential_created", record.id)
+        record = issue(conn, principal, body.model_copy(update={"scopes": sorted(scopes)}),
+                       scope_version=previous["scope_version"])
+        event(conn, actor, "credential_rotated", ident, replacement=record.id)
+        event(conn, actor, "credential_created", record.id, scopes=record.scopes)
         return record
 
 
@@ -257,3 +269,149 @@ def history(request: Request, engine: Database) -> list[dict]:
     with engine.connect() as conn:
         return list(conn.scalars(select(identity_events.c.event)
                                  .order_by(identity_events.c.occurred_at.desc(), identity_events.c.id).limit(100)))
+
+
+class RoleChangeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: ManagedRole
+    reason: Literal["assignment", "least_privilege", "incident_response", "correction"]
+
+
+class RoleChangeAction(BaseModel):
+    tenant: Identifier
+    principal: Identifier
+    current_role: ManagedRole
+    role_revision: int
+    proposed_role: ManagedRole
+    reason: Literal["assignment", "least_privilege", "incident_response", "correction"]
+    requester: Identifier
+    created_at: float
+    expires_at: float
+    approval_required: bool
+
+    def digest(self) -> str:
+        raw = dumps(self.model_dump(), sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return sha256(raw.encode()).hexdigest()
+
+
+class RoleChange(BaseModel):
+    id: CredentialId
+    action: RoleChangeAction
+    request_digest: str
+    status: Literal["pending", "approved", "rejected", "cancelled", "executed"]
+    reviewer: Identifier | None = None
+    reviewed_at: float | None = None
+    executed_at: float | None = None
+
+
+class RoleChangeTransition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+def save_role_change(conn: Connection, record: RoleChange) -> None:
+    conn.execute(update(identity_role_changes).where(identity_role_changes.c.id == record.id)
+                 .values(record=record.model_dump()))
+
+
+def apply_role_change(conn: Connection, actor: Principal, record: RoleChange) -> None:
+    action = record.action
+    current = user_row(conn, action.principal)
+    if current.role_revision != action.role_revision or current.role != action.current_role:
+        raise HTTPException(409, "Managed role changed after the request")
+    now = time()
+    conn.execute(update(managed_identities).where(managed_identities.c.principal == action.principal)
+                 .values(role=action.proposed_role, role_revision=current.role_revision + 1))
+    # Existing keys may already be distributed. Require deliberate reissuance after any change.
+    conn.execute(update(managed_credentials).where(managed_credentials.c.principal == action.principal,
+                                                   managed_credentials.c.revoked_at.is_(None))
+                 .values(revoked_at=now))
+    record.status, record.executed_at = "executed", now
+    save_role_change(conn, record)
+    event(conn, actor, "role_change_executed", action.principal, request_id=record.id,
+          old_role=action.current_role, new_role=action.proposed_role, reason=action.reason)
+
+
+@router.post("/users/{principal}/role-changes", status_code=201)
+def request_role_change(principal: Identifier, body: RoleChangeRequest, request: Request,
+                        engine: Database) -> RoleChange:
+    actor = administrator(request)
+    settings = request.app.state.settings
+    with engine.begin() as conn:
+        lock(conn)
+        current = user_row(conn, principal)
+        if current.role == body.role:
+            raise HTTPException(409, "Managed user already has the requested role")
+        now = time()
+        action = RoleChangeAction(tenant=actor.tenant, principal=principal, current_role=current.role,
+                                  role_revision=current.role_revision, proposed_role=body.role,
+                                  reason=body.reason, requester=actor.principal,
+                                  created_at=now, expires_at=now + 3600,
+                                  approval_required=settings.identity_role_approval_required)
+        record = RoleChange(id=uuid4().hex, action=action, request_digest=action.digest(), status="pending")
+        conn.execute(identity_role_changes.insert().values(
+            id=record.id, created_at=now, record=record.model_dump(),
+        ))
+        event(conn, actor, "role_change_requested", principal, request_id=record.id,
+              request_digest=record.request_digest, old_role=current.role, new_role=body.role, reason=body.reason)
+        if not action.approval_required:
+            apply_role_change(conn, actor, record)
+        return record
+
+
+@router.get("/role-changes")
+def role_changes(request: Request, engine: Database) -> list[RoleChange]:
+    actor = administrator(request)
+    with engine.connect() as conn:
+        rows = conn.scalars(select(identity_role_changes.c.record)
+                            .order_by(identity_role_changes.c.created_at.desc(), identity_role_changes.c.id)
+                            .limit(100))
+        records = [RoleChange.model_validate(row) for row in rows]
+    return [record for record in records if record.action.tenant == actor.tenant]
+
+
+@router.post("/role-changes/{ident}/{transition}")
+def transition_role_change(ident: CredentialId, transition: Literal["approve", "reject", "cancel", "execute"],
+                           body: RoleChangeTransition, request: Request, engine: Database) -> RoleChange:
+    actor = administrator(request)
+    with engine.begin() as conn:
+        lock(conn)
+        row = conn.scalar(select(identity_role_changes.c.record).where(identity_role_changes.c.id == ident))
+        if row is None:
+            raise HTTPException(404, "Role change not found")
+        record = RoleChange.model_validate(row)
+        action = record.action
+        if action.tenant != actor.tenant:
+            raise HTTPException(404, "Role change not found")
+        if record.request_digest != action.digest() or body.request_digest != record.request_digest:
+            raise HTTPException(409, "Role change digest mismatch")
+        now = time()
+        if action.expires_at <= now:
+            raise HTTPException(409, "Role change request expired")
+
+        if transition in {"approve", "reject"}:
+            if action.requester == actor.principal:
+                raise HTTPException(403, "Independent keyfile administrator required")
+            if record.status != "pending":
+                raise HTTPException(409, "Role change is no longer pending")
+            record.status = "approved" if transition == "approve" else "rejected"
+            record.reviewer, record.reviewed_at = actor.principal, now
+        else:
+            if action.requester != actor.principal:
+                raise HTTPException(403, "Role change requester required")
+            if transition == "execute":
+                authority = request.app.state.auth_policy
+                if (record.status != "approved" or record.reviewer == actor.principal
+                        or not any(entry.principal == record.reviewer and entry.role == "administrator"
+                                   and (entry.expires_at is None or entry.expires_at > now)
+                                   for entry in authority.credentials)):
+                    raise HTTPException(409, "Current independent approval required")
+                apply_role_change(conn, actor, record)
+                return record
+            if record.status not in {"pending", "approved"}:
+                raise HTTPException(409, "Role change cannot be cancelled")
+            record.status = "cancelled"
+
+        save_role_change(conn, record)
+        event(conn, actor, f"role_change_{record.status}", action.principal, request_id=record.id)
+        return record

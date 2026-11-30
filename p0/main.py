@@ -37,6 +37,7 @@ from drift_monitoring import router as drift_router
 from evaluation_api import router as evaluation_router
 from decision_graph import router as decision_graph_router
 from activity import router as activity_router
+from governor import Governor, read_budget, router as governor_router
 from identity import router as identity_router
 from deployment_guardian import router as deployment_router
 from model_lifecycle import router as model_lifecycle_router
@@ -132,6 +133,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if settings.managed_identity and not settings.role_keyfile:
             raise RuntimeError("Managed identity requires a named role keyfile")
         app.state.auth_policy = load_auth_policy(settings, storage.engine, require_bound=getattr(app.state, "require_bound", False))
+        if settings.resource_governor:
+            if app.state.auth_policy is None:
+                raise RuntimeError("Resource governance requires a named role keyfile")
+            with storage.engine.connect() as conn:
+                read_budget(conn)
+        app.state.governor = Governor(storage.engine) if settings.resource_governor else None
     except Exception:
         storage.close()
         raise
@@ -150,7 +157,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else None
     )
     inference = Inference(load_classifier(settings), settings, cache)
-    queue = JobQueue(storage.engine, settings)
+    queue = JobQueue(storage.engine, settings, app.state.auth_policy)
     stop = asyncio.Event()
     worker = asyncio.create_task(run_worker(queue, inference, stop)) if settings.job_worker else None
     from text_routing import LanguageDetector
@@ -281,6 +288,7 @@ app.include_router(unified_router)
 app.include_router(decision_graph_router)
 app.include_router(activity_router)
 app.include_router(identity_router)
+app.include_router(governor_router)
 app.include_router(guardrail_pipeline_router)
 app.include_router(evaluation_router)
 app.include_router(drift_router)
@@ -410,12 +418,12 @@ async def storage_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
 
 @app.exception_handler(QueueFull)
 async def queue_full(request: Request, exc: QueueFull) -> JSONResponse:
-    return JSONResponse({"detail": "Job queue full"}, status_code=429, headers={"Retry-After": "1"})
+    return JSONResponse({"detail": "Job queue full", "quota": "job_capacity"}, status_code=429, headers={"Retry-After": "1"})
 
 
 @app.post("/v1/jobs", response_model=JobSubmission, status_code=202)
-def submit_job(body: ModerationRequest, queue: QueueDependency) -> JobSubmission:
-    return JobSubmission(id=queue.submit(body.text))
+def submit_job(body: ModerationRequest, request: Request, queue: QueueDependency) -> JobSubmission:
+    return JobSubmission(id=queue.submit(body.text, actor=getattr(request.state, "principal", None)))
 
 
 @app.get("/v1/jobs/{ident}", response_model=JobStatus)

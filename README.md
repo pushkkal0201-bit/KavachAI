@@ -386,6 +386,11 @@ docker compose -f compose.yaml -f compose.observability.yaml up --build
 
 Prometheus is exposed locally on port 9090 and Grafana on port 3000. Configure authentication before using any deployment beyond a private test machine. See the [deployment guide](deploy/postgres/README.md) and [service guide](p0/README.md) for resource limits and configuration.
 
+The opt-in managed identity profile supports scoped, expiring credentials
+and independently approved role changes. An optional tenant Resource
+Governor enforces request, queue and media body budgets in each bound
+database. [Identity and resource configuration](docs/tenant-authorization.md)
+
 ## Developer SDKs and testing
 
 Python SDK, from the repository root in your selected environment:

@@ -1,4 +1,6 @@
 """Exercise the operations dashboard against a live, migrated local API."""
+import hashlib
+import json
 import io
 import os
 import shutil
@@ -27,14 +29,16 @@ def api(tmp_path, request):
     )
     credentials = {"X-API-Key": API_KEY}
     mode = getattr(request, "param", None)
-    if mode in {"lifecycle", "guardian"}:
+    if mode in {"lifecycle", "guardian", "identity"}:
         from test_authorization import keyfile
 
-        role_file, tokens, _ = keyfile(tmp_path, "browser-lifecycle")
+        role_file, tokens, expired = keyfile(tmp_path, "browser-lifecycle")
         env.update(KAVACH_ROLE_KEYFILE=str(role_file), KAVACH_MODEL_ARTIFACT_DIRECTORY=str(tmp_path),
                    KAVACH_OPERATOR_KEY="browser-test-operator", KAVACH_AUDIT_KEY="browser-test-audit")
-        role = "administrator" if mode == "guardian" else "ml_engineer"
+        role = "ml_engineer" if mode == "lifecycle" else "administrator"
         credentials = {**tokens[role], "X-Operator-Key": "browser-test-operator"}
+        if mode == "identity":
+            env["KAVACH_MANAGED_IDENTITY"] = "true"
     if snapshot := os.environ.get("KAVACH_BROWSER_AUDIO_SNAPSHOT"):
         env.update(
             KAVACH_AUDIO_MODEL_PATH=snapshot,
@@ -61,6 +65,8 @@ def api(tmp_path, request):
                 time.sleep(0.1)
             else:
                 pytest.fail("Local API did not become ready")
+            if mode == "identity":
+                client.expired_fixture = expired["X-API-Key"]
             yield client
     finally:
         server.terminate()
@@ -286,9 +292,6 @@ def test_benchmark_comparison_from_persisted_reports(api, tmp_path):
 
 @pytest.mark.parametrize("api", ["lifecycle"], indirect=True)
 def test_model_card_submission_and_verified_history(api, tmp_path):
-    import hashlib
-    import json
-
     from sqlalchemy import create_engine
 
     from evaluation_api import EvaluationRun, save_evaluation
@@ -445,4 +448,43 @@ def test_activity_audit_and_integrations(api, width):
         playwright.expect(page.locator("#command-stats")).to_contain_text("Open reviews")
         playwright.expect(page.locator("#command-activity")).to_contain_text(record["id"])
         assert page.evaluate("document.documentElement.scrollWidth") == width
+        browser.close()
+
+
+@pytest.mark.parametrize("api", ["identity"], indirect=True)
+@pytest.mark.parametrize("width", [390, 1240])
+def test_identity_audit_uses_current_credentials(api, width):
+    with playwright.sync_playwright() as runtime:
+        api.post("/v1/identity/users", json={"principal": "synthetic-user", "role": "developer"}).raise_for_status()
+        issued = api.post("/v1/identity/users/synthetic-user/credentials", json={
+            "name": "Browser fixture", "lifetime_seconds": 60, "scopes": ["jobs:read"],
+        }).raise_for_status().json()
+        browser = runtime.chromium.launch()
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(str(api.base_url.join("/dashboard/#audit")))
+        key = page.get_by_label("API key")
+        key.fill(api.headers["X-API-Key"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        page.get_by_label("Audit event type").select_option("identity")
+        apply = page.locator("#audit-form").get_by_role("button", name="Apply filters")
+        apply.click()
+        playwright.expect(page.locator("#audit-rows")).to_contain_text("credential created")
+        playwright.expect(page.locator("#audit-rows")).to_contain_text("synthetic-user")
+        assert issued["token"] not in page.locator("#audit-rows").inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        if prefix := os.environ.get("KAVACH_BROWSER_IDENTITY_SCREENSHOT_PREFIX"):
+            page.screenshot(path=f"{prefix}-{width}.png", full_page=True)
+
+        key.fill(issued["token"])
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        with page.expect_response(lambda response: "/v1/audit-timeline?" in response.url) as denied:
+            apply.click()
+        assert denied.value.status == 403
+
+        # Exercise the expired key already configured by the role keyfile fixture.
+        key.fill(api.expired_fixture)
+        page.get_by_role("button", name="Refresh", exact=True).click()
+        with page.expect_response(lambda response: "/v1/audit-timeline?" in response.url) as expired:
+            apply.click()
+        assert expired.value.status == 401
         browser.close()

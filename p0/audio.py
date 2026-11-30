@@ -79,7 +79,8 @@ def submit_audio(body: MediaRequest, request: Request, queue: Queue) -> Submissi
     if not getattr(request.app.state, "audio_available", False):
         raise HTTPException(503, "Speech recognition unavailable")
     data, _ = normalize_pcm(body.decoded())
-    return Submission(id=queue.submit(base64.b64encode(data).decode("ascii"), "audio"))
+    return Submission(id=queue.submit(base64.b64encode(data).decode("ascii"), "audio",
+                                      actor=getattr(request.state, "principal", None)))
 
 
 @router.get("/{ident}", response_model=AudioJob)

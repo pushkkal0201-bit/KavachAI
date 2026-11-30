@@ -1,4 +1,7 @@
+import hashlib
+import json
 import os
+import secrets
 
 from alembic import command
 from alembic.config import Config
@@ -87,3 +90,90 @@ def test_managed_credentials_persist_rotate_and_fail_closed(tmp_path, monkeypatc
     with TestClient(target) as api:
         assert api.get("/v1/auth/whoami", headers=current).status_code == 401
         assert api.get("/v1/auth/whoami", headers=admin).status_code == 200
+
+
+def test_scope_intersection_and_rotation(tmp_path, monkeypatch):
+    path, keys, _ = keyfile(tmp_path, "scoped-tenant")
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", os.getenv(
+        "KAVACH_SCOPE_TEST_DATABASE", f"sqlite:///{tmp_path / 'scoped.db'}",
+    ))
+    monkeypatch.setenv("KAVACH_MANAGED_IDENTITY", "true")
+    monkeypatch.setenv("KAVACH_JOB_WORKER", "false")
+    command.upgrade(Config("alembic.ini"), "head")
+    admin = keys["administrator"]
+    url = "/v1/identity/users/automation/credentials"
+    payload = {"name": "Restricted", "lifetime_seconds": 3600, "scopes": ["jobs:create"]}
+    with TestClient(app) as api:
+        api.post("/v1/identity/users", headers=admin, json={
+            "principal": "automation", "role": "developer",
+        }).raise_for_status()
+        assert api.post(url, headers=admin, json={**payload, "scopes": ["tenants:manage"]}).status_code == 422
+        issued = api.post(url, headers=admin, json=payload).raise_for_status().json()
+        old = {"X-API-Key": issued["token"]}
+        assert api.get("/v1/auth/whoami", headers=old).json()["scopes"] == ["jobs:create"]
+        job = api.post("/v1/jobs", headers=old, json={"text": "Garden"}).raise_for_status().json()
+        assert api.get(f"/v1/jobs/{job['id']}", headers=old).status_code == 403
+        assert api.post(f"/v1/jobs/{job['id']}/cancel", headers=old).status_code == 403
+        assert api.post("/v1/moderate", headers=old, json={"text": "Garden"}).status_code == 403
+        rotate = f"/v1/identity/credentials/{issued['id']}/rotate"
+        assert api.post(rotate, headers=admin, json={**payload, "scopes": ["jobs:cancel"]}).status_code == 409
+        assert api.get("/v1/auth/whoami", headers=old).status_code == 200
+        replacement = api.post(rotate, headers=admin, json={
+            "name": "Replacement", "lifetime_seconds": 3600,
+        }).raise_for_status().json()
+        assert replacement["id"] != issued["id"]
+        assert replacement["scopes"] == ["jobs:create"]
+        assert app.state.queue.claim() is None
+        assert api.get(f"/v1/jobs/{job['id']}", headers=admin).json()["status"] == "cancelled"
+        assert api.get("/v1/auth/whoami", headers=old).status_code == 401
+
+
+def test_independent_role_approval(tmp_path, monkeypatch):
+    path, keys, _ = keyfile(tmp_path, "approval-tenant")
+    token = secrets.token_urlsafe(32)
+    document = json.loads(path.read_text())
+    document["credentials"].append({
+        "principal": "second-admin", "role": "administrator",
+        "sha256": hashlib.sha256(token.encode()).hexdigest(),
+    })
+    path.write_text(json.dumps(document))
+    monkeypatch.setenv("KAVACH_ROLE_KEYFILE", str(path))
+    monkeypatch.setenv("KAVACH_DATABASE_URL", os.getenv(
+        "KAVACH_APPROVAL_TEST_DATABASE", f"sqlite:///{tmp_path / 'approval.db'}",
+    ))
+    monkeypatch.setenv("KAVACH_MANAGED_IDENTITY", "true")
+    monkeypatch.setenv("KAVACH_IDENTITY_ROLE_APPROVAL_REQUIRED", "true")
+    command.upgrade(Config("alembic.ini"), "head")
+    requester = keys["administrator"]
+    approver = {"X-API-Key": token}
+    user = "/v1/identity/users/operator"
+    with TestClient(app) as api:
+        api.post("/v1/identity/users", headers=requester, json={
+            "principal": "operator", "role": "developer",
+        }).raise_for_status()
+        issued = api.post(f"{user}/credentials", headers=requester, json={
+            "name": "Moderation", "lifetime_seconds": 3600, "scopes": ["moderation:execute"],
+        }).raise_for_status().json()
+        credential = {"X-API-Key": issued["token"]}
+        request = api.post(f"{user}/role-changes", headers=requester, json={
+            "role": "auditor", "reason": "least_privilege",
+        }).raise_for_status().json()
+        assert request["status"] == "pending"
+        url = f"/v1/identity/role-changes/{request['id']}"
+        action = {"request_digest": request["request_digest"]}
+        assert api.post(f"{url}/execute", headers=requester, json=action).status_code == 409
+        assert api.post(f"{url}/approve", headers=requester, json=action).status_code == 403
+        assert api.post(f"{url}/approve", headers=approver, json={"request_digest": "0" * 64}).status_code == 409
+        assert api.post(f"{url}/approve", headers=approver, json=action).json()["reviewer"] == "second-admin"
+        assert api.get("/v1/auth/whoami", headers=credential).json()["role"] == "developer"
+        assert api.post(f"{url}/execute", headers=approver, json=action).status_code == 403
+        assert api.post(f"{url}/execute", headers=requester, json=action).json()["status"] == "executed"
+        assert api.post(f"{url}/execute", headers=requester, json=action).status_code == 409
+        assert api.get("/v1/auth/whoami", headers=credential).status_code == 401
+        items = api.get("/v1/audit-timeline?kind=identity", headers=keys["auditor"]).raise_for_status().json()["items"]
+        assert {(item["action"], item["actor"]) for item in items} >= {
+            ("role_change_requested", "administrator-fixture"),
+            ("role_change_approved", "second-admin"),
+            ("role_change_executed", "administrator-fixture"),
+        }

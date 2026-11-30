@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     operator_key: SecretStr | None = None
     audit_key: SecretStr | None = None
     managed_identity: bool = False
+    resource_governor: bool = False
+    identity_role_approval_required: bool = False
     role_keyfile: str | None = None
     decision_signing_key_path: str | None = None
     decision_verification_keys_path: str | None = None

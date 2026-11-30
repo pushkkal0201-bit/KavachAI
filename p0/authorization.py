@@ -7,12 +7,13 @@ from time import time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from config import Settings
+from credential_scopes import legacy_allows, required_scope
 from storage import service_metadata
 from structured_output import parse_json
 
@@ -34,6 +35,21 @@ class Principal(BaseModel):
     tenant: Identifier
     principal: Identifier
     role: Role
+    _credential_id: str | None = PrivateAttr(default=None)
+    _scopes: tuple[str, ...] = PrivateAttr(default=())
+    _legacy_scopes: bool = PrivateAttr(default=False)
+
+    def allows(self, method: str, path: str) -> bool:
+        if not permitted(self.role, method, path):
+            return False
+        if self._credential_id is None or (method == "GET" and path in {"/v1/status", "/v1/auth/whoami"}):
+            return True
+        if self._legacy_scopes:
+            return legacy_allows(self._scopes, method, path)
+        scope = required_scope(method, path)
+        if method == "POST" and path.rstrip("/") in {"/v1/media/audio/jobs", "/v1/media/video/jobs"}:
+            return scope in self._scopes and "jobs:create" in self._scopes
+        return scope is not None and scope in self._scopes
 
 
 class AuthPolicy(BaseModel):
@@ -130,9 +146,15 @@ def permitted(role: Role, method: str, path: str) -> bool:
     )
 
 
-@router.get("/whoami")
-def whoami(request: Request) -> Principal:
+class Caller(Principal):
+    credential_id: str | None = None
+    scopes: tuple[str, ...] | None = None
+
+
+@router.get("/whoami", response_model_exclude_none=True)
+def whoami(request: Request) -> Caller:
     principal: Principal | None = getattr(request.state, "principal", None)
     if principal is None:
         raise HTTPException(404, "Role-based access is unavailable")
-    return principal
+    return Caller(**principal.model_dump(), credential_id=principal._credential_id,
+                  scopes=principal._scopes if principal._credential_id is not None else None)

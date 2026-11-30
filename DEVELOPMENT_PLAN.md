@@ -511,3 +511,48 @@ validation for the actual deployment.
 
 - Added downgrade/re-upgrade regression for scoped keys and the dashboard
   Identity administration audit filter. Browser verification is pending.
+
+### Scoped credentials, role approval and initial resource governance
+
+- Added persistent credential scopes, role-ceiling checks, subset-only
+  rotation and worker reauthorization for managed job credentials.
+  Migrations 0020–0024 cover scopes, role changes, a tenant budget and
+  job credential binding. Existing 0020 resource/action scopes retain their
+  original semantics and a scoped rotation keeps its original format. Role transitions require a current matching
+  role revision, revoke outstanding keys, and appear in Audit Timeline.
+  Independent approval for role changes requires distinct keyfile
+  administrators when enabled.
+- The opt-in Resource Governor enforces a persisted fixed-window request
+  rate, process-local request concurrency, per-tenant queued and leased
+  job limits and a media request-body cap. Integration covers two bound
+  SQLite and PostgreSQL databases, quota exhaustion, cancellation,
+  request concurrency and quota persistence across restart. Browser
+  sessions, the Identity Center, comprehensive resource quotas and fault
+  recovery remain open.
+- Synthetic Linux benchmark on CPython 3.12.14 used the in-process ASGI
+  test client, SQLite, disabled workers and 300 sequential
+  `GET /v1/status` requests per configuration after 25 warmup calls.
+
+  | Configuration | P50 ms | P95 ms | P99 ms |
+  | --- | ---: | ---: | ---: |
+  | Single tenant, keyfile | 1.918 | 2.411 | 4.360 |
+  | Single tenant, managed credential | 2.291 | 3.577 | 11.304 |
+  | Two-tenant gateway, keyfile | 1.770 | 2.392 | 6.215 |
+  | Two-tenant gateway, managed credential | 3.220 | 4.149 | 6.381 |
+  | Two-tenant gateway, managed credential and governor | 5.155 | 7.146 | 13.782 |
+
+  The median increase in this sample was 0.373 ms for managed
+  authentication in single-tenant mode, 0.929 ms for managed traffic
+  through the two-tenant gateway, and 1.935 ms with governor admission
+  enabled in the gateway. These timings include test-client overhead.
+  They use one warm instance and exclude network, inference and load.
+- Engineering verification, security clearance, representative validation
+  and production authorization remain independent. See the
+  [authorization guide](docs/tenant-authorization.md) and
+  [release blockers](docs/RELEASE_BLOCKERS.md).
+- Local verification passed 116 Python regression tests with 23 optional
+  skips, six targeted identity/audit/governor tests with PostgreSQL 17
+  databases, and 11 live browser tests with one unavailable audio
+  fixture. Desktop and mobile identity audit exercises verified
+  success, scoped role denial and expiry. Ruff, mypy, the Python SDK
+  suite and all six TypeScript tests passed, including the live test.

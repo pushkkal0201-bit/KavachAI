@@ -58,9 +58,8 @@ Store an array of per-tenant settings in a protected JSON file. Each entry
 requires an absolute SQLite or explicit `postgresql+psycopg` `database_url` and `role_keyfile`. From `p0`,
 set `KAVACH_SHARED_SETTINGS_FILE` to that file and run
 `uvicorn shared_tenants:create_app --factory --host 127.0.0.1`. Keep database
-files, keyfiles and model files operator-controlled. This initial mode
-exposes the versioned API only. Shared-schema isolation, identity
-administration and tenant-level process resource budgets remain open.
+files, keyfiles and model files operator-controlled. This mode exposes the versioned API. Identity and optional resource
+budgets are persisted in each tenant database.
 
 For PostgreSQL, provision one database and one restricted login per tenant.
 Revoke database CONNECT from PUBLIC and grant it only to the intended
@@ -79,7 +78,7 @@ continues to support PostgreSQL and Redis.
 
 ## Managed service identities
 
-After applying migration 0019, set `KAVACH_MANAGED_IDENTITY=true` or enable
+After applying all migrations, set `KAVACH_MANAGED_IDENTITY=true` or enable
 `managed_identity` in the shared tenant's settings. Keep a named
 administrator in the tenant's operator-managed keyfile. The identity
 API manages the five non-administrator roles and reserves keyfile
@@ -94,23 +93,85 @@ revokes the prior key in the same transaction. Deactivation revokes current
 keys, and reactivation requires a new key. The administrative events
 endpoint returns persisted actor, action, target and timestamp.
 
-This profile uses the existing role permission matrix. Migration 0020 adds
-optional credential scopes. Supply a list of resource/action pairs (for
-example `["decisions:read"]`) on credential creation. Supported resource
-names correspond to the versioned role-controlled route families, with
-`:read` for GET and `:write` for mutation methods. The role check remains
-authoritative: a scope cannot grant a forbidden role operation. Status and
-whoami remain readable for authenticated credentials. An empty list denies
-all other scoped operations. A missing/null scope list retains the existing
-role-only profile for compatibility. Rotation inherits existing scopes
-when omitted and cannot expand a restricted key. Downgrading migration
-0020 revokes all active managed credentials before removing the scope
-column, so restrictions cannot silently disappear.
+### Credential scopes and migration
 
-Identity administration events are available in the authorized
-`/v1/audit-timeline?kind=identity` feed. They are persisted but unsigned;
-no signature assurance is implied.
+On credential creation, pass an explicit `scopes` array such as
+`["jobs:create", "jobs:read"]`. An empty array grants only status and
+caller introspection. For compatibility, creation without a scope list
+stores the current role ceiling. Migration 0024 freezes previously unscoped keys at their matching role's
+existing permissions. Keys with the resource/action scope format from
+migration 0020 retain their original resource permissions. Issuance
+accepts those names for older clients. Prefer granular scope names for
+new keys. Rotation keeps the key's scope format. The service
+checks the intersection of the current role, stored scopes, and existing
+operator and resource checks. Unknown protected paths default to denied for
+managed keys. Keyfile callers keep their existing role access.
 
-Managed role changes, browser sessions, managed administrators,
-multi-party approval and tenant resource budgets remain future increments.
-The keyfile remains the recovery authority.
+Inspect stored scopes from the administrator credential inventory.
+`GET /v1/auth/whoami` returns the effective scopes and immutable identifier
+for the current managed credential. Rotation keeps the previous scopes by
+default and accepts an explicit subset. Successful rotation creates a new
+identifier and revokes the original. Downgrading migration 0024 revokes granular credentials. Downgrading
+migration 0020 revokes active managed credentials to prevent an upgrade
+to role-wide access.
+
+Managed text, audio and video job submissions made after migration 0023
+bind to their issuing credential. Workers recheck it at claim and
+publication. Media job creation requires both media processing and job
+creation scopes. Workers cancel queued work when the issuer can no
+longer authorize it and discard results that reach publication after
+invalidation. An in-flight runtime may continue until its existing
+cancellation point or deadline. Historical jobs maintain their prior
+tenant-bound semantics.
+
+### Managed role changes and independent approval
+
+A named keyfile administrator can request a new managed role with
+`POST /v1/identity/users/{principal}/role-changes` and the new `role` and
+`reason`. Reasons are `assignment`, `least_privilege`, `incident_response`,
+or `correction`. With `KAVACH_IDENTITY_ROLE_APPROVAL_REQUIRED=true`, the
+request remains pending for up to one hour. Review it via
+`GET /v1/identity/role-changes`. A second named administrator can approve
+or reject using `POST /v1/identity/role-changes/{id}/{action}` and the
+recorded `request_digest`. The requester can cancel or execute an
+approved action. Each request binds to the prior role revision and can
+execute once. Keep two distinct on-call keyfile administrator identities
+when enabling the requirement. Without the setting, role change requests
+are recorded and applied in the same transaction.
+
+Each applied role change revokes the user's outstanding credentials.
+Issue replacement keys with the new role's scopes. Audit Timeline includes
+identity events under the Identity filter. Browser sessions and independent
+approval for operations beyond managed role changes remain open.
+
+### Tenant Resource Governor
+
+Set `KAVACH_RESOURCE_GOVERNOR=true` for a keyfile-authenticated deployment
+or `resource_governor: true` for selected shared tenant settings. A named
+keyfile administrator can inspect or set `/v1/resources/budget`. The PUT
+replaces the full configuration, applying defaults to omitted fields.
+
+| Field | Default | Supported range |
+| --- | ---: | --- |
+| `requests_per_minute` | 600 | 1–6000 |
+| `concurrent_requests` | 16 | 1–32 per tenant and API process |
+| `pending_jobs` | 100 | 1–1000, subject to existing queue limits |
+| `active_jobs` | 3 | 1–3 leases per tenant database |
+| `media_body_bytes` | 8388608 | 1024–8388608 bytes of encoded request body |
+
+The request limit uses a single fixed minute window per tenant database,
+including admitted requests that later fail validation or hit a queue limit.
+Concurrency and rate denial return HTTP 429, a quota identifier, and
+`Retry-After`. The tenant budget endpoint stays reachable for recovery.
+Media body rejection returns HTTP 413. Request counts contain aggregate
+admission data. Queue counts describe retained job rows. Runtime settings
+continue to cap queue size and model execution, and expired worker leases
+can be reclaimed by subsequent claims.
+
+The request concurrency cap applies after authentication to the governed
+API path. Multiple API processes each enforce their own concurrency cap.
+Separate queue workers and bounded backend settings constrain each tenant's
+application resources in a shared host process. Use operating-system
+resource controls for CPU, memory, and host isolation. Dedicated controls
+for inference concurrency allocation, evaluation execution, batch size,
+candidate sampling, webhooks and storage remain open.

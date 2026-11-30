@@ -82,7 +82,8 @@ def submit_video(body: MediaRequest, request: Request, queue: Queue) -> Submissi
         raise HTTPException(503, "Video processing unavailable")
     data = body.decoded()
     video_container(data)
-    return Submission(id=queue.submit(base64.b64encode(data).decode("ascii"), "video"))
+    return Submission(id=queue.submit(base64.b64encode(data).decode("ascii"), "video",
+                                      actor=getattr(request.state, "principal", None)))
 
 
 @router.get("/{ident}", response_model=VideoJob)

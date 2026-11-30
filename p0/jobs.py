@@ -12,8 +12,11 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from authorization import AuthPolicy, Principal
 from config import Settings
 from core import ModerationResult
+from governor import read_budget
+from identity import lookup_managed
 from inference import Inference
 from storage import jobs, service_metadata
 
@@ -38,12 +41,16 @@ class Claim:
     token: str
     text: str
     attempts: int
+    kind: JobKind = "text"
+    issuer: str | None = None
 
 
 class JobQueue:
-    def __init__(self, engine: Engine, settings: Settings) -> None:
+    def __init__(self, engine: Engine, settings: Settings, policy: AuthPolicy | None = None) -> None:
         self.engine = engine
+        self.policy = policy
         self.capacity = settings.job_capacity
+        self.governed = settings.resource_governor
         self.max_attempts = settings.job_attempts
         self.retention = settings.job_retention
         self.lease = settings.inference_timeout + 15
@@ -74,6 +81,11 @@ class JobQueue:
         count = conn.scalar(select(func.count()).select_from(jobs).where(
             jobs.c.status.in_(("queued", "running"))
         ))
+        if self.governed:
+            pending = conn.scalar(select(func.count()).select_from(jobs).where(jobs.c.status == "queued")) or 0
+            if pending >= read_budget(conn).pending_jobs:
+                JOB_EVENTS.labels("full").inc()
+                raise QueueFull
         media_count = 0
         if kind != "text" and not retry:
             media_count = conn.scalar(select(func.count()).select_from(jobs).where(
@@ -83,7 +95,7 @@ class JobQueue:
             JOB_EVENTS.labels("full").inc()
             raise QueueFull
 
-    def submit(self, content: str, kind: JobKind = "text") -> str:
+    def submit(self, content: str, kind: JobKind = "text", *, actor: Principal | None = None) -> str:
         ident = uuid4().hex
         with self.write() as conn:
             now = time.time()
@@ -91,6 +103,7 @@ class JobQueue:
             self.check_capacity(conn, kind)
             conn.execute(jobs.insert().values(
                 id=ident, kind=kind, status="queued", payload=content, attempts=0,
+                issuer_credential_id=actor._credential_id if actor is not None else None,
                 available_at=now, expires_at=now + self.retention,
             ))
         JOB_EVENTS.labels("submitted").inc()
@@ -125,16 +138,38 @@ class JobQueue:
             conn.execute(update(jobs).where(jobs.c.id == ident).values(**values))
         return True
 
+    def issuer_allowed(self, conn: Connection, claim: Claim) -> bool:
+        if claim.issuer is None:
+            return True
+        if self.policy is None:
+            return False
+        actor = lookup_managed(conn, self.policy, credential_id=claim.issuer)
+        path = "/v1/jobs" if claim.kind == "text" else f"/v1/media/{claim.kind}/jobs"
+        return actor is not None and actor.allows("POST", path)
+
+    def cancel_unauthed(self, conn: Connection, ident: str) -> None:
+        conn.execute(update(jobs).where(jobs.c.id == ident).values(
+            status="cancelled", payload=None, lease_token=None, lease_until=None,
+        ))
+        JOB_EVENTS.labels("issuer_denied").inc()
+
     def claim(self, kind: JobKind = "text") -> Claim | None:
         with self.write() as conn:
             now = time.time()
             self.maintain(conn, now)
-            row = conn.execute(select(jobs.c.id, jobs.c.payload, jobs.c.attempts).where(
+            if self.governed:
+                active = conn.scalar(select(func.count()).select_from(jobs).where(jobs.c.status == "running")) or 0
+                if active >= read_budget(conn).active_jobs:
+                    return None
+            row = conn.execute(select(jobs.c.id, jobs.c.payload, jobs.c.attempts, jobs.c.issuer_credential_id).where(
                 jobs.c.kind == kind, jobs.c.status == "queued", jobs.c.available_at <= now,
             ).order_by(jobs.c.available_at, jobs.c.id).limit(1)).first()
             if row is None:
                 return None
-            claim = Claim(row.id, uuid4().hex, row.payload, row.attempts + 1)
+            claim = Claim(row.id, uuid4().hex, row.payload, row.attempts + 1, kind, row.issuer_credential_id)
+            if not self.issuer_allowed(conn, claim):
+                self.cancel_unauthed(conn, claim.id)
+                return None
             conn.execute(update(jobs).where(jobs.c.id == claim.id).values(
                 status="running", attempts=claim.attempts, lease_token=claim.token,
                 lease_until=now + self.leases[kind],
@@ -144,7 +179,7 @@ class JobQueue:
     def active(self, claim: Claim) -> bool:
         now = time.time()
         with self.engine.connect() as conn:
-            return conn.scalar(select(jobs.c.id).where(
+            return self.issuer_allowed(conn, claim) and conn.scalar(select(jobs.c.id).where(
                 jobs.c.id == claim.id, jobs.c.lease_token == claim.token,
                 jobs.c.lease_until > now, jobs.c.expires_at > now,
             )) is not None
@@ -152,6 +187,11 @@ class JobQueue:
     def finish(self, claim: Claim, result: object | None) -> None:
         with self.write() as conn:
             now = time.time()
+            if not self.issuer_allowed(conn, claim):
+                has_lease = conn.scalar(select(jobs.c.id).where(jobs.c.id == claim.id, jobs.c.lease_token == claim.token))
+                if has_lease:
+                    self.cancel_unauthed(conn, claim.id)
+                return
             if result is not None:
                 values = dict(status="succeeded", result=result, payload=None)
             elif claim.attempts >= self.max_attempts:
