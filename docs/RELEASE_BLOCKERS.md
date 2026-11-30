@@ -24,3 +24,8 @@ Foundation publishes `release-eligibility.json` with the matching image
 identity and security gate status. The scanner evidence check has a
 seven-day freshness window. Production eligibility stays false while
 independent evidence and authorization are outstanding.
+
+The pinned Bookworm candidate passed base runtime compatibility checks
+and returned 97 blocks, including two CRITICAL findings. Trixie remains
+the default with 53 HIGH blockers and no scanner-listed fixes.
+See the [runtime comparison](security-release.md#pinned-debian-runtime-comparison).

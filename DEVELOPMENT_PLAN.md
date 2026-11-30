@@ -480,3 +480,7 @@ validation for the actual deployment.
   tenant's login cannot connect to the other's database.
 - The matrix job names now use just the distribution name so CI logs can
   be retrieved when direct artifact access returns HTTP 403.
+- The dedicated comparison job recovered the image evidence from Actions.
+  Trixie returned 53 blockers and Bookworm returned 97. Retained Trixie.
+  The shared startup regression verifies unbound databases remain unclaimed
+  and encoded Redis default usernames are rejected. [Runtime comparison](docs/security-release.md#pinned-debian-runtime-comparison)

@@ -102,3 +102,35 @@ def test_shared_redis_requires_distinct_authenticated_instances(tmp_path, monkey
     same = configs[1].model_copy(update={"redis_url": configs[0].redis_url})
     with pytest.raises(RuntimeError, match="distinct Redis"), TestClient(build_shared_api([configs[0], same])):
         pass
+
+
+def test_shared_startup_never_claims_unbound_database(tmp_path, monkeypatch):
+    from pydantic import SecretStr
+    from sqlalchemy import create_engine, select
+
+    from authorization import TENANT
+    from storage import service_metadata
+
+    key_path, _, _ = keyfile(tmp_path, "unbound")
+    database = f"sqlite:///{(tmp_path / 'unbound.db').as_posix()}"
+    monkeypatch.setenv("KAVACH_DATABASE_URL", database)
+    command.upgrade(Config("alembic.ini"), "head")
+    settings = Settings(database_url=database, role_keyfile=str(key_path), job_worker=False)
+
+    with pytest.raises(RuntimeError, match="existing owner binding"), TestClient(build_shared_api([settings])):
+        pass
+
+    engine = create_engine(database)
+    try:
+        with engine.connect() as conn:
+            assert conn.scalar(select(service_metadata.c.value).where(service_metadata.c.key == TENANT)) is None
+    finally:
+        engine.dispose()
+
+    encoded_default = settings.model_copy(update={
+        "redis_url": SecretStr("redis://%64efault:fixture@127.0.0.1:6379/0"),
+        "cache_secret": SecretStr("synthetic-test-cache-secret"),
+        "model_version": "fixture",
+    })
+    with pytest.raises(ValueError, match="named ACL"):
+        build_shared_api([encoded_default])

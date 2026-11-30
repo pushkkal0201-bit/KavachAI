@@ -101,3 +101,21 @@ before-and-after comparison. The raw artifact storage endpoint denied
 direct download in the development environment, so individual current
 vendor dispositions still require independent review.
 [Staged scan and runtime evidence](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46306018100/artifacts/15328200966)
+
+## Pinned Debian runtime comparison
+
+Both images passed the same Linux CPU base API, SDK smoke, migration
+and hardened runtime checks. The probe measures time from the first
+readiness request through curl retries, so it is a single coarse
+measurement rather than a startup latency distribution.
+
+| Profile | Image bytes | Debian packages | Probe ms | HIGH | CRITICAL | Blocks | Listed fixes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Trixie | 85,104,225 | 87 | 3087 | 53 | 0 | 53 | 0 |
+| Bookworm | 87,188,488 | 105 | 3086 | 95 | 2 | 97 | 0 |
+
+Trixie remains the default. Bookworm is larger and introduces additional
+release blockers in the scanned configuration. Trivy evaluates each
+distribution against its own vendor advisory coverage. These totals
+do not establish individual applicability. Optional native and ML
+profiles still need per-image qualification. [Comparison job](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46362248574)
