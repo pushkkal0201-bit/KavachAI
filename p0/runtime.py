@@ -9,8 +9,8 @@ from prometheus_client import Histogram
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
-from authorization import AuthPolicy, Principal, permitted
-from identity import TOKEN_PREFIX, authenticate_managed
+from authorization import AuthPolicy, permitted
+from identity import TOKEN_PREFIX, AuthenticatedIdentity, authenticate_managed
 from sqlalchemy.exc import SQLAlchemyError
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -21,13 +21,13 @@ REQUEST_DURATION = Histogram(
 )
 
 
-async def authenticate(state, token: str) -> Principal | None:
+async def authenticate(state, token: str) -> AuthenticatedIdentity | None:
     policy: AuthPolicy | None = getattr(state, "auth_policy", None)
     if policy is None:
         return None
     principal = policy.authenticate(token)
     if principal is not None:
-        return principal
+        return AuthenticatedIdentity(principal)
     if state.settings.managed_identity and token.startswith(TOKEN_PREFIX) and len(token) == len(TOKEN_PREFIX) + 43:
         try:
             return await asyncio.to_thread(authenticate_managed, state.storage.engine, policy, token)
@@ -68,14 +68,15 @@ class RuntimeMiddleware:
         role_policy: AuthPolicy | None = getattr(scope["app"].state, "auth_policy", None)
         supplied = Headers(scope=scope).get("x-api-key", "")
         key = os.getenv("API_KEY", "") if role_policy is None else ""
-        principal = await authenticate(scope["app"].state, supplied)
-        if (role_policy is not None and principal is None) or (
+        authenticated = await authenticate(scope["app"].state, supplied)
+        if (role_policy is not None and authenticated is None) or (
             key and not hmac.compare_digest(key.encode(), supplied.encode())
         ):
             await JSONResponse({"detail": "Invalid API key"}, status_code=401)(scope, receive, measure)
             return
-        if principal is not None:
-            if not permitted(principal.role, scope["method"], scope["path"]):
+        if authenticated is not None:
+            principal = authenticated.principal
+            if not permitted(principal.role, scope["method"], scope["path"]) or not authenticated.allows(scope["method"], scope["path"]):
                 await JSONResponse({"detail": "Insufficient role permissions"}, status_code=403)(
                     scope, receive, measure,
                 )

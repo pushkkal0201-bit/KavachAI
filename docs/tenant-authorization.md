@@ -94,6 +94,23 @@ revokes the prior key in the same transaction. Deactivation revokes current
 keys, and reactivation requires a new key. The administrative events
 endpoint returns persisted actor, action, target and timestamp.
 
-This profile uses the existing role permission matrix. Credential-specific
-scopes, browser sessions, managed administrators and multi-party approval
-remain future increments. The keyfile remains the recovery authority.
+This profile uses the existing role permission matrix. Migration 0020 adds
+optional credential scopes. Supply a list of resource/action pairs (for
+example `["decisions:read"]`) on credential creation. Supported resource
+names correspond to the versioned role-controlled route families, with
+`:read` for GET and `:write` for mutation methods. The role check remains
+authoritative: a scope cannot grant a forbidden role operation. Status and
+whoami remain readable for authenticated credentials. An empty list denies
+all other scoped operations. A missing/null scope list retains the existing
+role-only profile for compatibility. Rotation inherits existing scopes
+when omitted and cannot expand a restricted key. Downgrading migration
+0020 revokes all active managed credentials before removing the scope
+column, so restrictions cannot silently disappear.
+
+Identity administration events are available in the authorized
+`/v1/audit-timeline?kind=identity` feed. They are persisted but unsigned;
+no signature assurance is implied.
+
+Managed role changes, browser sessions, managed administrators,
+multi-party approval and tenant resource budgets remain future increments.
+The keyfile remains the recovery authority.

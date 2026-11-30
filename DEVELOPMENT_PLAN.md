@@ -495,3 +495,16 @@ validation for the actual deployment.
   PostgreSQL, managed key persistence across restart, role denial,
   rotation invalidation and shared API authentication.
   [Managed identity setup](docs/tenant-authorization.md#managed-service-identities)
+
+### Credential scope and identity audit increment
+
+- Added optional resource/action scope restrictions for managed credentials;
+  effective access intersects the existing role matrix. Scoped rotations
+  inherit or narrow permissions, and migration 0020 revokes active managed
+  keys on downgrade to prevent silent expansion. Historical signed Principal
+  fields remain unchanged. Added identity events to the tenant-filtered
+  Audit Timeline with explicit unsigned status.
+- Added integration assertions for scope enforcement, rotation, role denial,
+  and audit projection. Fresh Foundation CI is required; no local runtime
+  verification is claimed from the repository connector. Managed role
+  changes, independent approval, sessions and resource budgets remain open.

@@ -13,7 +13,7 @@ from authorization import Principal
 from config import Settings
 from reviews import Database
 from storage import (
-    artifact_audit, decisions, deployment_events, model_version_events,
+    artifact_audit, decisions, deployment_events, identity_events, model_version_events,
     policies, policy_approvals, review_resolution_events, webhook_deliveries,
 )
 from unified import DecisionId, Passport, Source, verify_record
@@ -100,7 +100,7 @@ def activity(
     return ActivityPage(items=output, next_cursor=next_cursor(rows, limit))
 
 
-AuditType = Literal["artifact", "model", "deployment", "policy_version", "policy_approval", "review"]
+AuditType = Literal["artifact", "model", "deployment", "policy_version", "policy_approval", "review", "identity"]
 
 
 class AuditItem(BaseModel):
@@ -141,6 +141,7 @@ def audit_timeline(
     deploy = deployment_events.c
     review = review_resolution_events.c
     approval = policy_approvals.c
+    identity = identity_events.c
     def governance(table, event_kind, ident, resource, action, at):
         event = table.c.event
         tenant = event["actor"]["tenant"].as_string()
@@ -162,6 +163,11 @@ def audit_timeline(
         json_events(review_resolution_events, "review", review.review_id, review.event["occurred_at"].as_float(),
                     review.review_id, review.event["outcome"].as_string(), review.event["actor"]["principal"].as_string(),
                     review.tenant, False).where(review.tenant == principal.tenant),
+        json_events(identity_events, "identity", identity.id, identity.occurred_at,
+                    identity.event["target"].as_string(), identity.event["action"].as_string(),
+                    identity.event["actor"]["principal"].as_string(),
+                    identity.event["actor"]["tenant"].as_string(), False)
+        .where(identity.event["actor"]["tenant"].as_string() == principal.tenant),
     ).subquery()
     query = select(sources)
     if kind is not None:

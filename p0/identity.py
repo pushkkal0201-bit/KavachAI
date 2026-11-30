@@ -1,5 +1,6 @@
 """Optional managed service credentials within an operator-bound tenant."""
 
+from dataclasses import dataclass
 from hashlib import sha256
 from secrets import token_urlsafe
 from time import time
@@ -7,7 +8,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.engine import Connection, Engine
 
@@ -19,6 +20,33 @@ router = APIRouter(prefix="/v1/identity")
 ManagedRole = Literal["ml_engineer", "reviewer", "developer", "policy_manager", "auditor"]
 TOKEN_PREFIX = "kavach_managed_"
 CredentialId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+RESOURCES = frozenset({
+    "moderate", "classify", "jobs", "media", "privacy", "guardrails",
+    "decisions", "reviews", "policies", "risk", "models", "model-lifecycle",
+    "deployments", "evaluations", "drift", "operations", "activity",
+    "audit-timeline", "integrations",
+})
+VALID_SCOPES = frozenset(f"{resource}:{action}" for resource in RESOURCES for action in ("read", "write"))
+
+
+@dataclass(frozen=True)
+class AuthenticatedIdentity:
+    # Keep scopes out of Principal: historical signed actor records are unchanged.
+    principal: Principal
+    scopes: frozenset[str] | None = None
+
+    def allows(self, method: str, path: str) -> bool:
+        if self.scopes is None:
+            return True
+        if method == "GET" and path in {"/v1/auth/whoami", "/v1/status"}:
+            return True
+        parts = path.strip("/").split("/")
+        if len(parts) < 2 or parts[0] != "v1":
+            return False
+        action = "read" if method == "GET" else "write"
+        if method not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+            return False
+        return f"{parts[1]}:{action}" in self.scopes
 
 
 class User(BaseModel):
@@ -40,6 +68,14 @@ class CredentialRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=80)
     lifetime_seconds: int = Field(ge=60, le=90 * 86400)
+    scopes: list[str] | None = Field(default=None, max_length=40)
+
+    @field_validator("scopes")
+    @classmethod
+    def valid_scopes(cls, scopes: list[str] | None) -> list[str] | None:
+        if scopes is not None and (len(set(scopes)) != len(scopes) or not set(scopes) <= VALID_SCOPES):
+            raise ValueError("Unknown or duplicate credential scope")
+        return sorted(scopes) if scopes is not None else None
 
 
 class CredentialRecord(BaseModel):
@@ -48,23 +84,28 @@ class CredentialRecord(BaseModel):
     name: str
     expires_at: float
     revoked_at: float | None = None
+    scopes: list[str] | None = None
 
 
 class IssuedCredential(CredentialRecord):
     token: str
 
 
-def authenticate_managed(engine: Engine, policy: AuthPolicy, token: str) -> Principal | None:
+def authenticate_managed(engine: Engine, policy: AuthPolicy, token: str) -> AuthenticatedIdentity | None:
     credentials, users = managed_credentials.c, managed_identities.c
     with engine.connect() as conn:
-        row = conn.execute(select(users.principal, users.role)
+        row = conn.execute(select(users.principal, users.role, credentials.scopes)
                            .join(managed_credentials, credentials.principal == users.principal)
                            .where(credentials.digest == sha256(token.encode()).hexdigest(),
                                   credentials.revoked_at.is_(None), credentials.expires_at > time(),
                                   users.active == 1)).first()
     if row is None or row.role == "administrator" or any(entry.principal == row.principal for entry in policy.credentials):
         return None
-    return Principal(tenant=policy.tenant, principal=row.principal, role=row.role)
+    scopes = row.scopes
+    if scopes is not None and (not isinstance(scopes, list) or any(not isinstance(s, str) or s not in VALID_SCOPES for s in scopes)):
+        return None
+    return AuthenticatedIdentity(Principal(tenant=policy.tenant, principal=row.principal, role=row.role),
+                                 frozenset(scopes) if scopes is not None else None)
 
 
 def administrator(request: Request) -> Principal:
@@ -150,7 +191,7 @@ def issue(conn: Connection, principal: str, body: CredentialRequest) -> IssuedCr
         raise HTTPException(409, "Managed user is inactive")
     token = TOKEN_PREFIX + token_urlsafe(32)
     record = CredentialRecord(id=uuid4().hex, principal=principal, name=body.name,
-                              expires_at=time() + body.lifetime_seconds)
+                              expires_at=time() + body.lifetime_seconds, scopes=body.scopes)
     conn.execute(managed_credentials.insert().values(**record.model_dump(), digest=sha256(token.encode()).hexdigest()))
     return IssuedCredential(**record.model_dump(), token=token)
 
@@ -185,6 +226,14 @@ def rotate_credential(ident: CredentialId, body: CredentialRequest,
     actor = administrator(request)
     with engine.begin() as conn:
         lock(conn)
+        previous = conn.execute(select(managed_credentials.c.scopes).where(managed_credentials.c.id == ident)).first()
+        if previous is None:
+            raise HTTPException(404, "Credential not found")
+        if previous.scopes is not None:
+            if body.scopes is None:
+                body = body.model_copy(update={"scopes": previous.scopes})
+            elif not set(body.scopes) <= set(previous.scopes):
+                raise HTTPException(409, "Rotation cannot expand credential scopes")
         principal = revoke(conn, ident, rotating=True)
         assert principal is not None
         record = issue(conn, principal, body)

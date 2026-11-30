@@ -300,6 +300,7 @@ managed_credentials = Table(
     Column("name", String(80), nullable=False),
     Column("expires_at", Float, nullable=False),
     Column("revoked_at", Float),
+    Column("scopes", JSON),
 )
 
 identity_events = Table(

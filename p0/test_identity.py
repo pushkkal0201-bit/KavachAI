@@ -54,3 +54,32 @@ def test_managed_credentials_persist_rotate_and_fail_closed(tmp_path, monkeypatc
         events = api.get(f"{root}/events", headers=admin).raise_for_status().json()
         assert any(event["action"] == "credential_rotated" for event in events)
         assert replacement["token"] not in str(events)
+        scoped = api.post(f"{user_path}/credentials", headers=admin, json={
+            **payload, "scopes": ["decisions:read"],
+        }).raise_for_status().json()
+        limited = {"X-API-Key": scoped["token"]}
+        assert api.get("/v1/auth/whoami", headers=limited).status_code == 200
+        assert api.get("/v1/decisions", headers=limited).status_code == 200
+        assert api.post("/v1/decisions", headers=limited, json={"text": "Garden open."}).status_code == 403
+        assert api.post("/v1/moderate", headers=limited, json={"text": "Garden open."}).status_code == 403
+        assert api.post(f"{root}/credentials/{scoped['id']}/rotate", headers=admin,
+                        json={**payload, "scopes": ["decisions:read", "decisions:write"]}).status_code == 409
+        assert api.get("/v1/decisions", headers=limited).status_code == 200
+        narrowed = api.post(f"{root}/credentials/{scoped['id']}/rotate", headers=admin,
+                            json=payload).raise_for_status().json()
+        assert narrowed["scopes"] == ["decisions:read"]
+        assert api.get("/v1/auth/whoami", headers=limited).status_code == 401
+        current = {"X-API-Key": narrowed["token"]}
+        assert api.get("/v1/decisions", headers=current).status_code == 200
+        assert api.get("/v1/identity/users", headers=current).status_code == 403
+        assert api.post(f"{user_path}/credentials", headers=admin,
+                        json={**payload, "scopes": ["not-a-scope"]}).status_code == 422
+        assert api.post(f"{user_path}/credentials", headers=admin,
+                        json={**payload, "scopes": ["audit-timeline:read"]}).status_code == 201
+        auditor_scope = api.post(f"{user_path}/credentials", headers=admin,
+                                 json={**payload, "scopes": ["audit-timeline:read"]}).raise_for_status().json()
+        assert api.get("/v1/audit-timeline", headers={"X-API-Key": auditor_scope["token"]}).status_code == 403
+        timeline = api.get("/v1/audit-timeline?kind=identity", headers=admin).raise_for_status().json()
+        assert any(row["action"] == "credential_created" for row in timeline["items"])
+        assert all(row["integrity"] == "unsigned" for row in timeline["items"])
+        assert narrowed["token"] not in str(timeline)
