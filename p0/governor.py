@@ -133,7 +133,7 @@ def usage(request: Request, engine: Database) -> Usage:
                 jobs.c.expires_at > time(),
             ).group_by(jobs.c.status))
         }
-        delivery_counts = dict(conn.execute(select(webhook_deliveries.c.status, func.count()).where(
+        delivery_counts: dict[str, int] = dict(conn.execute(select(webhook_deliveries.c.status, func.count()).where(
             webhook_deliveries.c.expires_at > time(),
         ).group_by(webhook_deliveries.c.status)).all())
     window = int(time()) // WINDOW_SECONDS

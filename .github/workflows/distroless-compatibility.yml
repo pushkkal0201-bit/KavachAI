@@ -4,8 +4,8 @@ on:
     branches: [codex/kavachai-development]
     paths:
       - p0/Dockerfile.distroless
-      - p0/distroless_*.py
-      - p0/requirements*.txt
+      - 'p0/distroless_*.py'
+      - 'p0/requirements*.txt'
       - .github/workflows/distroless-compatibility.yml
   workflow_dispatch:
     inputs:

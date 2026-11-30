@@ -45,7 +45,7 @@ def enqueue(conn: Connection, url: str, decision_id: str, review_id: str, occurr
         now = time()
         conn.execute(delete(webhook_deliveries).where(webhook_deliveries.c.expires_at <= now))
         budget = read_budget(conn)
-        counts = dict(conn.execute(select(webhook_deliveries.c.status, func.count())
+        counts: dict[str, int] = dict(conn.execute(select(webhook_deliveries.c.status, func.count())
                                    .group_by(webhook_deliveries.c.status)).all())
         if counts.get("queued", 0) + counts.get("running", 0) >= budget.pending_webhooks:
             raise QuotaExhausted("webhook_capacity")

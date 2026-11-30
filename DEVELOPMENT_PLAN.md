@@ -697,3 +697,8 @@ validation for the actual deployment.
   ONNX and PyTorch use benign generated fixtures; the audio exercise
   checks decoding and CPU runtime availability, not pretrained ASR or
   external FFmpeg. CI results remain pending. Trixie is unchanged.
+
+- The first outbox Foundation run passed browser, optional model, Redis
+  and both container jobs but failed Ubuntu mypy on missing count mapping
+  annotations (Windows was cancelled). Added explicit dictionary types;
+  fresh regression verification remains pending. [First CI](https://github.com/pushkkal0201-bit/KavachAI/actions/runs/46372637516)
