@@ -1,0 +1,11 @@
+# Recall-constrained policy study
+
+Status: offline policy module and tests implemented; GPU run pending. The previous 0.47 cutoff allowed 232 of 391 toxic test examples. It is a rejected historical baseline, not a production policy.
+
+Reconstruct the historical 3,000 calibration and 5,000 test examples using the pinned dataset revision and seed; verify both published ordered SHA256 sample digests, failing closed on mismatch. Reuse the calibration sample only for Platt fitting. Exclude its hashes and historical test hashes while drawing 5,000 additional validation examples for threshold selection and 5,000 additional test examples for evaluation. All 18,000 normalized-text hashes must be distinct. Only 13,000 examples require inference. Exact duplicates do not establish statistical independence or training disjointness. Historical test examples are not reused for threshold selection.
+
+Prespecified research constraints: toxic release / all toxic <=5%; benign blocked / all benign <=1%; toxicity among allowed <=5%; benign content among blocked <=10%. Require 200 examples per class, 50 examples per candidate action. Candidate thresholds use fixed 0.01 grid, allow <=0.49 and block >=0.51. One-sided exact Clopper–Pearson upper bounds use alpha=0.05/200 for 100 candidates with two constraints each. Maximize eligible automatic coverage within the separate action constraints; absent candidate means REVIEW. Ineligible long texts always REVIEW.
+
+Fit calibration only on original calibration labels. Freeze thresholds before new test inference. Compare against rejected historical cutoff (0.47 / no block) and all-review on the fresh test. Report empirical rates, denominators and upper bounds with alpha=0.05/12 (three policies, four rates). Bounds assume representative independent observations; no policy is certified. No raw texts logged. No runtime authorization or changes to current review-only enforcement.
+
+Run from repository root in a clean Colab GPU environment with compatible existing dependencies: python evaluation/run_recall_policy.py. Download kavach_recall_policy_report.json. The repository runner and standalone notebook have not been GPU-executed. Local tests cover confidence bounds, class imbalance, eligibility, absent actions, and minimum support.
