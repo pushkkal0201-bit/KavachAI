@@ -1,0 +1,3 @@
+# Gateway design
+
+Intent: make KavachAI reusable by LLM applications, without pretending the current review-only classifier is calibrated. Prefer a narrow text-only chat-completion proxy over separate provider SDKs or a broad unrestricted pass-through. Fixed operator-configured endpoint and model; explicit opt-in observe mode for synthetic local experiments; default enforcement withholds REVIEW. Screen all request messages and buffer and screen the assistant response. No streaming, tool calls, arbitrary URLs, public deployment or safety guarantee. Build on the existing FastAPI, classifier and HTTPX dependencies. Use isolated branch and offline integration tests. Provider compatibility must be validated separately.
