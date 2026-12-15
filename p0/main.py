@@ -39,3 +39,14 @@ class Request(BaseModel):
 @app.post("/v1/classify")
 def moderate(body: Request):
     return classifier.classify(body.text)
+
+
+from fastapi import Header
+from fastapi.responses import JSONResponse
+from gateway import ChatRequest, Gateway
+
+
+@app.post('/v1/chat/completions')
+def chat_completions(body: ChatRequest, authorization: str | None = Header(default=None)):
+    content, headers = Gateway(classifier).complete(body, authorization)
+    return JSONResponse(content=content, headers=headers)
