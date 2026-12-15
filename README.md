@@ -1,9 +1,11 @@
 # KavachAI
 
-Multimodal content moderation and guardrail API.
+Multimodal content moderation and guardrail API (text-first development prototype).
 
 ## Quick start
 
-Copy `.env.example` to `.env`, set a strong API key, then run `docker compose up --build`. API docs: http://localhost:8000/docs.
+From p0, run `docker compose up --build`. API docs: http://localhost:8000/docs. The default container has no trained model. Do not expose this unauthenticated local prototype publicly.
 
-This foundation does not contain trained models. Moderation requests return REVIEW until inference is configured. Do not use as a production safety gateway yet.
+Both `POST /v1/moderate` and `POST /v1/classify` expose uncalibrated multilabel scores if a trusted local model is configured. They deliberately return REVIEW in every case. See [text inference baseline](docs/text-inference-baseline.md) for optional model setup, the initial Colab benchmark, and limitations.
+
+Run foundation tests from p0 using `python -m pytest -q`. The optional adapter test requires PyTorch. Image and audio inference, independent accuracy evaluation, calibration and production readiness are not established.
