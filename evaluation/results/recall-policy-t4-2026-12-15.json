@@ -1,0 +1,210 @@
+{
+  "scope": "Offline binary toxicity policy study only; not runtime authorization",
+  "model_id": "unitary/toxic-bert",
+  "model_revision": "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94",
+  "dataset_id": "google/civil_comments",
+  "dataset_revision": "f2970eb3a55777454c94069077cc8d9b5866312d",
+  "seed": 42,
+  "batch_size": 32,
+  "sample_counts": {
+    "calibration": 3000,
+    "policy_selection": 5000,
+    "fresh_test": 5000,
+    "excluded_historical_test": 5000
+  },
+  "sample_digests": {
+    "calibration": "428edadb86f24893fc14bc10896e03c92741a4dfd73005ab991a3e04137c3da6",
+    "excluded_historical_test": "58230b9676727e3a1f47813803adb97f7e8a8da01a9f5c80266fd2f3e5aee9ce",
+    "policy_selection": "d6ad17c1b32d7c7f48baaf9595575426c3bc283e43ec1314b303ef8cfb9a2b37",
+    "fresh_test": "add33cc4f30f95ed564fb2ca90766fa6546b031732621db38c3965434328b09e"
+  },
+  "label_rule": "toxicity annotation >= 0.5",
+  "split_rule": "historical hashes verified; normalized text deduplicated across four samples",
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "hub": "1.33.0",
+    "sklearn": "1.6.1",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scipy": "1.16.3"
+  },
+  "hardware": "Tesla T4",
+  "inference_seconds": {
+    "calibration": 35.582444123000016,
+    "selection": 59.62543027199996,
+    "fresh_test": 65.95437589400007
+  },
+  "truncated": {
+    "calibration": 0,
+    "selection": 0,
+    "fresh_test": 0
+  },
+  "calibration": {
+    "coefficient": 0.6489501594930142,
+    "intercept": -0.13889687830353684
+  },
+  "candidate_thresholds": {
+    "allow_max": 0.01,
+    "block_min": null,
+    "limits": {
+      "toxic_release": 0.05,
+      "benign_block": 0.01,
+      "allow_error": 0.05,
+      "block_error": 0.1
+    },
+    "min_class": 200,
+    "min_action": 50,
+    "selection_alpha": 0.00025
+  },
+  "selection_audit": {
+    "allow": 1899,
+    "block": 0,
+    "review": 3101,
+    "coverage": 0.3798,
+    "bound_alpha": 0.00025,
+    "toxic_release": {
+      "events": 4,
+      "n": 389,
+      "rate": 0.010282776349614395,
+      "upper": 0.042014679435309864
+    },
+    "benign_block": {
+      "events": 0,
+      "n": 4611,
+      "rate": 0,
+      "upper": 0.0017971361174878883
+    },
+    "allow_error": {
+      "events": 4,
+      "n": 1899,
+      "rate": 0.00210637177461822,
+      "upper": 0.008718091593523127
+    },
+    "block_error": {
+      "events": 0,
+      "n": 0,
+      "rate": null,
+      "upper": null
+    }
+  },
+  "fresh_test_raw": {
+    "n": 5000,
+    "positive": 371,
+    "precision": 0.676,
+    "recall": 0.4555256064690027,
+    "f1": 0.5442834138486312,
+    "roc_auc": 0.9260259503109135,
+    "average_precision": 0.6305416006081578,
+    "brier": 0.042949018367767926,
+    "ece_15": 0.018948267570266034
+  },
+  "fresh_test_calibrated": {
+    "n": 5000,
+    "positive": 371,
+    "precision": 0.7030567685589519,
+    "recall": 0.4339622641509434,
+    "f1": 0.5366666666666666,
+    "roc_auc": 0.9260259503109135,
+    "average_precision": 0.6305416006081578,
+    "brier": 0.0422442888209234,
+    "ece_15": 0.012800675418123653
+  },
+  "fresh_test_policies": {
+    "recall_constrained": {
+      "allow": 1918,
+      "block": 0,
+      "review": 3082,
+      "coverage": 0.3836,
+      "bound_alpha": 0.004166666666666667,
+      "toxic_release": {
+        "events": 6,
+        "n": 371,
+        "rate": 0.016172506738544475,
+        "upper": 0.042392057788537725
+      },
+      "benign_block": {
+        "events": 0,
+        "n": 4629,
+        "rate": 0,
+        "upper": 0.001183278401956049
+      },
+      "allow_error": {
+        "events": 6,
+        "n": 1918,
+        "rate": 0.0031282586027111575,
+        "upper": 0.008289169351722097
+      },
+      "block_error": {
+        "events": 0,
+        "n": 0,
+        "rate": null,
+        "upper": null
+      }
+    },
+    "historical_cutoff": {
+      "allow": 4751,
+      "block": 0,
+      "review": 249,
+      "coverage": 0.9502,
+      "bound_alpha": 0.004166666666666667,
+      "toxic_release": {
+        "events": 202,
+        "n": 371,
+        "rate": 0.5444743935309974,
+        "upper": 0.6130471866290743
+      },
+      "benign_block": {
+        "events": 0,
+        "n": 4629,
+        "rate": 0,
+        "upper": 0.001183278401956049
+      },
+      "allow_error": {
+        "events": 202,
+        "n": 4751,
+        "rate": 0.042517364765312565,
+        "upper": 0.05083793791560889
+      },
+      "block_error": {
+        "events": 0,
+        "n": 0,
+        "rate": null,
+        "upper": null
+      }
+    },
+    "all_review": {
+      "allow": 0,
+      "block": 0,
+      "review": 5000,
+      "coverage": 0,
+      "bound_alpha": 0.004166666666666667,
+      "toxic_release": {
+        "events": 0,
+        "n": 371,
+        "rate": 0,
+        "upper": 0.014664031951827196
+      },
+      "benign_block": {
+        "events": 0,
+        "n": 4629,
+        "rate": 0,
+        "upper": 0.001183278401956049
+      },
+      "allow_error": {
+        "events": 0,
+        "n": 0,
+        "rate": null,
+        "upper": null
+      },
+      "block_error": {
+        "events": 0,
+        "n": 0,
+        "rate": null,
+        "upper": null
+      }
+    }
+  },
+  "runtime_authorized": false
+}

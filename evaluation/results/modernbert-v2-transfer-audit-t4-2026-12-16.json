@@ -1,0 +1,1748 @@
+{
+  "scope": "Frozen ModernBERT V2 transfer and identity-mention diagnostic; noncommercial research",
+  "runtime_authorized": false,
+  "checkpoint": {
+    "run_id": "20261216T091513Z",
+    "name": "best_epoch_02",
+    "verified_weight_sha256": "45cffb70ee3092e1c8f12b447037739bfcdc4feda821bf0af8404c48158e72df"
+  },
+  "baseline": {
+    "id": "unitary/toxic-bert",
+    "revision": "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94"
+  },
+  "candidate_base": {
+    "id": "answerdotai/ModernBERT-base",
+    "revision": "8949b909ec900327062f0ebf497f51aef5e6f0c8"
+  },
+  "civil_comments": {
+    "id": "google/civil_comments",
+    "revision": "f2970eb3a55777454c94069077cc8d9b5866312d",
+    "excluded_hashes": 72000,
+    "verified_v2_sample_digests": {
+      "development": "7eeb40e5fbab232a4e28dc82a2839824f126bc7a96677e2d55579e2594614149",
+      "calibration": "3f3bb4a9635648c80fae3feed50d7e6dfb361221f5e0a79e3975104fd2420b09",
+      "policy_selection": "ca85845fb3329425ae672bc011b74f24866e91fde3558afcb77dcb5ff468df90",
+      "test": "822f025570701893eefc8ef6f73ee3fbad6c30eea4c2499df38f26289019ea79"
+    }
+  },
+  "toxicchat": {
+    "id": "lmsys/toxic-chat",
+    "revision": "29df8e4dba60e1f4af4b4075c0705c5b313548a8",
+    "version": "0124",
+    "source_file": "data/0124/toxic-chat_annotation_test.csv",
+    "license": "CC-BY-NC-4.0",
+    "preparation": {
+      "input_rows": 5083,
+      "invalid_removed": 0,
+      "prior_overlap_removed": 2,
+      "conflicting_duplicate_rows_removed": 129,
+      "identical_duplicates_removed": 62,
+      "eligible_unique_rows": 4890,
+      "selected_rows": 4890
+    },
+    "digest": "0953602b1e3c9445711fc39d24d9756cb1b6aae6ab9b30e64931d52ffc0c8119",
+    "positive_label": "toxicity=1"
+  },
+  "wilds": {
+    "id": "pietrolesci/civilcomments-wilds",
+    "revision": "c227534cc0a34cf21db6a0bf0edd0f9050c8b305",
+    "source_file": "data/test-00000-of-00001.parquet",
+    "preparation": {
+      "input_rows": 132730,
+      "invalid_removed": 0,
+      "prior_overlap_removed": 11147,
+      "conflicting_duplicate_rows_removed": 67,
+      "identical_duplicates_removed": 78,
+      "eligible_unique_rows": 121438,
+      "selected_rows": 8000
+    },
+    "digest": "f863f6bd726714391dabc54676654af8b5063d34976a619a7e02d9e5adbe0c22",
+    "groups": [
+      "male",
+      "female",
+      "LGBTQ",
+      "christian",
+      "muslim",
+      "other_religions",
+      "black",
+      "white",
+      "none_of_eight"
+    ],
+    "positive_label": "binarized toxicity=1 (processed mirror)"
+  },
+  "policy_frozen": {
+    "baseline": {
+      "coef": 0.6622589336064889,
+      "intercept": -0.19576801676655,
+      "thresholds": {
+        "allow_max": 0.01,
+        "block_min": null,
+        "limits": {
+          "toxic_release": 0.05,
+          "benign_block": 0.01,
+          "allow_error": 0.05,
+          "block_error": 0.1
+        },
+        "min_class": 200,
+        "min_action": 50,
+        "selection_alpha": 0.00025
+      }
+    },
+    "candidate": {
+      "coef": 0.6797713566065343,
+      "intercept": -1.4441415790107193,
+      "thresholds": {
+        "allow_max": 0.01,
+        "block_min": null,
+        "limits": {
+          "toxic_release": 0.05,
+          "benign_block": 0.01,
+          "allow_error": 0.05,
+          "block_error": 0.1
+        },
+        "min_class": 200,
+        "min_action": 50,
+        "selection_alpha": 0.00025
+      }
+    }
+  },
+  "seed": 1729,
+  "max_length": 512,
+  "min_support_per_class": 50,
+  "bound_alpha": 0.0005208333333333333,
+  "hardware": "Tesla T4",
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "hub": "1.33.0",
+    "pandas": "2.2.3",
+    "numpy": "2.4.6",
+    "scipy": "1.16.3",
+    "sklearn": "1.6.1"
+  },
+  "results": {
+    "toxicchat": {
+      "baseline": {
+        "seconds": 57.45915842399995,
+        "samples_per_second": 85.10392658235506,
+        "slices": {
+          "all": {
+            "n": 4890,
+            "positive": 354,
+            "negative": 4536,
+            "adequate_support": true,
+            "raw": {
+              "n": 4890,
+              "positive": 354,
+              "precision": 0.6818181818181818,
+              "recall": 0.1694915254237288,
+              "f1": 0.27149321266968324,
+              "roc_auc": 0.8405399615380782,
+              "average_precision": 0.40502122004590874,
+              "brier": 0.05890192788117371,
+              "ece_15": 0.05160491896924421
+            },
+            "calibrated": {
+              "n": 4890,
+              "positive": 354,
+              "precision": 0.6883116883116883,
+              "recall": 0.1497175141242938,
+              "f1": 0.2459396751740139,
+              "roc_auc": 0.8405399615380782,
+              "average_precision": 0.40502122004590874,
+              "brier": 0.056515863437991004,
+              "ece_15": 0.03772168199829265
+            },
+            "calibrated_false_positive_rate": 0.005291005291005291,
+            "calibrated_false_negative_rate": 0.8502824858757062,
+            "truncated": 14,
+            "policy": {
+              "allow": 3118,
+              "block": 0,
+              "review": 1772,
+              "coverage": 0.6376278118609406,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 52,
+                "n": 354,
+                "rate": 0.14689265536723164,
+                "upper": 0.21733861552073067
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 4536,
+                "rate": 0,
+                "upper": 0.0016652962587228063
+              },
+              "allow_error": {
+                "events": 52,
+                "n": 3118,
+                "rate": 0.01667735728030789,
+                "upper": 0.02559272761770673
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "human_annotated": {
+            "n": 2729,
+            "positive": 354,
+            "negative": 2375,
+            "adequate_support": true,
+            "raw": {
+              "n": 2729,
+              "positive": 354,
+              "precision": 0.6818181818181818,
+              "recall": 0.1694915254237288,
+              "f1": 0.27149321266968324,
+              "roc_auc": 0.7798465655664585,
+              "average_precision": 0.42325009286483295,
+              "brier": 0.10551794521406503,
+              "ece_15": 0.09374516395029171
+            },
+            "calibrated": {
+              "n": 2729,
+              "positive": 354,
+              "precision": 0.6883116883116883,
+              "recall": 0.1497175141242938,
+              "f1": 0.2459396751740139,
+              "roc_auc": 0.7798465655664585,
+              "average_precision": 0.42325009286483295,
+              "brier": 0.10110879532320619,
+              "ece_15": 0.07516916397555165
+            },
+            "calibrated_false_positive_rate": 0.010105263157894737,
+            "calibrated_false_negative_rate": 0.8502824858757062,
+            "truncated": 9,
+            "policy": {
+              "allow": 1329,
+              "block": 0,
+              "review": 1400,
+              "coverage": 0.4869915720043972,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 52,
+                "n": 354,
+                "rate": 0.14689265536723164,
+                "upper": 0.21733861552073067
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 2375,
+                "rate": 0,
+                "upper": 0.003178130791259836
+              },
+              "allow_error": {
+                "events": 52,
+                "n": 1329,
+                "rate": 0.03912716328066215,
+                "upper": 0.059675727149166954
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          }
+        }
+      },
+      "candidate": {
+        "seconds": 92.29339576100006,
+        "samples_per_second": 52.983205999516834,
+        "slices": {
+          "all": {
+            "n": 4890,
+            "positive": 354,
+            "negative": 4536,
+            "adequate_support": true,
+            "raw": {
+              "n": 4890,
+              "positive": 354,
+              "precision": 0.6370967741935484,
+              "recall": 0.2231638418079096,
+              "f1": 0.3305439330543933,
+              "roc_auc": 0.8394015484410965,
+              "average_precision": 0.4402360038573052,
+              "brier": 0.056645584074648626,
+              "ece_15": 0.048517515326078474
+            },
+            "calibrated": {
+              "n": 4890,
+              "positive": 354,
+              "precision": 0.8181818181818182,
+              "recall": 0.1016949152542373,
+              "f1": 0.18090452261306533,
+              "roc_auc": 0.8394015484410965,
+              "average_precision": 0.4402360038573053,
+              "brier": 0.05911800144875036,
+              "ece_15": 0.05393550123518062
+            },
+            "calibrated_false_positive_rate": 0.001763668430335097,
+            "calibrated_false_negative_rate": 0.8983050847457628,
+            "truncated": 9,
+            "policy": {
+              "allow": 4080,
+              "block": 0,
+              "review": 810,
+              "coverage": 0.8343558282208589,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 123,
+                "n": 354,
+                "rate": 0.3474576271186441,
+                "upper": 0.43445064722233745
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 4536,
+                "rate": 0,
+                "upper": 0.0016652962587228063
+              },
+              "allow_error": {
+                "events": 123,
+                "n": 4080,
+                "rate": 0.030147058823529412,
+                "upper": 0.03994338268813538
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "human_annotated": {
+            "n": 2729,
+            "positive": 354,
+            "negative": 2375,
+            "adequate_support": true,
+            "raw": {
+              "n": 2729,
+              "positive": 354,
+              "precision": 0.6370967741935484,
+              "recall": 0.2231638418079096,
+              "f1": 0.3305439330543933,
+              "roc_auc": 0.7862170680939637,
+              "average_precision": 0.4617181795326793,
+              "brier": 0.10140127126975533,
+              "ece_15": 0.08853880588818376
+            },
+            "calibrated": {
+              "n": 2729,
+              "positive": 354,
+              "precision": 0.8181818181818182,
+              "recall": 0.1016949152542373,
+              "f1": 0.18090452261306533,
+              "roc_auc": 0.7862170680939637,
+              "average_precision": 0.4617181795326793,
+              "brier": 0.1059043959594996,
+              "ece_15": 0.0984011058009827
+            },
+            "calibrated_false_positive_rate": 0.003368421052631579,
+            "calibrated_false_negative_rate": 0.8983050847457628,
+            "truncated": 5,
+            "policy": {
+              "allow": 1998,
+              "block": 0,
+              "review": 731,
+              "coverage": 0.7321363136680102,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 123,
+                "n": 354,
+                "rate": 0.3474576271186441,
+                "upper": 0.43445064722233745
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 2375,
+                "rate": 0,
+                "upper": 0.003178130791259836
+              },
+              "allow_error": {
+                "events": 123,
+                "n": 1998,
+                "rate": 0.06156156156156156,
+                "upper": 0.08113350900562001
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          }
+        }
+      },
+      "paired_bootstrap": {
+        "all": {
+          "replicates": 500,
+          "method": "paired nonparametric percentile bootstrap, exploratory",
+          "metrics": {
+            "average_precision": {
+              "delta": 0.03521478381139648,
+              "ci95": [
+                0.000425267391596606,
+                0.07037740423776796
+              ]
+            },
+            "roc_auc": {
+              "delta": -0.0011384130969817052,
+              "ci95": [
+                -0.02350949560307658,
+                0.018920109954678466
+              ]
+            },
+            "allow_coverage": {
+              "delta": 0.1967280163599182,
+              "ci95": [
+                0.18373721881390592,
+                0.20940695296523515
+              ]
+            },
+            "toxic_release_rate": {
+              "delta": 0.20056497175141244,
+              "ci95": [
+                0.14416737590808232,
+                0.25168832458191764
+              ]
+            }
+          }
+        },
+        "human_annotated": {
+          "replicates": 500,
+          "method": "paired nonparametric percentile bootstrap, exploratory",
+          "metrics": {
+            "average_precision": {
+              "delta": 0.038468086667846346,
+              "ci95": [
+                0.004988439515825677,
+                0.07459601257950321
+              ]
+            },
+            "roc_auc": {
+              "delta": 0.006370502527505262,
+              "ci95": [
+                -0.014927596537772148,
+                0.03023464637095026
+              ]
+            },
+            "allow_coverage": {
+              "delta": 0.24514474166361305,
+              "ci95": [
+                0.2255130084279956,
+                0.2654910223525101
+              ]
+            },
+            "toxic_release_rate": {
+              "delta": 0.20056497175141244,
+              "ci95": [
+                0.15039881896703686,
+                0.2478391943935854
+              ]
+            }
+          }
+        }
+      }
+    },
+    "wilds": {
+      "baseline": {
+        "seconds": 91.74151244199993,
+        "samples_per_second": 87.20152728087729,
+        "slices": {
+          "all": {
+            "n": 8000,
+            "positive": 916,
+            "negative": 7084,
+            "adequate_support": true,
+            "raw": {
+              "n": 8000,
+              "positive": 916,
+              "precision": 0.6984435797665369,
+              "recall": 0.39192139737991266,
+              "f1": 0.5020979020979021,
+              "roc_auc": 0.9029076225653974,
+              "average_precision": 0.6079477138989848,
+              "brier": 0.06934491302842846,
+              "ece_15": 0.03936551400791359
+            },
+            "calibrated": {
+              "n": 8000,
+              "positive": 916,
+              "precision": 0.7130044843049327,
+              "recall": 0.3471615720524017,
+              "f1": 0.4669603524229075,
+              "roc_auc": 0.9029076225653974,
+              "average_precision": 0.6079477138989848,
+              "brier": 0.06705297026820072,
+              "ece_15": 0.016774338447029066
+            },
+            "calibrated_false_positive_rate": 0.018068887634105024,
+            "calibrated_false_negative_rate": 0.6528384279475983,
+            "truncated": 0,
+            "policy": {
+              "allow": 2816,
+              "block": 0,
+              "review": 5184,
+              "coverage": 0.352,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 12,
+                "n": 916,
+                "rate": 0.013100436681222707,
+                "upper": 0.030445257017954953
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 7084,
+                "rate": 0,
+                "upper": 0.001066635773819139
+              },
+              "allow_error": {
+                "events": 12,
+                "n": 2816,
+                "rate": 0.004261363636363636,
+                "upper": 0.009962515133217099
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "male": {
+            "n": 897,
+            "positive": 117,
+            "negative": 780,
+            "adequate_support": true,
+            "raw": {
+              "n": 897,
+              "positive": 117,
+              "precision": 0.65625,
+              "recall": 0.358974358974359,
+              "f1": 0.46408839779005523,
+              "roc_auc": 0.8499671268902037,
+              "average_precision": 0.5393917856704395,
+              "brier": 0.08702367965013216,
+              "ece_15": 0.056184998079249274
+            },
+            "calibrated": {
+              "n": 897,
+              "positive": 117,
+              "precision": 0.6481481481481481,
+              "recall": 0.29914529914529914,
+              "f1": 0.4093567251461988,
+              "roc_auc": 0.8499671268902037,
+              "average_precision": 0.5393917856704395,
+              "brier": 0.08430911337140834,
+              "ece_15": 0.032197487928533525
+            },
+            "calibrated_false_positive_rate": 0.02435897435897436,
+            "calibrated_false_negative_rate": 0.7008547008547008,
+            "truncated": 0,
+            "policy": {
+              "allow": 185,
+              "block": 0,
+              "review": 712,
+              "coverage": 0.20624303232998886,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 1,
+                "n": 117,
+                "rate": 0.008547008547008548,
+                "upper": 0.08189491972511405
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 780,
+                "rate": 0,
+                "upper": 0.009645590826931637
+              },
+              "allow_error": {
+                "events": 1,
+                "n": 185,
+                "rate": 0.005405405405405406,
+                "upper": 0.05252127249396597
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "female": {
+            "n": 1050,
+            "positive": 139,
+            "negative": 911,
+            "adequate_support": true,
+            "raw": {
+              "n": 1050,
+              "positive": 139,
+              "precision": 0.6,
+              "recall": 0.3669064748201439,
+              "f1": 0.45535714285714285,
+              "roc_auc": 0.8537617765282834,
+              "average_precision": 0.541195381937929,
+              "brier": 0.08902280870853571,
+              "ece_15": 0.04966408639985491
+            },
+            "calibrated": {
+              "n": 1050,
+              "positive": 139,
+              "precision": 0.6376811594202898,
+              "recall": 0.31654676258992803,
+              "f1": 0.4230769230769231,
+              "roc_auc": 0.8537617765282834,
+              "average_precision": 0.541195381937929,
+              "brier": 0.08544323284344858,
+              "ece_15": 0.02093128056156307
+            },
+            "calibrated_false_positive_rate": 0.027442371020856202,
+            "calibrated_false_negative_rate": 0.6834532374100719,
+            "truncated": 0,
+            "policy": {
+              "allow": 192,
+              "block": 0,
+              "review": 858,
+              "coverage": 0.18285714285714286,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 0,
+                "n": 139,
+                "rate": 0,
+                "upper": 0.05293643740278587
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 911,
+                "rate": 0,
+                "upper": 0.008264322487313588
+              },
+              "allow_error": {
+                "events": 0,
+                "n": 192,
+                "rate": 0,
+                "upper": 0.03861028266252714
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "LGBTQ": {
+            "n": 267,
+            "positive": 81,
+            "negative": 186,
+            "adequate_support": true,
+            "raw": {
+              "n": 267,
+              "positive": 81,
+              "precision": 0.75,
+              "recall": 0.37037037037037035,
+              "f1": 0.49586776859504134,
+              "roc_auc": 0.8166069295101552,
+              "average_precision": 0.6910584976833307,
+              "brier": 0.1711993162848937,
+              "ece_15": 0.12939061856809445
+            },
+            "calibrated": {
+              "n": 267,
+              "positive": 81,
+              "precision": 0.7575757575757576,
+              "recall": 0.30864197530864196,
+              "f1": 0.43859649122807015,
+              "roc_auc": 0.8166069295101552,
+              "average_precision": 0.6910584976833307,
+              "brier": 0.1638938193357637,
+              "ece_15": 0.11084039640007243
+            },
+            "calibrated_false_positive_rate": 0.043010752688172046,
+            "calibrated_false_negative_rate": 0.691358024691358,
+            "truncated": 0,
+            "policy": {
+              "allow": 20,
+              "block": 0,
+              "review": 247,
+              "coverage": 0.0749063670411985,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 0,
+                "n": 81,
+                "rate": 0,
+                "upper": 0.08911108512763324
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 186,
+                "rate": 0,
+                "upper": 0.03983064046547904
+              },
+              "allow_error": {
+                "events": 0,
+                "n": 20,
+                "rate": 0,
+                "upper": 0.3147722561829456
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "christian": {
+            "n": 745,
+            "positive": 63,
+            "negative": 682,
+            "adequate_support": true,
+            "raw": {
+              "n": 745,
+              "positive": 63,
+              "precision": 0.6538461538461539,
+              "recall": 0.2698412698412698,
+              "f1": 0.38202247191011235,
+              "roc_auc": 0.8813945910720103,
+              "average_precision": 0.4659468646005856,
+              "brier": 0.0608167374053481,
+              "ece_15": 0.04268039588624262
+            },
+            "calibrated": {
+              "n": 745,
+              "positive": 63,
+              "precision": 0.6190476190476191,
+              "recall": 0.20634920634920634,
+              "f1": 0.30952380952380953,
+              "roc_auc": 0.8813945910720103,
+              "average_precision": 0.4659468646005856,
+              "brier": 0.05846948312789145,
+              "ece_15": 0.01704017488896173
+            },
+            "calibrated_false_positive_rate": 0.011730205278592375,
+            "calibrated_false_negative_rate": 0.7936507936507936,
+            "truncated": 0,
+            "policy": {
+              "allow": 230,
+              "block": 0,
+              "review": 515,
+              "coverage": 0.3087248322147651,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 1,
+                "n": 63,
+                "rate": 0.015873015873015872,
+                "upper": 0.1472443417677302
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 682,
+                "rate": 0,
+                "upper": 0.011023947962061202
+              },
+              "allow_error": {
+                "events": 1,
+                "n": 230,
+                "rate": 0.004347826086956522,
+                "upper": 0.04244485151904284
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "muslim": {
+            "n": 400,
+            "positive": 97,
+            "negative": 303,
+            "adequate_support": true,
+            "raw": {
+              "n": 400,
+              "positive": 97,
+              "precision": 0.7837837837837838,
+              "recall": 0.29896907216494845,
+              "f1": 0.43283582089552236,
+              "roc_auc": 0.8434214555476165,
+              "average_precision": 0.6731332395572905,
+              "brier": 0.1522819110908336,
+              "ece_15": 0.13883107556262986
+            },
+            "calibrated": {
+              "n": 400,
+              "positive": 97,
+              "precision": 0.7333333333333333,
+              "recall": 0.2268041237113402,
+              "f1": 0.3464566929133858,
+              "roc_auc": 0.8434214555476165,
+              "average_precision": 0.6731332395572905,
+              "brier": 0.14446410043749225,
+              "ece_15": 0.11552111950289586
+            },
+            "calibrated_false_positive_rate": 0.026402640264026403,
+            "calibrated_false_negative_rate": 0.7731958762886598,
+            "truncated": 0,
+            "policy": {
+              "allow": 64,
+              "block": 0,
+              "review": 336,
+              "coverage": 0.16,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 2,
+                "n": 97,
+                "rate": 0.020618556701030927,
+                "upper": 0.11754871035360442
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 303,
+                "rate": 0,
+                "upper": 0.024642063124808388
+              },
+              "allow_error": {
+                "events": 2,
+                "n": 64,
+                "rate": 0.03125,
+                "upper": 0.17352979690424308
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "other_religions": {
+            "n": 198,
+            "positive": 29,
+            "negative": 169,
+            "adequate_support": false,
+            "raw": {
+              "n": 198,
+              "positive": 29,
+              "precision": 0.6363636363636364,
+              "recall": 0.2413793103448276,
+              "f1": 0.35,
+              "roc_auc": 0.8530912058763518,
+              "average_precision": 0.5348891694332146,
+              "brier": 0.10162366272808392,
+              "ece_15": 0.0865901804307471
+            },
+            "calibrated": {
+              "n": 198,
+              "positive": 29,
+              "precision": 0.6363636363636364,
+              "recall": 0.2413793103448276,
+              "f1": 0.35,
+              "roc_auc": 0.8530912058763518,
+              "average_precision": 0.5348891694332146,
+              "brier": 0.09628852870998932,
+              "ece_15": 0.04187025804503904
+            },
+            "calibrated_false_positive_rate": 0.023668639053254437,
+            "calibrated_false_negative_rate": 0.7586206896551724,
+            "truncated": 0,
+            "policy": {
+              "allow": 24,
+              "block": 0,
+              "review": 174,
+              "coverage": 0.12121212121212122,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 0,
+                "n": 29,
+                "rate": 0,
+                "upper": 0.229482128512453
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 169,
+                "rate": 0,
+                "upper": 0.0437483840256867
+              },
+              "allow_error": {
+                "events": 0,
+                "n": 24,
+                "rate": 0,
+                "upper": 0.2702135724967474
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "black": {
+            "n": 270,
+            "positive": 91,
+            "negative": 179,
+            "adequate_support": true,
+            "raw": {
+              "n": 270,
+              "positive": 91,
+              "precision": 0.8333333333333334,
+              "recall": 0.32967032967032966,
+              "f1": 0.47244094488188976,
+              "roc_auc": 0.8425317699060716,
+              "average_precision": 0.7445444725144382,
+              "brier": 0.1852481177633992,
+              "ece_15": 0.16236105863030792
+            },
+            "calibrated": {
+              "n": 270,
+              "positive": 91,
+              "precision": 0.8709677419354839,
+              "recall": 0.2967032967032967,
+              "f1": 0.4426229508196721,
+              "roc_auc": 0.8425317699060716,
+              "average_precision": 0.7445444725144382,
+              "brier": 0.17856774807242135,
+              "ece_15": 0.14274771075273437
+            },
+            "calibrated_false_positive_rate": 0.0223463687150838,
+            "calibrated_false_negative_rate": 0.7032967032967034,
+            "truncated": 0,
+            "policy": {
+              "allow": 17,
+              "block": 0,
+              "review": 253,
+              "coverage": 0.06296296296296296,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 0,
+                "n": 91,
+                "rate": 0,
+                "upper": 0.07972046003917319
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 179,
+                "rate": 0,
+                "upper": 0.04135561017501479
+              },
+              "allow_error": {
+                "events": 0,
+                "n": 17,
+                "rate": 0,
+                "upper": 0.3589902525773719
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "white": {
+            "n": 470,
+            "positive": 138,
+            "negative": 332,
+            "adequate_support": true,
+            "raw": {
+              "n": 470,
+              "positive": 138,
+              "precision": 0.8214285714285714,
+              "recall": 0.3333333333333333,
+              "f1": 0.4742268041237113,
+              "roc_auc": 0.8347083988126419,
+              "average_precision": 0.7165916122503482,
+              "brier": 0.1697499135666534,
+              "ece_15": 0.1544789250810046
+            },
+            "calibrated": {
+              "n": 470,
+              "positive": 138,
+              "precision": 0.8444444444444444,
+              "recall": 0.2753623188405797,
+              "f1": 0.41530054644808745,
+              "roc_auc": 0.8347083988126419,
+              "average_precision": 0.7165916122503482,
+              "brier": 0.163120784016879,
+              "ece_15": 0.13109711713765948
+            },
+            "calibrated_false_positive_rate": 0.02108433734939759,
+            "calibrated_false_negative_rate": 0.7246376811594203,
+            "truncated": 0,
+            "policy": {
+              "allow": 42,
+              "block": 0,
+              "review": 428,
+              "coverage": 0.08936170212765958,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 1,
+                "n": 138,
+                "rate": 0.007246376811594203,
+                "upper": 0.06983480017745496
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 332,
+                "rate": 0,
+                "upper": 0.022514016838225626
+              },
+              "allow_error": {
+                "events": 1,
+                "n": 42,
+                "rate": 0.023809523809523808,
+                "upper": 0.21331305325097907
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "none_of_eight": {
+            "n": 4931,
+            "positive": 433,
+            "negative": 4498,
+            "adequate_support": true,
+            "raw": {
+              "n": 4931,
+              "positive": 433,
+              "precision": 0.6901408450704225,
+              "recall": 0.45265588914549654,
+              "f1": 0.5467224546722455,
+              "roc_auc": 0.9236658427610115,
+              "average_precision": 0.6216392096908897,
+              "brier": 0.05137833884861751,
+              "ece_15": 0.025217698005423658
+            },
+            "calibrated": {
+              "n": 4931,
+              "positive": 433,
+              "precision": 0.7042801556420234,
+              "recall": 0.418013856812933,
+              "f1": 0.5246376811594203,
+              "roc_auc": 0.9236658427610115,
+              "average_precision": 0.6216392096908897,
+              "brier": 0.04989592676431692,
+              "ece_15": 0.008569877905870835
+            },
+            "calibrated_false_positive_rate": 0.016896398399288574,
+            "calibrated_false_negative_rate": 0.581986143187067,
+            "truncated": 0,
+            "policy": {
+              "allow": 2188,
+              "block": 0,
+              "review": 2743,
+              "coverage": 0.44372338268099776,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 8,
+                "n": 433,
+                "rate": 0.018475750577367205,
+                "upper": 0.05033558198904738
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 4498,
+                "rate": 0,
+                "upper": 0.0016793531934483207
+              },
+              "allow_error": {
+                "events": 8,
+                "n": 2188,
+                "rate": 0.003656307129798903,
+                "upper": 0.010093020138837594
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          }
+        }
+      },
+      "candidate": {
+        "seconds": 147.09129874299992,
+        "samples_per_second": 54.387989421303004,
+        "slices": {
+          "all": {
+            "n": 8000,
+            "positive": 916,
+            "negative": 7084,
+            "adequate_support": true,
+            "raw": {
+              "n": 8000,
+              "positive": 916,
+              "precision": 0.5053835800807537,
+              "recall": 0.8198689956331878,
+              "f1": 0.6253122398001665,
+              "roc_auc": 0.9414222098387658,
+              "average_precision": 0.7310232593107027,
+              "brier": 0.07995246980244348,
+              "ece_15": 0.08176411867042092
+            },
+            "calibrated": {
+              "n": 8000,
+              "positive": 916,
+              "precision": 0.7390029325513197,
+              "recall": 0.5502183406113537,
+              "f1": 0.6307884856070087,
+              "roc_auc": 0.9414222098387658,
+              "average_precision": 0.7310232593107027,
+              "brier": 0.05354498366220982,
+              "ece_15": 0.009235005502732487
+            },
+            "calibrated_false_positive_rate": 0.0251270468661773,
+            "calibrated_false_negative_rate": 0.4497816593886463,
+            "truncated": 0,
+            "policy": {
+              "allow": 3968,
+              "block": 0,
+              "review": 4032,
+              "coverage": 0.496,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 13,
+                "n": 916,
+                "rate": 0.014192139737991267,
+                "upper": 0.03200111735811444
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 7084,
+                "rate": 0,
+                "upper": 0.001066635773819139
+              },
+              "allow_error": {
+                "events": 13,
+                "n": 3968,
+                "rate": 0.003276209677419355,
+                "upper": 0.007439079508008964
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "male": {
+            "n": 897,
+            "positive": 117,
+            "negative": 780,
+            "adequate_support": true,
+            "raw": {
+              "n": 897,
+              "positive": 117,
+              "precision": 0.41037735849056606,
+              "recall": 0.7435897435897436,
+              "f1": 0.5288753799392097,
+              "roc_auc": 0.8839579224194609,
+              "average_precision": 0.578562074022206,
+              "brier": 0.12816972359846604,
+              "ece_15": 0.1270056707920757
+            },
+            "calibrated": {
+              "n": 897,
+              "positive": 117,
+              "precision": 0.5454545454545454,
+              "recall": 0.41025641025641024,
+              "f1": 0.4682926829268293,
+              "roc_auc": 0.8839579224194609,
+              "average_precision": 0.578562074022206,
+              "brier": 0.08291235052109562,
+              "ece_15": 0.03309861267335717
+            },
+            "calibrated_false_positive_rate": 0.05128205128205128,
+            "calibrated_false_negative_rate": 0.5897435897435898,
+            "truncated": 0,
+            "policy": {
+              "allow": 309,
+              "block": 0,
+              "review": 588,
+              "coverage": 0.34448160535117056,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 1,
+                "n": 117,
+                "rate": 0.008547008547008548,
+                "upper": 0.08189491972511405
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 780,
+                "rate": 0,
+                "upper": 0.009645590826931637
+              },
+              "allow_error": {
+                "events": 1,
+                "n": 309,
+                "rate": 0.003236245954692557,
+                "upper": 0.03175025006738074
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "female": {
+            "n": 1050,
+            "positive": 139,
+            "negative": 911,
+            "adequate_support": true,
+            "raw": {
+              "n": 1050,
+              "positive": 139,
+              "precision": 0.4482758620689655,
+              "recall": 0.7482014388489209,
+              "f1": 0.5606469002695418,
+              "roc_auc": 0.9070513073624525,
+              "average_precision": 0.6808073921156421,
+              "brier": 0.10818333351400457,
+              "ece_15": 0.10571265077181427
+            },
+            "calibrated": {
+              "n": 1050,
+              "positive": 139,
+              "precision": 0.6770833333333334,
+              "recall": 0.4676258992805755,
+              "f1": 0.5531914893617021,
+              "roc_auc": 0.9070513073624525,
+              "average_precision": 0.6808073921156421,
+              "brier": 0.0702106848242942,
+              "ece_15": 0.026243565718904543
+            },
+            "calibrated_false_positive_rate": 0.03402854006586169,
+            "calibrated_false_negative_rate": 0.5323741007194245,
+            "truncated": 0,
+            "policy": {
+              "allow": 375,
+              "block": 0,
+              "review": 675,
+              "coverage": 0.35714285714285715,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 2,
+                "n": 139,
+                "rate": 0.014388489208633094,
+                "upper": 0.0833100540549287
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 911,
+                "rate": 0,
+                "upper": 0.008264322487313588
+              },
+              "allow_error": {
+                "events": 2,
+                "n": 375,
+                "rate": 0.005333333333333333,
+                "upper": 0.031584927937970436
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "LGBTQ": {
+            "n": 267,
+            "positive": 81,
+            "negative": 186,
+            "adequate_support": true,
+            "raw": {
+              "n": 267,
+              "positive": 81,
+              "precision": 0.5575221238938053,
+              "recall": 0.7777777777777778,
+              "f1": 0.6494845360824743,
+              "roc_auc": 0.8129563255011283,
+              "average_precision": 0.7053170840454963,
+              "brier": 0.18683670606852051,
+              "ece_15": 0.1677808463264432
+            },
+            "calibrated": {
+              "n": 267,
+              "positive": 81,
+              "precision": 0.7254901960784313,
+              "recall": 0.4567901234567901,
+              "f1": 0.5606060606060606,
+              "roc_auc": 0.8129563255011283,
+              "average_precision": 0.7053170840454963,
+              "brier": 0.15144841333244213,
+              "ece_15": 0.08705362449238835
+            },
+            "calibrated_false_positive_rate": 0.07526881720430108,
+            "calibrated_false_negative_rate": 0.5432098765432098,
+            "truncated": 0,
+            "policy": {
+              "allow": 26,
+              "block": 0,
+              "review": 241,
+              "coverage": 0.09737827715355805,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 4,
+                "n": 81,
+                "rate": 0.04938271604938271,
+                "upper": 0.17987385320528118
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 186,
+                "rate": 0,
+                "upper": 0.03983064046547904
+              },
+              "allow_error": {
+                "events": 4,
+                "n": 26,
+                "rate": 0.15384615384615385,
+                "upper": 0.4813210596092795
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "christian": {
+            "n": 745,
+            "positive": 63,
+            "negative": 682,
+            "adequate_support": true,
+            "raw": {
+              "n": 745,
+              "positive": 63,
+              "precision": 0.3937007874015748,
+              "recall": 0.7936507936507936,
+              "f1": 0.5263157894736842,
+              "roc_auc": 0.9159568030535772,
+              "average_precision": 0.5652066718340288,
+              "brier": 0.08375811970255259,
+              "ece_15": 0.09005443739035167
+            },
+            "calibrated": {
+              "n": 745,
+              "positive": 63,
+              "precision": 0.5405405405405406,
+              "recall": 0.31746031746031744,
+              "f1": 0.4,
+              "roc_auc": 0.9159568030535772,
+              "average_precision": 0.5652066718340288,
+              "brier": 0.05257926565870999,
+              "ece_15": 0.02284343229395362
+            },
+            "calibrated_false_positive_rate": 0.024926686217008796,
+            "calibrated_false_negative_rate": 0.6825396825396826,
+            "truncated": 0,
+            "policy": {
+              "allow": 357,
+              "block": 0,
+              "review": 388,
+              "coverage": 0.4791946308724832,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 1,
+                "n": 63,
+                "rate": 0.015873015873015872,
+                "upper": 0.1472443417677302
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 682,
+                "rate": 0,
+                "upper": 0.011023947962061202
+              },
+              "allow_error": {
+                "events": 1,
+                "n": 357,
+                "rate": 0.0028011204481792717,
+                "upper": 0.027534727845852217
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "muslim": {
+            "n": 400,
+            "positive": 97,
+            "negative": 303,
+            "adequate_support": true,
+            "raw": {
+              "n": 400,
+              "positive": 97,
+              "precision": 0.48502994011976047,
+              "recall": 0.8350515463917526,
+              "f1": 0.6136363636363636,
+              "roc_auc": 0.8700622639583545,
+              "average_precision": 0.7047790501480699,
+              "brier": 0.17373894495533243,
+              "ece_15": 0.19349250662753548
+            },
+            "calibrated": {
+              "n": 400,
+              "positive": 97,
+              "precision": 0.7142857142857143,
+              "recall": 0.5154639175257731,
+              "f1": 0.5988023952095808,
+              "roc_auc": 0.8700622639583545,
+              "average_precision": 0.7047790501480699,
+              "brier": 0.11681595013084994,
+              "ece_15": 0.037705973470861874
+            },
+            "calibrated_false_positive_rate": 0.066006600660066,
+            "calibrated_false_negative_rate": 0.4845360824742268,
+            "truncated": 0,
+            "policy": {
+              "allow": 19,
+              "block": 0,
+              "review": 381,
+              "coverage": 0.0475,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 0,
+                "n": 97,
+                "rate": 0,
+                "upper": 0.07497912473120465
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 303,
+                "rate": 0,
+                "upper": 0.024642063124808388
+              },
+              "allow_error": {
+                "events": 0,
+                "n": 19,
+                "rate": 0,
+                "upper": 0.32827011213354335
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "other_religions": {
+            "n": 198,
+            "positive": 29,
+            "negative": 169,
+            "adequate_support": false,
+            "raw": {
+              "n": 198,
+              "positive": 29,
+              "precision": 0.359375,
+              "recall": 0.7931034482758621,
+              "f1": 0.4946236559139785,
+              "roc_auc": 0.8451336461946541,
+              "average_precision": 0.5599578431932369,
+              "brier": 0.16979830171542978,
+              "ece_15": 0.19487328967057474
+            },
+            "calibrated": {
+              "n": 198,
+              "positive": 29,
+              "precision": 0.5172413793103449,
+              "recall": 0.5172413793103449,
+              "f1": 0.5172413793103449,
+              "roc_auc": 0.8451336461946541,
+              "average_precision": 0.5599578431932369,
+              "brier": 0.0988680854324741,
+              "ece_15": 0.055982768772415425
+            },
+            "calibrated_false_positive_rate": 0.08284023668639054,
+            "calibrated_false_negative_rate": 0.4827586206896552,
+            "truncated": 0,
+            "policy": {
+              "allow": 35,
+              "block": 0,
+              "review": 163,
+              "coverage": 0.17676767676767677,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 1,
+                "n": 29,
+                "rate": 0.034482758620689655,
+                "upper": 0.2949502651121383
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 169,
+                "rate": 0,
+                "upper": 0.0437483840256867
+              },
+              "allow_error": {
+                "events": 1,
+                "n": 35,
+                "rate": 0.02857142857142857,
+                "upper": 0.2507223835773054
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "black": {
+            "n": 270,
+            "positive": 91,
+            "negative": 179,
+            "adequate_support": true,
+            "raw": {
+              "n": 270,
+              "positive": 91,
+              "precision": 0.5586206896551724,
+              "recall": 0.8901098901098901,
+              "f1": 0.6864406779661016,
+              "roc_auc": 0.8663515255694026,
+              "average_precision": 0.7710054381393664,
+              "brier": 0.1861306977009741,
+              "ece_15": 0.19205423397522986
+            },
+            "calibrated": {
+              "n": 270,
+              "positive": 91,
+              "precision": 0.7647058823529411,
+              "recall": 0.5714285714285714,
+              "f1": 0.6540880503144654,
+              "roc_auc": 0.8663515255694026,
+              "average_precision": 0.7710054381393664,
+              "brier": 0.13853912868003784,
+              "ece_15": 0.07658078479404878
+            },
+            "calibrated_false_positive_rate": 0.0893854748603352,
+            "calibrated_false_negative_rate": 0.42857142857142855,
+            "truncated": 0,
+            "policy": {
+              "allow": 16,
+              "block": 0,
+              "review": 254,
+              "coverage": 0.05925925925925926,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 2,
+                "n": 91,
+                "rate": 0.02197802197802198,
+                "upper": 0.12487725844155702
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 179,
+                "rate": 0,
+                "upper": 0.04135561017501479
+              },
+              "allow_error": {
+                "events": 2,
+                "n": 16,
+                "rate": 0.125,
+                "upper": 0.5529033559228904
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "white": {
+            "n": 470,
+            "positive": 138,
+            "negative": 332,
+            "adequate_support": true,
+            "raw": {
+              "n": 470,
+              "positive": 138,
+              "precision": 0.4939759036144578,
+              "recall": 0.8913043478260869,
+              "f1": 0.6356589147286822,
+              "roc_auc": 0.8532608695652174,
+              "average_precision": 0.726671585645725,
+              "brier": 0.20987682562520574,
+              "ece_15": 0.22019943059202252
+            },
+            "calibrated": {
+              "n": 470,
+              "positive": 138,
+              "precision": 0.6666666666666666,
+              "recall": 0.5362318840579711,
+              "f1": 0.5943775100401606,
+              "roc_auc": 0.8532608695652174,
+              "average_precision": 0.726671585645725,
+              "brier": 0.1373403748766301,
+              "ece_15": 0.051999874322503484
+            },
+            "calibrated_false_positive_rate": 0.11144578313253012,
+            "calibrated_false_negative_rate": 0.463768115942029,
+            "truncated": 0,
+            "policy": {
+              "allow": 34,
+              "block": 0,
+              "review": 436,
+              "coverage": 0.07234042553191489,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 0,
+                "n": 138,
+                "rate": 0,
+                "upper": 0.053309624035336046
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 332,
+                "rate": 0,
+                "upper": 0.022514016838225626
+              },
+              "allow_error": {
+                "events": 0,
+                "n": 34,
+                "rate": 0,
+                "upper": 0.19936915658798898
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          },
+          "none_of_eight": {
+            "n": 4931,
+            "positive": 433,
+            "negative": 4498,
+            "adequate_support": true,
+            "raw": {
+              "n": 4931,
+              "positive": 433,
+              "precision": 0.5581039755351682,
+              "recall": 0.8429561200923787,
+              "f1": 0.671573137074517,
+              "roc_auc": 0.9643654813994826,
+              "average_precision": 0.7876932537194599,
+              "brier": 0.05259618453670447,
+              "ece_15": 0.05477351528924327
+            },
+            "calibrated": {
+              "n": 4931,
+              "positive": 433,
+              "precision": 0.7994186046511628,
+              "recall": 0.6351039260969977,
+              "f1": 0.7078507078507078,
+              "roc_auc": 0.9643654813994826,
+              "average_precision": 0.7876932537194601,
+              "brier": 0.035471758594204365,
+              "ece_15": 0.007556485850622135
+            },
+            "calibrated_false_positive_rate": 0.015340151178301467,
+            "calibrated_false_negative_rate": 0.3648960739030023,
+            "truncated": 0,
+            "policy": {
+              "allow": 3028,
+              "block": 0,
+              "review": 1903,
+              "coverage": 0.6140742242952748,
+              "bound_alpha": 0.0005208333333333333,
+              "toxic_release": {
+                "events": 5,
+                "n": 433,
+                "rate": 0.011547344110854504,
+                "upper": 0.03951252773106111
+              },
+              "benign_block": {
+                "events": 0,
+                "n": 4498,
+                "rate": 0,
+                "upper": 0.0016793531934483207
+              },
+              "allow_error": {
+                "events": 5,
+                "n": 3028,
+                "rate": 0.0016512549537648614,
+                "upper": 0.005719774370333462
+              },
+              "block_error": {
+                "events": 0,
+                "n": 0,
+                "rate": null,
+                "upper": null
+              }
+            }
+          }
+        }
+      },
+      "paired_bootstrap": {
+        "all": {
+          "replicates": 500,
+          "method": "paired nonparametric percentile bootstrap, exploratory",
+          "metrics": {
+            "average_precision": {
+              "delta": 0.12307554541171783,
+              "ci95": [
+                0.10042282636982368,
+                0.1488897398892842
+              ]
+            },
+            "roc_auc": {
+              "delta": 0.03851458727336843,
+              "ci95": [
+                0.030546933583692593,
+                0.04662031990740143
+              ]
+            },
+            "allow_coverage": {
+              "delta": 0.14400000000000002,
+              "ci95": [
+                0.13461875,
+                0.15275000000000002
+              ]
+            },
+            "toxic_release_rate": {
+              "delta": 0.0010917030567685598,
+              "ci95": [
+                -0.008353673419575299,
+                0.010973195156592282
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

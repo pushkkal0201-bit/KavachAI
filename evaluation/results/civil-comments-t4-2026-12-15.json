@@ -1,0 +1,89 @@
+{
+  "scope": "External binary toxicity evaluation, experimental calibration and review routing; no production safety guarantee or verified training-data deduplication",
+  "model_id": "unitary/toxic-bert",
+  "model_revision": "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94",
+  "dataset_id": "google/civil_comments",
+  "dataset_revision": "f2970eb3a55777454c94069077cc8d9b5866312d",
+  "seed": 42,
+  "batch_size": 32,
+  "label_rule": "toxicity annotation >= 0.5",
+  "split_rule": "random validation and test samples; normalized text SHA256 deduplicated across sampled sets",
+  "duplicates_skipped": {
+    "validation": 0,
+    "test": 6
+  },
+  "sample_digest": {
+    "validation": "428edadb86f24893fc14bc10896e03c92741a4dfd73005ab991a3e04137c3da6",
+    "test": "58230b9676727e3a1f47813803adb97f7e8a8da01a9f5c80266fd2f3e5aee9ce"
+  },
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "hub": "1.33.0",
+    "sklearn": "1.6.1",
+    "numpy": "2.4.6"
+  },
+  "hardware": "Tesla T4",
+  "inference_seconds": {
+    "validation": 39.03292364799995,
+    "test": 75.41874403500003
+  },
+  "truncated": {
+    "validation": 0,
+    "test": 0
+  },
+  "calibration": {
+    "method": "Platt logistic regression on clipped logits",
+    "coefficient": 0.6489501594930142,
+    "intercept": -0.13889687830353684
+  },
+  "test_raw": {
+    "n": 5000,
+    "positive": 391,
+    "precision": 0.642570281124498,
+    "recall": 0.4092071611253197,
+    "f1": 0.5,
+    "roc_auc": 0.9283174418559486,
+    "average_precision": 0.5737270961269112,
+    "brier": 0.048833206944826284,
+    "ece_15": 0.024967996007052712
+  },
+  "test_calibrated": {
+    "n": 5000,
+    "positive": 391,
+    "precision": 0.6744186046511628,
+    "recall": 0.37084398976982097,
+    "f1": 0.47854785478547857,
+    "roc_auc": 0.9283174418559486,
+    "average_precision": 0.5737270961269112,
+    "brier": 0.047294660644671076,
+    "ece_15": 0.012778919330962488
+  },
+  "experimental_thresholds": {
+    "allow_max": 0.47000000000000003,
+    "block_min": null,
+    "max_calibration_error": 0.05,
+    "min_count": 50
+  },
+  "validation_policy": {
+    "allow": 2849,
+    "block": 0,
+    "review": 151,
+    "coverage": 0.9496666666666667,
+    "allow_error_rate": 0.04984204984204984,
+    "block_error_rate": null,
+    "missed_toxic": 142,
+    "benign_blocked": 0
+  },
+  "test_policy": {
+    "allow": 4755,
+    "block": 0,
+    "review": 245,
+    "coverage": 0.951,
+    "allow_error_rate": 0.04879074658254469,
+    "block_error_rate": null,
+    "missed_toxic": 232,
+    "benign_blocked": 0
+  }
+}

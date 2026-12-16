@@ -1,0 +1,270 @@
+{
+  "scope": "Pilot binary toxicity fine-tuning and fresh-holdout comparison; research only",
+  "dataset_id": "google/civil_comments",
+  "dataset_revision": "f2970eb3a55777454c94069077cc8d9b5866312d",
+  "label_rule": "toxicity >= 0.5",
+  "baseline_model": "unitary/toxic-bert",
+  "baseline_revision": "4d6c22e74ba2fdd26bc4f7238f50766b045a0d94",
+  "candidate_base": "answerdotai/ModernBERT-base",
+  "candidate_base_revision": "8949b909ec900327062f0ebf497f51aef5e6f0c8",
+  "seed": 42,
+  "training": {
+    "samples": 6000,
+    "positives": 1500,
+    "epochs": 1,
+    "batch_size": 8,
+    "gradient_accumulation": 4,
+    "max_length": 256,
+    "learning_rate": 0.00002,
+    "optimizer_updates": 185,
+    "skipped_updates": 3,
+    "mean_training_loss": 0.44666532878081006,
+    "seconds": 102.31354944499998,
+    "sample_digest": "f31c874eebbdf2b834db9086a637c396edd16fd34485da8755d53057307c04c9",
+    "precision": "fp16 autocast with float32 loss"
+  },
+  "sample_counts": {
+    "calibration": 3000,
+    "policy_selection": 5000,
+    "excluded_tests": 10000,
+    "new_test": 5000
+  },
+  "sample_digests": {
+    "calibration": "428edadb86f24893fc14bc10896e03c92741a4dfd73005ab991a3e04137c3da6",
+    "policy_selection": "d6ad17c1b32d7c7f48baaf9595575426c3bc283e43ec1314b303ef8cfb9a2b37",
+    "historical_test_1": "58230b9676727e3a1f47813803adb97f7e8a8da01a9f5c80266fd2f3e5aee9ce",
+    "historical_test_2": "add33cc4f30f95ed564fb2ca90766fa6546b031732621db38c3965434328b09e",
+    "new_test": "90adc23a2cf3587316829eeaf04dfa140e375638a0696ac8c836155d0bec8185"
+  },
+  "split_rule": "historical digests verified; normalized exact text hashes excluded across train, calibration, selection and both historical and new test samples",
+  "hardware": "Tesla T4",
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "hub": "1.33.0",
+    "sklearn": "1.6.1",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scipy": "1.16.3"
+  },
+  "baseline": {
+    "raw": {
+      "n": 5000,
+      "positive": 405,
+      "precision": 0.7490636704119851,
+      "recall": 0.49382716049382713,
+      "f1": 0.5952380952380952,
+      "roc_auc": 0.9386278697994331,
+      "average_precision": 0.6849982936849363,
+      "brier": 0.041958627937635086,
+      "ece_15": 0.018943115611409305
+    },
+    "calibrated": {
+      "n": 5000,
+      "positive": 405,
+      "precision": 0.7842323651452282,
+      "recall": 0.4666666666666667,
+      "f1": 0.5851393188854489,
+      "roc_auc": 0.9386278697994331,
+      "average_precision": 0.6849982936849363,
+      "brier": 0.0417141101087536,
+      "ece_15": 0.014558445253407352
+    },
+    "thresholds": {
+      "allow_max": 0.01,
+      "block_min": null,
+      "limits": {
+        "toxic_release": 0.05,
+        "benign_block": 0.01,
+        "allow_error": 0.05,
+        "block_error": 0.1
+      },
+      "min_class": 200,
+      "min_action": 50,
+      "selection_alpha": 0.00025
+    },
+    "policy": {
+      "allow": 1958,
+      "block": 0,
+      "review": 3042,
+      "coverage": 0.3916,
+      "bound_alpha": 0.00625,
+      "toxic_release": {
+        "events": 3,
+        "n": 405,
+        "rate": 0.007407407407407408,
+        "upper": 0.026121583986433432
+      },
+      "benign_block": {
+        "events": 0,
+        "n": 4595,
+        "rate": 0,
+        "upper": 0.001103889463357446
+      },
+      "allow_error": {
+        "events": 3,
+        "n": 1958,
+        "rate": 0.0015321756894790602,
+        "upper": 0.005443877303956033
+      },
+      "block_error": {
+        "events": 0,
+        "n": 0,
+        "rate": null,
+        "upper": null
+      }
+    },
+    "test_seconds": 62.93031251599996,
+    "test_truncated": 0,
+    "selection": {
+      "calibration_seconds": 38.711197552000044,
+      "selection_seconds": 63.06085220399996,
+      "calibration_truncated": 0,
+      "selection_truncated": 0,
+      "coefficient": 0.6489501589845321,
+      "intercept": -0.13889686818806532,
+      "selection_audit": {
+        "allow": 1899,
+        "block": 0,
+        "review": 3101,
+        "coverage": 0.3798,
+        "bound_alpha": 0.00025,
+        "toxic_release": {
+          "events": 4,
+          "n": 389,
+          "rate": 0.010282776349614395,
+          "upper": 0.042014679435309864
+        },
+        "benign_block": {
+          "events": 0,
+          "n": 4611,
+          "rate": 0,
+          "upper": 0.0017971361174878883
+        },
+        "allow_error": {
+          "events": 4,
+          "n": 1899,
+          "rate": 0.00210637177461822,
+          "upper": 0.008718091593523127
+        },
+        "block_error": {
+          "events": 0,
+          "n": 0,
+          "rate": null,
+          "upper": null
+        }
+      }
+    }
+  },
+  "candidate": {
+    "raw": {
+      "n": 5000,
+      "positive": 405,
+      "precision": 0.3890625,
+      "recall": 0.6148148148148148,
+      "f1": 0.47655502392344495,
+      "roc_auc": 0.8798264350676392,
+      "average_precision": 0.5038014940168557,
+      "brier": 0.08182449770329565,
+      "ece_15": 0.12693290968271903
+    },
+    "calibrated": {
+      "n": 5000,
+      "positive": 405,
+      "precision": 0.7291666666666666,
+      "recall": 0.25925925925925924,
+      "f1": 0.3825136612021858,
+      "roc_auc": 0.8798264350676392,
+      "average_precision": 0.5038014940168557,
+      "brier": 0.054187944124960676,
+      "ece_15": 0.010095397167459007
+    },
+    "thresholds": {
+      "allow_max": 0.01,
+      "block_min": null,
+      "limits": {
+        "toxic_release": 0.05,
+        "benign_block": 0.01,
+        "allow_error": 0.05,
+        "block_error": 0.1
+      },
+      "min_class": 200,
+      "min_action": 50,
+      "selection_alpha": 0.00025
+    },
+    "policy": {
+      "allow": 936,
+      "block": 0,
+      "review": 4064,
+      "coverage": 0.1872,
+      "bound_alpha": 0.00625,
+      "toxic_release": {
+        "events": 2,
+        "n": 405,
+        "rate": 0.0049382716049382715,
+        "upper": 0.022022455672451893
+      },
+      "benign_block": {
+        "events": 0,
+        "n": 4595,
+        "rate": 0,
+        "upper": 0.001103889463357446
+      },
+      "allow_error": {
+        "events": 2,
+        "n": 936,
+        "rate": 0.002136752136752137,
+        "upper": 0.009575733518444514
+      },
+      "block_error": {
+        "events": 0,
+        "n": 0,
+        "rate": null,
+        "upper": null
+      }
+    },
+    "test_seconds": 93.84884433599996,
+    "test_truncated": 1,
+    "selection": {
+      "calibration_seconds": 56.65467447000003,
+      "selection_seconds": 93.68589235399998,
+      "calibration_truncated": 0,
+      "selection_truncated": 0,
+      "coefficient": 0.9638668521689395,
+      "intercept": -1.5029651635028611,
+      "selection_audit": {
+        "allow": 908,
+        "block": 0,
+        "review": 4092,
+        "coverage": 0.1816,
+        "bound_alpha": 0.00025,
+        "toxic_release": {
+          "events": 2,
+          "n": 389,
+          "rate": 0.005141388174807198,
+          "upper": 0.03261333502378341
+        },
+        "benign_block": {
+          "events": 0,
+          "n": 4611,
+          "rate": 0,
+          "upper": 0.0017971361174878883
+        },
+        "allow_error": {
+          "events": 2,
+          "n": 908,
+          "rate": 0.0022026431718061676,
+          "upper": 0.014083806071148295
+        },
+        "block_error": {
+          "events": 0,
+          "n": 0,
+          "rate": null,
+          "upper": null
+        }
+      }
+    }
+  },
+  "runtime_authorized": false
+}
